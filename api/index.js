@@ -49,6 +49,7 @@ const {
 } = require("./dates.js");
 const MapAuthority = require("./map-authority.js");
 const registerRoutes = require("./routes.js");
+const registerRoutesV2 = require("./routes-v2.js");
 Geo.init(
   "./data/geo/fertagus_line_detailed.json",
   "./data/geo/fertagus_stations_detailed.json",
@@ -2066,8 +2067,8 @@ const scheduleNextTick = () => {
 // --- ROTAS (extraídas para ./routes.js) ---
 // [AZURE KV] Registo ADIADO: o routes.js le ADMIN_ROUTE/API_KEY no momento do
 // registo. Chamado pelo boot(), depois de getKeysFromVault().
-const wireRoutes = () =>
-  registerRoutes(app, {
+const wireRoutes = () => {
+  const routesCtx = {
     AvisosManager,
     EstacaoEndpoint,
     GtfsOutput,
@@ -2090,7 +2091,11 @@ const wireRoutes = () =>
       SUPPRESSED_ACTIVE,
       IP_IS_DOWN,
     }),
-  });
+  };
+  const { protectRoute } = registerRoutes(app, routesCtx);
+  // [V2] Rotas /v2 (formato curto). Não alteram nada da v1.
+  registerRoutesV2(app, { ...routesCtx, protectRoute });
+};
 
 const startServer = () =>
   app.listen(config.PORT, () => {

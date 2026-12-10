@@ -22,11 +22,11 @@ Maintaining the servers involves costs that are covered by us. High external tra
 
 The repository is organized as follows:
 
-- **/WebApp**: Contains the Frontend source code (main focus).
+- **/web**: Contains the Frontend source code (main focus).
   - HTML, Javascript, and CSS.
   - Styling with Tailwind CSS.
   - PWA Configuration.
-- **/API**: Backend source code (provided for reference and self-hosting purposes only).
+- **/api**: Backend source code (provided for reference and self-hosting purposes only).
   - Node.js Server.
   - Static JSON files.
 
@@ -39,7 +39,7 @@ For the protection of used endpoints for the realtime calculations the API (back
 The WebApp uses Tailwind CSS. To compile CSS and see changes:
 
 ```bash
-cd WebApp
+cd web
 npm install
 node bootup.js # Used to get schedule information of other operators
 # To start the Tailwind watch process (automatic compilation):
