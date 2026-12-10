@@ -1094,11 +1094,15 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       nodes: nodes || [],
       carriages: dep.carriages,
       occupancy: dep.occupancy,
-      dotStatus: dep.dotStatus || "gray",
-      statusText: dep.statusText || "",
+      // Só factos: o estado é o painel que o calcula (igual ao mapa e à app).
+      // O statusText desta lista é relativo a ESTA estação ("Não para
+      // aqui", atraso aqui) e não entra no painel.
       live: !!dep.live,
       isExtra: !!dep.extra,
       isSuppressed: !!dep.suppressed,
+      isPerturbacao: !!dep.perturbacao,
+      // atraso conhecido sem percurso ao vivo (estado dos comboios futuros)
+      delayMin: dep.live ? 0 : dep.delayMin || 0,
       isOffline: false,
       semMapa: true,
     };

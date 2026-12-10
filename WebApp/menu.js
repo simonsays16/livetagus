@@ -2,6 +2,8 @@
    Funções: Menu Global, Footer Global, Definições de Tema, API Status, CSP Compliant snd analitycs
    + Partilha no header (antes no nav-tools.js, que foi apagado)
    + Lista das estações (window.LTEstacoes), usada pelo "Estações ›" do menu e por /estacao/
+   + Preferências (window.LTDef), painel "Definições ›" do menu (a interface vem
+     do /definicoes.js, carregado só quando se abre) e modo leve
 */
 
 window.sa_event =
@@ -10,6 +12,129 @@ window.sa_event =
     var a = [].slice.call(arguments);
     window.sa_event.q ? window.sa_event.q.push(a) : (window.sa_event.q = [a]);
   };
+
+// ─── PREFERÊNCIAS (window.LTDef) ───────────────────────────────────────
+// As preferências vivem no localStorage, com as chaves de sempre. O LTDef dá-
+// -lhes um sítio único para ler e escrever, e avisa quem estiver à escuta:
+//   LTDef.get(chave, padrão)   → texto guardado, ou o padrão
+//   LTDef.set(chave, valor)    → grava (null apaga) e dispara "lt:def"
+//   LTDef.on(chave, fn)        → fn(valor, chave, detalhe) a cada mudança;
+//                                "*" = todas; "smart_*" = as que começam assim
+// O evento "storage" do browser (mudanças feitas noutro separador) é repetido
+// como "lt:def", com detalhe.outroSeparador = true. Um localStorage.clear()
+// chega com chave null.
+window.LTDef = (function () {
+  function get(chave, padrao) {
+    const p = padrao === undefined ? null : padrao;
+    try {
+      const v = localStorage.getItem(chave);
+      return v == null ? p : v;
+    } catch (_) {
+      return p;
+    }
+  }
+  function emitir(chave, valor, outro) {
+    try {
+      window.dispatchEvent(
+        new CustomEvent("lt:def", {
+          detail: { chave: chave, valor: valor, outroSeparador: !!outro },
+        }),
+      );
+    } catch (_) {}
+  }
+  function set(chave, valor) {
+    const v = valor == null ? null : String(valor);
+    try {
+      if (v == null) localStorage.removeItem(chave);
+      else localStorage.setItem(chave, v);
+    } catch (_) {}
+    emitir(chave, v, false);
+  }
+  function on(chave, fn) {
+    if (typeof fn !== "function") return;
+    const prefixo = chave.endsWith("*") ? chave.slice(0, -1) : null;
+    window.addEventListener("lt:def", (e) => {
+      const d = e.detail || {};
+      const k = d.chave == null ? "" : String(d.chave);
+      if (
+        chave === "*" ||
+        k === chave ||
+        (prefixo !== null && prefixo !== "" && k.startsWith(prefixo))
+      ) {
+        try {
+          fn(d.valor, d.chave, d);
+        } catch (_) {}
+      }
+    });
+  }
+  window.addEventListener("storage", (e) => {
+    if (e.storageArea && e.storageArea !== window.localStorage) return;
+    emitir(e.key, e.newValue, true);
+  });
+  return { get: get, set: set, on: on };
+})();
+
+// #definicoes, #definicoes/geral, #definicoes/trajetos, #definicoes/mapa:
+// abre as Definições ao carregar (links diretos, Sobre). O hash sai já do
+// endereço: o mapa lia-o como um comboio e o Perto de mim desistia por haver
+// um hash no arranque.
+let ltDefPedido = null;
+(function () {
+  const m = /^#definicoes(?:\/(geral|trajetos|mapa))?\/?$/i.exec(
+    window.location.hash || "",
+  );
+  if (!m) return;
+  ltDefPedido = { tab: m[1] ? m[1].toLowerCase() : null };
+  try {
+    history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+  } catch (_) {}
+})();
+
+// ─── MODO LEVE ─────────────────────────────────────────────────────────
+// Sem desfoques nem animações contínuas, para telemóveis mais lentos.
+// lt_leve: "1" ligado, "0" desligado, sem valor = segue o sistema (menos
+// movimento ou menos transparência pedidos). Aplica-se logo que este ficheiro
+// corre, antes do DOMContentLoaded.
+function modoLeveAtivo() {
+  const v = window.LTDef.get("lt_leve");
+  if (v === "1") return true;
+  if (v === "0") return false;
+  const mm = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
+  return (
+    mm("(prefers-reduced-motion: reduce)") ||
+    mm("(prefers-reduced-transparency: reduce)")
+  );
+}
+function aplicarModoLeve() {
+  const on = modoLeveAtivo();
+  if (on) injectLeveStyles();
+  document.documentElement.classList.toggle("lt-leve", on);
+}
+function injectLeveStyles() {
+  if (document.getElementById("lt-leve-styles")) return;
+  // Os painéis de vidro ficam quase opacos (sem desfoque, o texto ficava por
+  // cima do mapa); o cabeçalho também. As animações que nunca param saem.
+  const css = `
+html.lt-leve *,html.lt-leve *::before,html.lt-leve *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lt-leve body #details-panel,html.lt-leve body .lt-near-sheet{--lt-glass:rgba(250,250,251,.97)}
+html.dark.lt-leve body #details-panel,html.dark.lt-leve body .lt-near-sheet{--lt-glass:rgba(20,20,24,.97)}
+html.lt-leve #global-nav header.border-b{background-color:rgba(255,255,255,.96)}
+html.dark.lt-leve #global-nav header.border-b{background-color:rgba(9,9,11,.96)}
+html.lt-leve :is(.animate-pulse,.dot-ping,.train-ring,.train-wifi .wifi-arc,.train-wifi .wifi-dot,.train-view-cars.pulse .train-cars-wrapper,.lt-alert-btn.lt-state-aviso,.lt-title-dot,.dep-dot.pulse,.dep-ctx-dot,.pg-live,.ltp-live-dot.pulse,.ltts-ring){animation:none!important}`;
+  const tag = document.createElement("style");
+  tag.id = "lt-leve-styles";
+  tag.textContent = css;
+  document.head.appendChild(tag);
+}
+aplicarModoLeve();
+window.LTDef.on("lt_leve", aplicarModoLeve);
+window.LTDef.on("*", (v, chave) => {
+  if (chave == null) aplicarModoLeve(); // localStorage.clear() noutro separador
+});
 
 document.addEventListener("DOMContentLoaded", () => {
   injectNavigation(); // injetar header
@@ -115,8 +240,7 @@ function injectNavigation() {
 
                     <div class="ltm-foot">
                         <div class="ltm-links">
-                            <!-- Definições: módulo futuro, ainda sem destino -->
-                            <button type="button" id="menu-settings-btn" class="ltm-small" data-action="open-settings">Definições</button>
+                            <button type="button" id="menu-settings-btn" class="ltm-small" data-action="open-settings" aria-expanded="false" aria-controls="ltm-definicoes">Definições</button>
                             <span class="ltm-sep" aria-hidden="true">·</span>
                             <a href="/sobre" class="menu-link ltm-small" data-page="sobre">Sobre</a>
                             <span class="ltm-sep" aria-hidden="true">·</span>
@@ -148,6 +272,15 @@ function injectNavigation() {
                     <p class="ltm-label ltm-label-top">Rede Fertagus</p>
                     <p class="ltm-title">Estações</p>
                     <div id="ltm-stn-list" class="ltm-stn-list"></div>
+                </div>
+
+                <!-- ═══ NÍVEL 2: DEFINIÇÕES ═══ (mesmo lugar das Estações; a
+                     interface vem do /definicoes.js, carregado ao abrir) -->
+                <div class="ltm-panel" id="ltm-definicoes" aria-label="Definições" hidden>
+                    <button type="button" id="ltm-back-def" class="ltm-back">${SVG_BACK}<span>Menu</span></button>
+                    <p class="ltm-label ltm-label-top">LiveTagus</p>
+                    <p class="ltm-title">Definições</p>
+                    <div id="ltm-def-host" class="ltm-def-host"></div>
                 </div>
 
             </div>
@@ -214,6 +347,10 @@ html.dark #menu-overlay{--ltm-ink:#fafafa;--ltm-mute:#a1a1aa;--ltm-soft:#d4d4d8;
 .ltm-label-top{margin-bottom:.4rem}
 #ltm-estacoes>*{width:100%;max-width:48rem}
 #ltm-estacoes>.ltm-back{width:auto}
+.ltm-panel[hidden]{display:none}
+#ltm-definicoes>*{width:100%;max-width:40rem}
+#ltm-definicoes>.ltm-back{width:auto}
+.ltm-def-msg{font-size:.8rem;line-height:1.5;color:var(--ltm-mute);padding:1rem 0}
 .ltm-title{font-size:2.25rem;line-height:2.5rem;font-weight:700;letter-spacing:-.05em;text-transform:uppercase;color:var(--ltm-ink);margin-bottom:1.75rem}
 .ltm-zone{display:flex;align-items:center;gap:1rem;margin:1.5rem 0 .25rem}
 .ltm-zone:first-child{margin-top:0}
@@ -244,6 +381,7 @@ html.dark .ltm-cm-light,html:not(.dark) .ltm-cm-dark{display:none}
 @media (max-width:359px){#nav-beta{display:none}}
 @media (max-height:600px){.ltm-panel{padding-top:calc(5rem + env(safe-area-inset-top,0px))}.ltm-nav{gap:.25rem}.ltm-foot{margin-top:1.25rem;padding-top:1.25rem}}
 @media (prefers-reduced-motion:reduce){.ltm-track,.ltm-stn,.ltm-chev{transition:none}}
+html.lt-leve .ltm-track,html.lt-leve .ltm-stn,html.lt-leve .ltm-chev{transition:none}
 /* ── Traço de atualização (window.LTFlow) ──────────────────────────────
    Vive sobre a linha que separa o menu da página. Duas metades que crescem
    do centro para as pontas (só transform + opacity): a ponta é a "luz", o
@@ -635,25 +773,51 @@ function initMenuInteractions() {
   const spans = trigger.querySelectorAll("span");
   const track = document.getElementById("ltm-track");
   const main = document.getElementById("ltm-main");
-  const sub = document.getElementById("ltm-estacoes");
+  const subEst = document.getElementById("ltm-estacoes");
+  const subDef = document.getElementById("ltm-definicoes");
   const abrirEst = document.getElementById("ltm-open-estacoes");
+  const abrirDef = document.getElementById("menu-settings-btn");
   const voltar = document.getElementById("ltm-back");
+  const voltarDef = document.getElementById("ltm-back-def");
   let isOpen = false;
+  let nivelAtual = 1; // 1 | "estacoes" | "definicoes"
 
-  // Só o nível visível é focável/legível por leitores de ecrã.
+  // Só o nível visível é focável/legível por leitores de ecrã. O segundo
+  // nível tem dois painéis no mesmo lugar (Estações e Definições): o que não
+  // está em uso fica escondido, para a pista continuar com duas larguras.
   function nivel(n) {
-    const noSub = n === 2;
+    nivelAtual = n;
+    const noSub = n !== 1;
     if (track) track.classList.toggle("is-sub", noSub);
-    if (main) main.inert = noSub;
-    if (sub) {
-      sub.inert = !noSub;
-      sub.setAttribute("aria-hidden", noSub ? "false" : "true");
+    if (main) {
+      main.inert = noSub;
+      main.setAttribute("aria-hidden", noSub ? "true" : "false");
     }
-    if (main) main.setAttribute("aria-hidden", noSub ? "true" : "false");
-    if (abrirEst)
-      abrirEst.setAttribute("aria-expanded", noSub ? "true" : "false");
+    [
+      [subEst, "estacoes", abrirEst],
+      [subDef, "definicoes", abrirDef],
+    ].forEach(([painel, nome, btn]) => {
+      if (!painel) return;
+      const ativo = n === nome;
+      // Ao voltar ao 1.º nível o painel continua visível enquanto a pista
+      // desliza; só o outro painel do 2.º nível é que sai.
+      if (ativo) painel.hidden = false;
+      else if (noSub) painel.hidden = true;
+      painel.inert = !ativo;
+      painel.setAttribute("aria-hidden", ativo ? "false" : "true");
+      if (btn) btn.setAttribute("aria-expanded", ativo ? "true" : "false");
+    });
   }
   nivel(1);
+
+  // Muda de nível sem a pista deslizar (o menu ainda está fechado).
+  function nivelSemAnimar(n) {
+    if (!track) return nivel(n);
+    track.style.transition = "none";
+    nivel(n);
+    void track.offsetWidth;
+    track.style.transition = "";
+  }
 
   function setOpen(open) {
     isOpen = open;
@@ -682,9 +846,11 @@ function initMenuInteractions() {
 
   trigger.addEventListener("click", () => setOpen(!isOpen));
 
+  // Escape: das Estações volta ao menu; das Definições (ou do 1.º nível)
+  // fecha o menu — fechar as Definições é fechar o menu.
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !isOpen) return;
-    if (track && track.classList.contains("is-sub")) {
+    if (nivelAtual === "estacoes") {
       nivel(1);
       if (abrirEst) abrirEst.focus();
     } else {
@@ -696,7 +862,7 @@ function initMenuInteractions() {
   if (abrirEst) {
     abrirEst.addEventListener("click", () => {
       desenharEstacoes();
-      nivel(2);
+      nivel("estacoes");
       if (voltar) setTimeout(() => voltar.focus({ preventScroll: true }), 60);
       if (typeof sa_event === "function") sa_event("menu_estacoes");
     });
@@ -708,6 +874,92 @@ function initMenuInteractions() {
         setTimeout(() => abrirEst.focus({ preventScroll: true }), 60);
     });
   }
+  if (voltarDef) {
+    voltarDef.addEventListener("click", () => {
+      nivel(1);
+      if (abrirDef)
+        setTimeout(() => abrirDef.focus({ preventScroll: true }), 60);
+    });
+  }
+
+  // ── Definições ──────────────────────────────────────────────────────
+  // Abrem a partir de qualquer [data-action="open-settings"] da página (o
+  // botão do menu, atalhos no mapa…), com data-tab="geral|trajetos|mapa"
+  // opcional. Sem separador, abre no da página onde se está.
+  function abrirDefinicoes(tab) {
+    const host = document.getElementById("ltm-def-host");
+    if (!subDef || !host) return;
+    if (isOpen) nivel("definicoes");
+    else {
+      nivelSemAnimar("definicoes");
+      setOpen(true);
+    }
+    if (voltarDef)
+      setTimeout(() => voltarDef.focus({ preventScroll: true }), 60);
+    if (typeof sa_event === "function") sa_event("definicoes_abertas");
+    if (!window.LTDefinicoes)
+      host.innerHTML = '<p class="ltm-def-msg">A carregar…</p>';
+    carregarDefinicoes()
+      .then((D) => {
+        if (D && typeof D.render === "function")
+          D.render(host, { tab: tab || separadorDaPagina() });
+      })
+      .catch(() => {
+        host.innerHTML =
+          '<p class="ltm-def-msg">Não foi possível carregar as Definições. Verifica a ligação e tenta outra vez.</p>';
+      });
+  }
+
+  document.addEventListener("click", (e) => {
+    const b =
+      e.target && e.target.closest
+        ? e.target.closest('[data-action="open-settings"]')
+        : null;
+    if (!b) return;
+    e.preventDefault();
+    const t = (b.getAttribute("data-tab") || "").toLowerCase();
+    abrirDefinicoes(["geral", "trajetos", "mapa"].includes(t) ? t : null);
+  });
+
+  window.LTMenu = {
+    abrirDefinicoes: abrirDefinicoes,
+    fechar: () => {
+      if (isOpen) setOpen(false);
+    },
+    isOpen: () => isOpen,
+  };
+
+  if (ltDefPedido) abrirDefinicoes(ltDefPedido.tab);
+}
+
+// Separador das Definições que faz sentido na página atual.
+function separadorDaPagina() {
+  const p = paginaAtual();
+  if (p === "mapa") return "mapa";
+  if (p === "app") return "trajetos";
+  return "geral";
+}
+
+// O /definicoes.js só é pedido na primeira vez que se abrem as Definições.
+let ltDefPromessa = null;
+function carregarDefinicoes() {
+  if (window.LTDefinicoes) return Promise.resolve(window.LTDefinicoes);
+  if (!ltDefPromessa) {
+    ltDefPromessa = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "/definicoes.js";
+      s.async = true;
+      s.onload = () =>
+        window.LTDefinicoes ? resolve(window.LTDefinicoes) : reject();
+      s.onerror = () => {
+        ltDefPromessa = null; // deixa tentar outra vez
+        s.remove();
+        reject();
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return ltDefPromessa;
 }
 
 // Lista do segundo nível. Desenha logo com os nomes; os logos dos
@@ -772,6 +1024,12 @@ function initTheme() {
     if (themeBtn && themeBtn.dataset.mode) {
       setTheme(themeBtn.dataset.mode);
     }
+  });
+
+  // Tema mudado noutro separador (ou tudo apagado): acompanha.
+  window.LTDef.on("*", (valor, chave, d) => {
+    if (!d.outroSeparador) return;
+    if (chave === "theme" || chave == null) setTheme(valor || "system");
   });
 }
 
@@ -1352,17 +1610,40 @@ const shouldIgnoreAnalytics = ignorePaths.some((path) =>
   currentPath.includes(path),
 );
 
-if (!shouldIgnoreAnalytics) {
-  // 100% privacy-first analytics (Simple Analytics)
-  const injectarSA = () => {
-    const saScript = document.createElement("script");
-    saScript.src = "/api/sa.js";
-    saScript.async = true;
-    saScript.defer = true;
-    saScript.setAttribute("data-collect-dnt", "true");
-    saScript.setAttribute("data-api", "/api/sa-events");
-    document.head.appendChild(saScript);
-  };
+// Estatísticas anónimas (Simple Analytics: sem cookies, sem dados pessoais).
+// Podem ser desligadas nas Definições (lt_stats_off = "1"): o script nem
+// chega a ser pedido e o sa_event passa a não fazer nada.
+let saInjetado = false;
+function injectarSA() {
+  if (saInjetado) return;
+  saInjetado = true;
+  const saScript = document.createElement("script");
+  saScript.src = "/api/sa.js";
+  saScript.async = true;
+  saScript.defer = true;
+  saScript.setAttribute("data-collect-dnt", "true");
+  saScript.setAttribute("data-api", "/api/sa-events");
+  document.head.appendChild(saScript);
+}
+window.LTEstatisticas = {
+  ligadas: () =>
+    !shouldIgnoreAnalytics && window.LTDef.get("lt_stats_off") !== "1",
+  // Voltar a ligar a meio da visita: repõe a fila e carrega o script.
+  ligar: () => {
+    if (shouldIgnoreAnalytics) return;
+    if (!saInjetado) {
+      window.sa_event = function () {
+        var a = [].slice.call(arguments);
+        window.sa_event.q
+          ? window.sa_event.q.push(a)
+          : (window.sa_event.q = [a]);
+      };
+      injectarSA();
+    }
+  },
+};
+
+if (!shouldIgnoreAnalytics && window.LTDef.get("lt_stats_off") !== "1") {
   // No mapa, o analytics espera que a Fertagus esteja desenhada (o portão
   // LTArranque do mapa-render.js). Tem de ser no DOMContentLoaded: este
   // ficheiro corre ANTES do mapa-render.js, e o portão ainda não existe

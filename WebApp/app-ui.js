@@ -1016,11 +1016,14 @@ function _comboioParaPainel(t) {
     nodes,
     carriages: t.carriages || 4,
     occupancy: t.occupancy,
-    dotStatus: t.isOffline ? "gray" : t.dotStatus || "gray",
-    statusText: t.status || "",
+    // Só factos: o estado (atraso, a horas…) é o painel que o calcula, igual
+    // em todas as páginas. O t.status da lista é relativo à viagem escolhida
+    // ("Em …", "Percurso Encurtado") e não entra no painel.
     live: !!t.isLive,
     isExtra: !!(t.isExtra || t.op === "EXTRA"),
-    isSuppressed: !!t.isSuppressed,
+    isSuppressed:
+      t.suprimidoReal != null ? !!t.suprimidoReal : !!t.isSuppressed,
+    isPerturbacao: !!t.perturbacao,
     isOffline: !!t.isOffline,
     semMapa: true,
   };
@@ -1037,7 +1040,7 @@ function _getPainel() {
     backdropId: "details-backdrop",
     autoMount: true,
     zIndex: 60, // acima do cabeçalho fixo (z-50), abaixo do modal iOS (z-100)
-    defaultState: "expanded",
+    semMini: true, // abre sempre inteiro; arrastar para baixo fecha
     stationName: (apiName) => {
       const st = _estacaoPorNome(apiName);
       return st ? st.name : String(apiName || "").replace(/-A$/, "");

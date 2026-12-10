@@ -196,6 +196,11 @@ async function fetchFertagusNewAPI() {
         let context = null;
         let isLive = false;
         let isSuppressed = false;
+        // Factos do COMBOIO para o painel de detalhes (o status acima é
+        // relativo à viagem do utilizador: "Percurso Encurtado" não é
+        // "suprimido").
+        let suprimidoReal = false;
+        let perturbacao = false;
         let hasPassedOrigin = false;
         let originLabel = "FERTAGUS";
         if (dbTrain.setubal) originLabel = "SETUBAL";
@@ -219,6 +224,7 @@ async function fetchFertagusNewAPI() {
           isLive = apiTrain.Live;
           isSuppressed =
             isSuppressed || apiTrain.SituacaoComboio === "SUPRIMIDO";
+          suprimidoReal = isSuppressed;
           hasPassedOrigin = originNode.ComboioPassou;
           if (destNode && destNode.HoraPrevista) {
             arrTime = destNode.HoraPrevista.substring(0, 5);
@@ -226,6 +232,7 @@ async function fetchFertagusNewAPI() {
           const isPerturbacao = /poss.{0,2}vel perturba/i.test(
             apiTrain.SituacaoComboio || "",
           );
+          perturbacao = isPerturbacao;
 
           // NOVO: Validar se o percurso não serve para este utilizador
           const orgIdx = apiTrain.NodesPassagemComboio.findIndex(
@@ -470,6 +477,8 @@ async function fetchFertagusNewAPI() {
           pulse: pulse,
           isLive: isLive,
           isSuppressed: isSuppressed,
+          suprimidoReal: suprimidoReal || isForceSuppr,
+          perturbacao: perturbacao,
           carriages: trainIsSpecialDay ? 4 : dbTrain.carruagens,
           occupancy: trainIsSpecialDay ? null : dbTrain.ocupacao,
           context: context,
@@ -718,6 +727,8 @@ async function fetchFertagusNewAPI() {
         pulse: pulse || isSuppressed,
         isLive: isLive,
         isSuppressed: isSuppressed,
+        suprimidoReal: isSuppressed,
+        perturbacao: isPerturbacao,
         carriages: 4, // Default razoável para comboios extra
         occupancy: null,
         context: context,

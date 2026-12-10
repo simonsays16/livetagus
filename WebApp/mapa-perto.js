@@ -45,7 +45,15 @@
   // ═══ CONFIGURAÇÃO ══════════════════════════════════════════════════════
   const KEY_INTRO = "lt_geo_intro"; // aviso do passo 1 já mostrado
   const KEY_AUTO = "lt_geo_auto"; // localizar ao abrir o mapa
-  const KEY_RANGE = "lt_near_range"; // último raio escolhido
+  const KEY_RANGE = "lt_near_range"; // último raio escolhido (ou o das Definições)
+  const KEY_OPEN = "lt_near_open"; // "0" = ao localizar no arranque, não abre a lista
+  const KEY_STATION = "lt_near_station"; // "1" = junto a uma estação Fertagus, abre-a
+  // "Abrir a estação onde estou" (Definições): a que distância de uma estação
+  // Fertagus conta como estar nela, e a pior precisão do GPS em que se confia
+  // para decidir (pior do que isto, dentro de um edifício por exemplo, podia
+  // abrir a estação errada: fica a lista).
+  const ESTACAO_RAIO = 250; // m (o mesmo valor que as Definições mostram)
+  const ESTACAO_PRECISAO_MAX = 200; // m
   // NUNCA se guardam coordenadas em nenhuma destas chaves.
 
   // Passos do slider: mais resolução perto, que é onde a diferença conta.
@@ -96,6 +104,29 @@
   }
   const introDone = () => pref(KEY_INTRO) === "1";
   const autoOn = () => pref(KEY_AUTO) === "1";
+  // Sem valor = abre (é o que sempre aconteceu com o automático ligado).
+  const abrirListaNoArranque = () => pref(KEY_OPEN) !== "0";
+  const abrirEstacaoNoArranque = () => pref(KEY_STATION) === "1";
+
+  // A estação Fertagus onde a pessoa parece estar: a mais próxima, se estiver
+  // a menos de ESTACAO_RAIO e o GPS for preciso o suficiente. Senão, null.
+  function estacaoOndeEstou() {
+    if (!position) return null;
+    if (!(position.accuracy > 0) || position.accuracy > ESTACAO_PRECISAO_MAX)
+      return null;
+    const lista = (window.MAPA && window.MAPA.STATIONS) || [];
+    let melhor = null;
+    let dMelhor = Infinity;
+    for (const s of lista) {
+      if (typeof s.lat !== "number" || typeof s.lng !== "number") continue;
+      const d = distance(position.lat, position.lng, s.lat, s.lng);
+      if (d < dMelhor) {
+        dMelhor = d;
+        melhor = s;
+      }
+    }
+    return melhor && dMelhor <= ESTACAO_RAIO ? melhor : null;
+  }
 
   function loadRange() {
     const v = parseInt(pref(KEY_RANGE) || "", 10);
@@ -297,15 +328,20 @@
     }
     html.dark .lt-np-toggle { color: #d4d4d8; }
     .lt-np-toggle input { width: 17px; height: 17px; flex-shrink: 0; accent-color: #16a34a; }
-    /* O mesmo interruptor do aviso inicial, agora também por baixo da lista:
-       depois da primeira vez o aviso não volta a aparecer, e sem isto não havia
-       forma de mudar de ideias. */
-    .lt-np-toggle-foot {
-      margin: .35rem 1.25rem 0; padding: .85rem .9rem;
-      border-radius: 10px; border: 1px solid var(--lt-card-line);
-      background: var(--lt-card); font-size: 12px; align-items: flex-start;
-    }
     .lt-np-toggle-sub { color: #a1a1aa; font-size: 11px; }
+    /* No fundo da lista: atalho para as Definições (separador Mapa), onde
+       vivem as opções do Perto de mim. */
+    .lt-np-defs {
+      display: flex; align-items: center; gap: .75rem; width: calc(100% - 2.5rem);
+      margin: .35rem 1.25rem 0; padding: .85rem .9rem; text-align: left;
+      border-radius: 10px; border: 1px solid var(--lt-card-line);
+      background: var(--lt-card); cursor: pointer; font-family: inherit; color: inherit;
+    }
+    .lt-np-defs:hover { border-color: rgba(113,113,122,.5); }
+    .lt-np-defs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+    .lt-np-defs-t { font-size: 12px; font-weight: 600; color: #3f3f46; }
+    html.dark .lt-np-defs-t { color: #e4e4e7; }
+    .lt-np-defs svg { width: 16px; height: 16px; flex-shrink: 0; color: #a1a1aa; }
     .lt-np-actions { display: flex; gap: .5rem; margin-top: .35rem; }
     .lt-np-btn {
       flex: 1; height: 44px; border-radius: 10px; cursor: pointer;
@@ -599,8 +635,9 @@
       map.on("styledata", () => {
         if (position) pushMe();
       });
-      // Auto: se o utilizador ligou, a posição é obtida ao abrir o mapa. Não
-      // abre o popup — só deixa a resposta pronta e marca onde ele está.
+      // Auto: se o utilizador ligou, a posição é obtida ao abrir o mapa. Com
+      // as regras do arranque, abre a lista (ou só aproxima o mapa, se nas
+      // Definições a lista estiver desligada — lt_near_open = "0").
       if (autoOn() && introDone()) {
         setTimeout(() => locate({ silent: true, arranque: true }), 800);
       }
@@ -667,7 +704,23 @@
         syncButton();
         pushMe();
         if (arranque) {
-          if (!isOpen && arranquePermitido()) open();
+          if (isOpen) return;
+          // Junto a uma estação Fertagus (e com a opção ligada): abre a
+          // estação em vez da lista. As regras do arranque valem na mesma.
+          const estacao = abrirEstacaoNoArranque() ? estacaoOndeEstou() : null;
+          if (estacao && window.MapaStation && window.MapaStation.open) {
+            if (arranquePermitido()) {
+              window.MapaStation.open(estacao);
+              if (typeof window.sa_event === "function")
+                window.sa_event("perto_abriu_estacao");
+            }
+          } else if (abrirListaNoArranque()) {
+            if (arranquePermitido()) open();
+          } else {
+            // Só aproxima o mapa da posição (o frameUser aplica as mesmas
+            // regras do arranque: deep link, mapa já mexido, painel aberto…).
+            frameUser(false);
+          }
           return;
         }
         // Silencioso sem arranque: o interruptor foi ligado com a lista aberta.
@@ -872,12 +925,13 @@
         <div class="lt-np-range-ends"><span>${fmtRange(RANGES[0])}</span><span>${fmtRange(RANGES[RANGES.length - 1])}</span></div>
       </div>
       <div class="lt-np-list"><div data-np-rows>${listHtml}</div>
-      <label class="lt-np-toggle lt-np-toggle-foot">
-        <input type="checkbox" data-np="auto" ${autoOn() ? "checked" : ""}>
-        <span>Localizar automaticamente ao abrir o mapa<br>
-          <span class="lt-np-toggle-sub">Com isto ligado, o mapa abre já na tua zona com esta lista.</span>
+      <button type="button" class="lt-np-defs" data-np="defs">
+        <span class="lt-np-defs-main">
+          <span class="lt-np-defs-t">Definições do Perto de mim</span>
+          <span class="lt-np-toggle-sub">Localizar ao abrir o mapa, abrir esta lista ou a estação onde estás, e o raio.</span>
         </span>
-      </label>
+        ${SVG_CHEV}
+      </button>
       <p class="lt-np-foot">Distância em linha reta a partir do teu dispositivo${escapeHtml(accuracy)}. A localização não sai daqui.</p></div>`;
 
     if (window.MapaSearch && window.MapaSearch.hookLogos)
@@ -926,6 +980,14 @@
     if (!act) return;
     const kind = act.getAttribute("data-np");
     if (kind === "close") return close();
+    if (kind === "defs") {
+      close();
+      setTimeout(() => {
+        if (window.LTMenu && window.LTMenu.abrirDefinicoes)
+          window.LTMenu.abrirDefinicoes("mapa");
+      }, 150);
+      return;
+    }
     if (kind === "allow") {
       // O interruptor do passo 1 é lido antes de pedir a autorização.
       const toggle = bodyEl.querySelector('[data-np="auto"]');

@@ -22,6 +22,69 @@
 
   const R = () => window.MapaRender;
 
+  // ─── LIGAÇÕES INTERMODAIS (partilhadas) ─────────────────────────────
+  // As ligações de uma estação da Fertagus a Metro, MTS, CP e Carris. Usadas
+  // pelo percurso de um comboio (aqui) e pelo cabeçalho do painel de uma
+  // estação (mapa-station.js): a mesma lista e o mesmo comportamento.
+  //   load()        → Promise, quando o ficheiro de ligações estiver pronto
+  //   list(nome)    → [{ op, name, stopId?, key? }] (Carris = um alvo só)
+  //   open(alvo)    → abre o painel desse operador (alvo.fromTime opcional)
+  window.MapaLigacoes = {
+    load: () => {
+      const G = window.GtfsHorarios;
+      return G && typeof G.loadLigacoes === "function"
+        ? G.loadLigacoes()
+        : Promise.resolve();
+    },
+    // Metro, MTS e CP vêm do ficheiro de ligações; a Carris não passa pelo
+    // painel dos intermodais: um botão só, que abre todas as paragens da
+    // estação de uma vez.
+    list: (nomeEstacao) => {
+      let alvos = [];
+      const G = window.GtfsHorarios;
+      if (G && typeof G.interchangesFor === "function") {
+        try {
+          alvos = G.interchangesFor(nomeEstacao) || [];
+        } catch (_) {
+          alvos = [];
+        }
+      }
+      const CM = window.MapaCM;
+      if (CM && typeof CM.paragensDaEstacao === "function") {
+        try {
+          if (CM.paragensDaEstacao(nomeEstacao).length) {
+            alvos = alvos.concat([{ op: "cm", name: nomeEstacao }]);
+          }
+        } catch (_) {}
+      }
+      return alvos;
+    },
+    // Abre o painel do outro operador, já filtrado pela hora de chegada do
+    // comboio àquela estação.
+    open: (alvo) => {
+      if (alvo.op === "cm") {
+        const CM = window.MapaCM;
+        if (CM && typeof CM.openEstacao === "function") {
+          CM.openEstacao(alvo.name, { fromTime: alvo.fromTime });
+        }
+        return;
+      }
+      const G = window.GtfsHorarios;
+      if (!G) return;
+      // recenter: o mapa aproxima-se da estação do outro operador, com o
+      // desvio do painel. Sem isto o painel abria sobre um mapa que ainda
+      // mostrava o comboio, e não se via onde era a ligação.
+      const opts = {
+        fromTime: alvo.fromTime,
+        name: alvo.name,
+        recenter: true,
+      };
+      if (alvo.stopId) G.openStop(alvo.op, alvo.stopId, opts);
+      else
+        G.open({ name: alvo.name }, Object.assign({ operator: alvo.op }, opts));
+    },
+  };
+
   const painel = window.DetalhesComboio.create({
     panelId: "details-panel",
     backdropId: "details-backdrop",
@@ -81,64 +144,7 @@
       }
     },
 
-    ligacoes: {
-      load: () => {
-        const G = window.GtfsHorarios;
-        return G && typeof G.loadLigacoes === "function"
-          ? G.loadLigacoes()
-          : Promise.resolve();
-      },
-      // Metro, MTS e CP vêm do ficheiro de ligações; a Carris não passa pelo
-      // painel dos intermodais: um botão só, que abre todas as paragens da
-      // estação de uma vez.
-      list: (nomeEstacao) => {
-        let alvos = [];
-        const G = window.GtfsHorarios;
-        if (G && typeof G.interchangesFor === "function") {
-          try {
-            alvos = G.interchangesFor(nomeEstacao) || [];
-          } catch (_) {
-            alvos = [];
-          }
-        }
-        const CM = window.MapaCM;
-        if (CM && typeof CM.paragensDaEstacao === "function") {
-          try {
-            if (CM.paragensDaEstacao(nomeEstacao).length) {
-              alvos = alvos.concat([{ op: "cm", name: nomeEstacao }]);
-            }
-          } catch (_) {}
-        }
-        return alvos;
-      },
-      // Abre o painel do outro operador, já filtrado pela hora de chegada do
-      // comboio àquela estação.
-      open: (alvo) => {
-        if (alvo.op === "cm") {
-          const CM = window.MapaCM;
-          if (CM && typeof CM.openEstacao === "function") {
-            CM.openEstacao(alvo.name, { fromTime: alvo.fromTime });
-          }
-          return;
-        }
-        const G = window.GtfsHorarios;
-        if (!G) return;
-        // recenter: o mapa aproxima-se da estação do outro operador, com o
-        // desvio do painel. Sem isto o painel abria sobre um mapa que ainda
-        // mostrava o comboio, e não se via onde era a ligação.
-        const opts = {
-          fromTime: alvo.fromTime,
-          name: alvo.name,
-          recenter: true,
-        };
-        if (alvo.stopId) G.openStop(alvo.op, alvo.stopId, opts);
-        else
-          G.open(
-            { name: alvo.name },
-            Object.assign({ operator: alvo.op }, opts),
-          );
-      },
-    },
+    ligacoes: window.MapaLigacoes,
   });
 
   window.MapaDetails = painel;

@@ -2,6 +2,9 @@
 <html lang="pt-PT" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
+    <!-- Página de abertura da app instalada (Definições). Síncrono e primeiro
+         de tudo: muda de página antes de a app desenhar. -->
+    <script src="/arranque.js"></script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
@@ -271,6 +274,40 @@
       /* Mesma altura da pílula do countdown que substitui (a linha não mexe). */
       #btn-ver-agora {
         min-height: 27px;
+      }
+
+      /* ── Ecrãs estreitos (< 360px: iPhone SE 1.ª geração, alguns Android
+         pequenos). O cartão do comboio não cabia: o destino e a hora de
+         chegada ficavam cortados à direita, e a pílula do "Próximo" partia
+         em duas linhas. Só abaixo de 360px — dos 360 para cima fica igual. */
+      @media (max-width: 359.98px) {
+        main[role="main"] > div:first-child,
+        #train-container {
+          padding-left: 1rem;
+          padding-right: 1rem;
+        }
+        [data-key^="card-"] {
+          padding: 1rem;
+        }
+        [data-key^="card-"] [data-field="time"] {
+          font-size: 2rem;
+        }
+        [data-key^="card-"] [data-field="sectime"] {
+          margin-left: 0;
+        }
+        #countdown-display,
+        #next-countdown-pill > span {
+          white-space: nowrap;
+        }
+        #next-countdown-pill,
+        #btn-time-filter {
+          padding-left: 0.5rem;
+          padding-right: 0.5rem;
+        }
+        #next-countdown-pill > span:first-child,
+        #tf-btn-label {
+          letter-spacing: 0.06em;
+        }
       }
     </style>
     <script src="./lucide-icons.js"></script>

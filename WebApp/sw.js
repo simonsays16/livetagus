@@ -1,21 +1,21 @@
 // --- BEGIN VERSIONS ---
-const GLOBAL_VERSION = "livetagus-v.rc55.25112026";
+const GLOBAL_VERSION = "livetagus-v.rc107.10122026";
 const ASSETS_VERSIONS = {
-  "./index.html": "v.rc1.25112026",
+  "./index.html": "v.rc1.10122026",
   "./index.js": "v.rc6.25112026",
   "./index-home.js": "v.rc1.22062026",
   "./home-map.js": "v.rc3.07112026",
-  "./app.html": "v.rc3.25112026",
+  "./app.html": "v.rc6.10122026",
   "./app-alerts.js": "v.rc4.25112026",
   "./app-config.js": "v.rc5.25112026",
-  "./app-occupancy.js": "v.rc4.25112026",
+  "./app-occupancy.js": "v.rc4.10122026",
   "./app-timefilter.js": "v.rc4.25112026",
   "./planear-searchbar.js": "v.rc2.23102026",
   "./app-init.js": "v.rc4.25112026",
-  "./app-settings.js": "v.rc4.25112026",
-  "./app-trains.js": "v.rc3.28092026",
-  "./app-ui.js": "v.rc4.25112026",
-  "./detalhes-comboio.js": "v.rc3.25112026",
+  "./app-settings.js": "v.rc4.10122026",
+  "./app-trains.js": "v.rc7.10122026",
+  "./app-ui.js": "v.rc4.10122026",
+  "./detalhes-comboio.js": "v.rc2.10122026",
   "./lucide-icons.js": "v.rc1.25062026",
   "./sudoku.html": "v.rc1.29102026",
   "./sudoku.js": "v.rc1.24052026",
@@ -28,9 +28,10 @@ const ASSETS_VERSIONS = {
   "./output.css": "v.rc1.23102026",
   "./assets/fonts/fonts.css": "v.rc1.30092026",
   "./assets/fonts/inter-normal-variavel-v20-latin.woff2": "v.rc1.30092026",
-  "./assets/fonts/jetbrains-mono-normal-variavel-v24-latin.woff2":
-    "v.rc1.30092026",
-  "./menu.js": "v.rc13.25112026",
+  "./assets/fonts/jetbrains-mono-normal-variavel-v24-latin.woff2": "v.rc1.30092026",
+  "./menu.js": "v.rc8.10122026",
+  "./definicoes.js": "v.rc9.10122026",
+  "./arranque.js": "v.rc6.10122026",
   "./offline.js": "v.rc1.24052026",
   "./imagens/icon.svg": "v.rc1.24052026",
   "./imagens/logotransparente.svg": "v.rc1.24052026",
@@ -40,7 +41,7 @@ const ASSETS_VERSIONS = {
   "./imagens/netlify-light.svg": "v.rc1.24052026",
   "./data/json/fertagus_sentido_lisboa.json": "v.rc4.23102026",
   "./data/json/fertagus_sentido_margem.json": "v.rc2.23102026",
-  "./data/json/feriados.json": "v.rc3.23102026",
+  "./data/json/feriados.json": "v.rc3.23102026"
 };
 // --- END VERSIONS ---
 

@@ -50,75 +50,163 @@
       .replace(/'/g, "&#39;");
   }
 
-  // ─── TROCA PARA A CP ─────────────────────────────────────────────────
-  // Nas estações que a Fertagus partilha com a CP, um botão ao lado da cruz
-  // para saltar para o painel da CP. O cruzamento vem do mapa-gtfs-horarios.js,
-  // que já cruza o ligacoes.json com as estações da CP desenhadas no mapa.
-  const CP_LOGO = "/assets/img/logos/cp.png";
+  // ─── LIGAÇÕES DA ESTAÇÃO ─────────────────────────────────────────────
+  // No cabeçalho, ao lado da cruz, um botão por ligação da estação: Metro,
+  // MTS, CP e Carris Metropolitana (esta abre todas as paragens da estação).
+  // São iguais aos botões do percurso de um comboio e usam a mesma lista e o
+  // mesmo comportamento: window.MapaLigacoes (mapa-details.js). Substituem o
+  // botão da CP, que só existia nas estações partilhadas com a CP.
+  const LIG_LOGO = {
+    ml: { src: "/assets/img/logos/metro.png", nome: "Metro de Lisboa" },
+    mts: { src: "/assets/img/logos/mts.png", nome: "Metro Sul do Tejo" },
+    cp: { src: "/assets/img/logos/cp.png", nome: "CP" },
+    cm: { src: "/assets/img/logos/cm-light.svg", nome: "Carris Metropolitana" },
+  };
+  let ligAlvos = []; // alvos dos botões desenhados agora (índice = data-lts-lig)
+  let ligTentativas = 0;
+  let ligTimer = null;
 
-  function cpStationFor(station) {
-    if (!station || !window.GtfsHorarios || !window.GtfsHorarios.cpStationFor)
-      return null;
+  function ligacoesDe(station) {
+    const L = window.MapaLigacoes;
+    if (!L || typeof L.list !== "function" || !station) return [];
     try {
-      return window.GtfsHorarios.cpStationFor(station.name) || null;
+      return (L.list(station.name) || []).filter((a) => a && LIG_LOGO[a.op]);
     } catch (_) {
-      return null;
+      return [];
     }
   }
 
-  // O cruzamento Fertagus/CP depende do ligacoes.json e das estações da CP,
-  // ambos assíncronos. Se ainda não estiverem prontos quando a sheet abre, o
-  // botão é inserido depois — em vez de simplesmente não existir, que era o que
-  // acontecia a quem clicasse numa estação sem nunca ter aberto outro painel.
-  function refreshSwapCp(station) {
-    if (!panel || !station || !window.GtfsHorarios) return;
-    const fn = window.GtfsHorarios.sharedFertagusCp;
-    if (typeof fn !== "function") return;
-    fn()
+  function ligacoesHtml(alvos, station) {
+    if (!alvos.length) return "";
+    return `<div class="lts-ligs" data-lts-ligs role="group" aria-label="Ligações em ${escapeHtml(station.name)}">${alvos
+      .map((a, i) => {
+        const l = LIG_LOGO[a.op];
+        return `<button type="button" class="lts-lig" data-lts-lig="${i}"
+          title="${escapeHtml(l.nome)} · ${escapeHtml(a.name || station.name)}"
+          aria-label="Ver ${escapeHtml(l.nome)} em ${escapeHtml(a.name || station.name)}">
+          <img src="${l.src}" alt="" data-lts-lig-img></button>`;
+      })
+      .join("")}</div>`;
+  }
+
+  // Desenha (ou volta a desenhar) os botões no cabeçalho aberto. A linha do
+  // "FERTAGUS" ganha espaço à direita para nunca ficar por baixo deles.
+  function desenharLigacoes(station) {
+    // O #details-panel é partilhado: só mexe se ainda for esta estação.
+    if (
+      !panel ||
+      currentStation !== station ||
+      panel.dataset.state !== "station"
+    )
+      return;
+    const header = panel.querySelector(".dp-header");
+    if (!header) return;
+    const alvos = ligacoesDe(station);
+    const chave = alvos.map((a) => a.op + ":" + (a.stopId || a.name)).join("|");
+    const atual = header.querySelector("[data-lts-ligs]");
+    if (atual && atual.dataset.chave === chave) return;
+    if (atual) atual.remove();
+    ligAlvos = alvos;
+    const linha = header.querySelector("[data-lts-linha]");
+    if (linha) {
+      const n = alvos.length;
+      // cruz (3.5rem) + botões de 26px com 4px entre eles + folga
+      linha.style.paddingRight = n ? `${56 + n * 26 + (n - 1) * 4 + 8}px` : "";
+    }
+    if (!alvos.length) return;
+    header.insertAdjacentHTML("afterbegin", ligacoesHtml(alvos, station));
+    const grupo = header.querySelector("[data-lts-ligs]");
+    if (grupo) grupo.dataset.chave = chave;
+    ligarBotoesLigacoes();
+  }
+
+  // As ligações dependem do ficheiro de ligações, do cruzamento com a CP e
+  // das paragens da Carris — tudo assíncrono. A sheet abre com o que já há e
+  // os botões entram quando os dados chegarem (a Carris pode demorar um
+  // pouco mais: volta a ver algumas vezes enquanto a estação estiver aberta).
+  function atualizarLigacoes(station) {
+    clearTimeout(ligTimer);
+    ligTentativas = 0;
+    desenharLigacoes(station);
+    const G = window.GtfsHorarios;
+    const L = window.MapaLigacoes;
+    const esperas = [];
+    if (L && typeof L.load === "function") esperas.push(L.load());
+    if (G && typeof G.sharedFertagusCp === "function")
+      esperas.push(G.sharedFertagusCp());
+    Promise.all(esperas.map((p) => Promise.resolve(p).catch(() => {})))
       .then(() => {
-        // A sheet pode ter fechado ou mudado de estação entretanto.
-        if (!panel || currentStation !== station) return;
-        const header = panel.querySelector(".dp-header");
-        if (!header) return;
-        const existe = header.querySelector("[data-details-action='swap-cp']");
-        const html = swapCpHtml(station);
-        if (!html) {
-          if (existe) existe.remove();
-          return;
-        }
-        if (existe) return;
-        header.insertAdjacentHTML("afterbegin", html);
-        attachShellListeners();
+        desenharLigacoes(station);
+        verCarrisMaisTarde(station);
       })
       .catch(() => {});
   }
-
-  function swapCpHtml(station) {
-    const cp = cpStationFor(station);
-    if (!cp) return "";
-    return `<button type="button" class="ltg-swap" data-details-action="swap-cp"
-        title="Ver ${escapeHtml(station.name)} na CP"
-        aria-label="Trocar para a estação ${escapeHtml(station.name)} da CP">
-        <img src="${CP_LOGO}" alt="" data-swap-logo></button>`;
+  function verCarrisMaisTarde(station) {
+    const CM = window.MapaCM;
+    const temCarris = ligAlvos.some((a) => a.op === "cm");
+    const carrisPronta =
+      CM && typeof CM.getStops === "function" && CM.getStops().length > 0;
+    if (temCarris || carrisPronta || ligTentativas >= 5) return;
+    ligTentativas++;
+    ligTimer = setTimeout(() => {
+      if (!isOpen() || currentStation !== station) return;
+      desenharLigacoes(station);
+      verCarrisMaisTarde(station);
+    }, 1200);
   }
 
-  // Mesmo bloco de estilos que o mapa-gtfs-horarios.js injecta: o id partilhado
-  // faz com que só o primeiro a chegar o escreva.
-  function injectSwapStyles() {
-    if (document.getElementById("lt-swap-styles")) return;
+  function ligarBotoesLigacoes() {
+    panel.querySelectorAll("[data-lts-lig]").forEach((b) => {
+      if (b.dataset.bound === "1") return;
+      b.dataset.bound = "1";
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const alvo = ligAlvos[Number(b.getAttribute("data-lts-lig"))];
+        const L = window.MapaLigacoes;
+        if (!alvo || !L || typeof L.open !== "function") return;
+        // Se a estação foi aberta com uma hora (ex.: chegada de um comboio da
+        // CP), a ligação segue a partir dessa hora; senão, a partir de agora.
+        const destino = Object.assign({}, alvo, {
+          fromTime: currentFrom != null ? currentFrom : undefined,
+        });
+        close({ silent: true });
+        setTimeout(() => L.open(destino), 140);
+      });
+    });
+    // Sem onerror inline (CSP): sem logótipo, o botão sairia vazio.
+    panel.querySelectorAll("[data-lts-lig-img]").forEach((img) => {
+      if (img.dataset.bound === "1") return;
+      img.dataset.bound = "1";
+      img.addEventListener(
+        "error",
+        function () {
+          const b = this.closest(".lts-lig");
+          if (b) b.remove();
+        },
+        { once: true },
+      );
+    });
+  }
+
+  function injectLigStyles() {
+    if (document.getElementById("lts-lig-styles")) return;
     const el = document.createElement("style");
-    el.id = "lt-swap-styles";
+    el.id = "lts-lig-styles";
+    // Os mesmos botões do percurso (.dp-lig do detalhes-comboio.js), à direita
+    // da linha "FERTAGUS" (mesma altura e centro dessa linha). Alinhados com a
+    // cruz, que é mais baixa, tocariam no nome da estação em ecrãs estreitos.
     el.textContent = `
-    .ltg-swap{position:absolute;right:3.5rem;top:.75rem;width:40px;height:40px;
-      display:inline-flex;align-items:center;justify-content:center;padding:0;
-      border-radius:9999px;border:1px solid rgba(0,0,0,.55);background:#fff;
-      cursor:pointer;transition:transform .12s ease,box-shadow .16s ease;}
-    html.dark .ltg-swap{border-color:rgba(255,255,255,.5);}
-    .ltg-swap img{width:20px;height:20px;object-fit:contain;display:block;}
-    .ltg-swap:hover{box-shadow:0 2px 10px rgba(0,0,0,.18);}
-    .ltg-swap:active{transform:scale(.9);}
-    .ltg-swap:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px;}
-    @media (min-width:768px){.ltg-swap{top:1.25rem;}}`;
+    .lts-ligs{position:absolute;right:3.5rem;top:.75rem;height:20px;display:flex;align-items:center;gap:4px;z-index:1}
+    @media (min-width:768px){.lts-ligs{top:1.25rem}}
+    .lts-lig{width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+      border-radius:999px;border:1px solid rgba(0,0,0,.55);background:#fff;cursor:pointer;
+      transition:transform .12s ease,box-shadow .16s ease}
+    html.dark .lts-lig{border-color:rgba(255,255,255,.4)}
+    .lts-lig img{width:15px;height:15px;object-fit:contain;display:block}
+    .lts-lig:hover{box-shadow:0 2px 8px rgba(0,0,0,.16)}
+    .lts-lig:active{transform:scale(.9)}
+    .lts-lig:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px}
+    @media (prefers-reduced-motion:reduce){.lts-lig{transition:none}}`;
     document.head.appendChild(el);
   }
 
@@ -131,14 +219,13 @@
         </div>
 
         <div class="dp-header relative shrink-0 px-6 pt-3 md:pt-safe-ios md:pt-5 pb-5 border-b border-zinc-100 dark:border-zinc-900" data-drag-area="1">
-          ${swapCpHtml(station)}
           <button data-details-action="close"
             class="absolute right-4 top-3 md:top-5 w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
             aria-label="Fechar">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
 
-          <div class="flex items-center gap-2 mb-3">
+          <div class="flex items-center gap-2 mb-3" data-lts-linha>
             <img src="./assets/img/logos/fertagus.png" alt="MTS" class="w-5 h-5 object-contain" onerror="this.style.display='none'">
             <span class="text-[9px] font-bold tracking-[0.3em] uppercase text-blue-600 dark:text-blue-400">Fertagus</span>
             <span class="h-px flex-1 max-w-16 bg-zinc-200 dark:bg-zinc-800"></span>
@@ -358,37 +445,11 @@
 
   // ─── EVENTOS DO SHELL ────────────────────────────────────────────────
   function attachShellListeners() {
-    // Pode ser chamado duas vezes (a segunda ao inserir o botão da CP), por
-    // isso cada botão é marcado depois de ligado.
+    // Cada botão é marcado depois de ligado, para nunca ficar com dois handlers.
     panel.querySelectorAll("[data-details-action='close']").forEach((b) => {
       if (b.dataset.bound === "1") return;
       b.dataset.bound = "1";
       b.addEventListener("click", () => close());
-    });
-    panel.querySelectorAll("[data-details-action='swap-cp']").forEach((b) => {
-      if (b.dataset.bound === "1") return;
-      b.dataset.bound = "1";
-      b.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const cp = cpStationFor(currentStation);
-        if (!cp) return;
-        close({ silent: true });
-        setTimeout(() => {
-          if (window.GtfsHorarios)
-            window.GtfsHorarios.openStop("cp", cp.stopId, { name: cp.name });
-        }, 140);
-      });
-    });
-    // Sem onerror inline (CSP): sem logótipo, o botão sairia vazio.
-    panel.querySelectorAll("[data-swap-logo]").forEach((img) => {
-      img.addEventListener(
-        "error",
-        function () {
-          const b = this.closest(".ltg-swap");
-          if (b) b.remove();
-        },
-        { once: true },
-      );
     });
   }
 
@@ -399,7 +460,7 @@
         ? opts.fromTime
         : null;
     if (window.MapaCM && window.MapaCM.isOpen()) window.MapaCM.close();
-    injectSwapStyles();
+    injectLigStyles();
     ensureElements();
     if (!panel || !backdrop || !station) return;
 
@@ -422,13 +483,14 @@
 
     panel.innerHTML = shellHtml(station);
     attachShellListeners();
-    refreshSwapCp(station);
     mountPartidas();
 
     const sc = panel.querySelector('[data-details-scroll="1"]');
     if (sc) sc.scrollTop = 0;
 
     panel.dataset.state = "station";
+    // Depois do state: desenharLigacoes só mexe num painel que é desta estação.
+    atualizarLigacoes(station);
     panel.classList.remove("translate-y-full");
     panel.classList.add("translate-y-0");
     backdrop.classList.remove("hidden", "opacity-0", "pointer-events-none");
@@ -464,6 +526,7 @@
     }
     // O filtro é de quem abriu esta vez: não pode sobreviver ao fecho.
     currentFrom = null;
+    clearTimeout(ligTimer);
 
     panel.classList.add("translate-y-full");
     panel.classList.remove("translate-y-0");

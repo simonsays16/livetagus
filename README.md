@@ -62,7 +62,6 @@ se resolvem com código:
 - **Os horários do Metro de Lisboa não são horários.** O feed publica
   frequências ("de 4 em 4 minutos"), não partidas. As horas mostradas são
   interpoladas a partir desse intervalo, por isso ainda estamos a averiguar a situação.
-- **Só a Fertagus e a Carris Metropolitana têm tempo real.**
 - Alguns ecrãs carregam bastantes dados. Ainda não está optimizado.
 
 ## FAQ
@@ -72,7 +71,7 @@ se resolvem com código:
 <b>A LiveTagus voltou?</b>
 </summary>
 
-A LiveTagus nunca foi embora, apenas ficou com menos informação disponível. Infelizmente isso não vai mudar para já. PLaneio lançar esta atualização quando voltarmos a ter os dados todos!
+A LiveTagus nunca foi embora, apenas ficou com menos informação disponível. Infelizmente isso não vai mudar para já. Planeio lançar esta atualização quando voltarmos a ter os dados todos!
 
 </details>
 <p></p>

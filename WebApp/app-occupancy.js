@@ -71,6 +71,11 @@
     // Limpa anotações anteriores (a lista pode ser reaproveitada).
     for (const t of list) if (t._occNote) delete t._occNote;
 
+    // Desligado nas Definições ("Sugerir comboios menos cheios").
+    try {
+      if (localStorage.getItem("lt_occ_off") === "1") return empty;
+    } catch (_) {}
+
     // No "agora" não há avisos: só quando o utilizador pesquisa uma hora.
     if (typeof TimeFilter === "undefined" || !TimeFilter.isActive()) {
       return empty;

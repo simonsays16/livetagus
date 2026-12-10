@@ -368,12 +368,25 @@
       #details-panel {
         transition:
           transform 0.36s cubic-bezier(0.22, 0.61, 0.36, 1),
-          height 0.32s cubic-bezier(0.22, 0.61, 0.36, 1);
+          height 0.32s cubic-bezier(0.22, 0.61, 0.36, 1),
+          visibility 0s linear 0s;
         overscroll-behavior: contain;
         -webkit-overflow-scrolling: touch;
-        will-change: transform, height;
+        /* Só transform: "height" no will-change não acelera nada e mantinha
+           o painel numa camada à espera de layouts. */
+        will-change: transform;
         overflow-y: auto !important;
         overscroll-behavior: contain;
+      }
+      /* Fechado e fora do ecrã: invisível depois da animação de saída, para
+         o browser deixar de compor o vidro (desfoque) de um painel que não
+         se vê — e para não ficar focável pelo teclado. */
+      #details-panel[data-state="closed"] {
+        visibility: hidden;
+        transition:
+          transform 0.36s cubic-bezier(0.22, 0.61, 0.36, 1),
+          height 0.32s cubic-bezier(0.22, 0.61, 0.36, 1),
+          visibility 0s linear 0.36s;
       }
       #details-backdrop {
         transition: opacity 0.3s ease;
@@ -399,9 +412,15 @@
             0 -2px 10px -2px rgba(0, 0, 0, 0.4);
         }
 
-        /* Estado MINI: ocupa ~36% do ecrã */
+        /* Estado MINI: ocupa ~36% do ecrã — ou o que o conteúdo do mini
+           precisar, se for mais (ecrãs pequenos ou baixos: senão o "Mais
+           detalhes" ficava cortado). --dp-mini-min é medido pelo
+           detalhes-comboio.js; nos ecrãs grandes não muda nada. */
         #details-panel[data-state="mini"] {
-          height: clamp(250px, 36dvh, 310px);
+          height: max(
+            clamp(250px, 36dvh, 310px),
+            min(var(--dp-mini-min, 0px), 60dvh)
+          );
         }
         /* Estado EXPANDED: quase ecrã inteiro */
         #details-panel[data-state="expanded"] {
@@ -412,7 +431,10 @@
           height: 80dvh;
         }
         #details-panel[data-state="closed"] {
-          height: clamp(250px, 36dvh, 310px);
+          height: max(
+            clamp(250px, 36dvh, 310px),
+            min(var(--dp-mini-min, 0px), 60dvh)
+          );
         }
 
         /* No estado mini, esconde o bloco expandido (timeline de paragens) */
@@ -1279,7 +1301,9 @@
         right: calc(100% + 8px);
         bottom: 0;
         width: max-content;
-        max-width: min(17rem, calc(100vw - 6rem));
+        /* Deixa livres os botões da esquerda (avisos e legenda, até ~66px):
+           com 100vw − 6rem, abaixo dos ~393px o balão passava por cima deles. */
+        max-width: min(17rem, calc(100vw - 7.75rem));
         padding: 7px 10px;
         border: 1px solid rgba(9, 9, 11, 0.08);
         border-radius: 10px;

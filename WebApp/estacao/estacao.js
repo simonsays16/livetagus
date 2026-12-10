@@ -313,7 +313,7 @@
       backdropId: "details-backdrop",
       autoMount: true,
       zIndex: 60, // acima do cabeçalho fixo (z-50), abaixo do menu de horas
-      defaultState: "expanded",
+      semMini: true, // abre sempre inteiro; arrastar para baixo fecha
       stationName: (apiName) => {
         const st = P.resolveStationByApiName(apiName);
         return st ? st.name : String(apiName || "").replace(/-A$/, "");

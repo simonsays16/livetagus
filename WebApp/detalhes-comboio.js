@@ -32,6 +32,9 @@
  *                           os logótipos aparecem mas, ao tocar, um aviso
  *                           diz que ainda não estão disponíveis aqui
  *   defaultState          "mini" | "expanded" (por omissão "mini")
+ *   semMini               true → sem estado "mini": abre sempre expandido, não
+ *                         há botão para reduzir e arrastar para baixo só fecha
+ *                         (app e páginas das estações)
  *   zIndex                só com autoMount: camada do painel e do fundo
  *                         (ex.: acima de um cabeçalho fixo da página)
  *
@@ -43,8 +46,16 @@
  *                   getCurrentId() · getModalState() · setState(s)
  *
  * O "train" tem o formato do mapa: { id, numero, origem, destino, nodes
- * (NodesPassagemComboio), carriages, occupancy, dotStatus, statusText,
- * isExtra, isSuppressed, isOffline }. Um nó com NaoPassa: true é uma estação
+ * (NodesPassagemComboio), carriages, occupancy, isExtra, isSuppressed,
+ * isOffline, isPerturbacao, live/isLive, delayMin }.
+ *
+ * O ESTADO (suprimido, atraso, a horas…) é o painel que o calcula, a partir
+ * destes factos e das horas do percurso — nunca do texto de cada página. Assim
+ * o mesmo comboio diz o mesmo em todo o lado, e nenhuma página consegue meter
+ * texto seu no painel. (statusText só é lido para detetar "perturbação" em
+ * quem ainda não manda isPerturbacao, como o mapa.)
+ *
+ * Um nó com NaoPassa: true é uma estação
  * do trajeto normal que este comboio salta (trajeto anormal): aparece riscada,
  * com "Não passa nesta estação". Com semMapa: true (comboio sem marcador,
  * ex.: programado aberto a partir de uma estação) não há seguir, foco do
@@ -165,6 +176,71 @@
     return d.getTime();
   }
 
+  // ─── ESTADO DO COMBOIO ─────────────────────────────────────────────────
+  // Igual ao do mapa (mapa-api.js): suprimido → perturbação → atraso → a
+  // horas (ao vivo) → programado. O atraso é o da primeira estação servida
+  // que o comboio ainda não passou (prevista − programada).
+
+  function segDoDia(str) {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(str || ""));
+    if (!m) return null;
+    return +m[1] * 3600 + +m[2] * 60 + (+m[3] || 0);
+  }
+
+  function atrasoDosNos(nodes) {
+    const servidas = (nodes || []).filter((n) => n && !n.NaoPassa);
+    if (!servidas.length) return 0;
+    const n =
+      servidas.find((x) => !x.ComboioPassou) || servidas[servidas.length - 1];
+    const prog = segDoDia(n.HoraProgramada);
+    const prev = segDoDia(n.HoraPrevista);
+    if (prog == null || prev == null) return 0;
+    let d = prev - prog;
+    if (d < -43200) d += 86400; // passou a meia-noite
+    if (d > 43200) d -= 86400;
+    return Math.floor(d / 60);
+  }
+
+  function estadoDoComboio(train) {
+    if (train.isSuppressed) return { cor: "red", texto: "Suprimido" };
+    if (train.isOffline) return { cor: "gray", texto: "Horário Programado" };
+    if (train.isPerturbacao || /perturba/i.test(train.statusText || ""))
+      return { cor: "orange", texto: "Possível Perturbação" };
+    const live = !!(train.live || train.isLive);
+    let atraso = atrasoDosNos(train.nodes);
+    // Sem dados ao vivo o percurso vem do horário (prevista = programada);
+    // aí vale o atraso que a fonte já conhecia, se o deu.
+    if (atraso <= 0 && !live && Number(train.delayMin) > 0)
+      atraso = Math.floor(Number(train.delayMin));
+    if (atraso > 0)
+      return { cor: "yellow", texto: `Atraso ${atraso} min`, atraso };
+    if (live) return { cor: "green", texto: "A Horas" };
+    return { cor: "green", texto: "Programado" };
+  }
+
+  // ─── ÍCONES ────────────────────────────────────────────────────────────
+  // Os mesmos desenhos do lucide-icons.js, já em SVG. Antes o painel deixava
+  // <i data-lucide> e chamava lucide.createIcons(), que percorre a página
+  // INTEIRA a cada abertura e a cada actualização (no mapa, de 5 em 5 s).
+
+  const ICONES = {
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+    "locate-fixed":
+      '<line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>',
+    ban: '<circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/>',
+    "wifi-off":
+      '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+    "satellite-dish":
+      '<path d="M4 10a7.31 7.31 0 0 0 10 10Z"/><path d="m9 15 3-3"/><path d="M17 13a6 6 0 0 0-6-6"/><path d="M21 13A10 10 0 0 0 11 3"/>',
+    route:
+      '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  };
+
+  function icone(nome, classes) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-${nome} ${classes || ""}" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
+  }
+
   // ─── CSS ───────────────────────────────────────────────────────────────
 
   // Percurso (igual em todas as páginas).
@@ -247,13 +323,16 @@
       letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
       box-shadow:0 6px 20px -6px rgba(0,0,0,.4);transition:opacity .18s ease,transform .18s ease}
     html.dark .dp-pill{background:rgba(250,250,250,.94);color:#09090b}
-    .dp-pill.is-on{opacity:1;transform:translate(-50%,0)}`;
+    .dp-pill.is-on{opacity:1;transform:translate(-50%,0)}
+    .dp-st{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+    .dp-note{display:block;font-size:9px;line-height:1.25;font-weight:500;letter-spacing:.01em;
+      color:var(--lt-ink-3);opacity:.85}`;
     document.head.appendChild(el);
   }
 
   // Invólucro do painel (só para páginas sem o CSS do mapa.html). É uma cópia
   // das regras do #details-panel do mapa.html: o painel tem de ser IGUAL.
-  function ensureShellStyles(panelId, backdropId, zIndex) {
+  function ensureShellStyles(panelId, backdropId, zIndex, semMini) {
     const id = "lt-dp-shell-styles-" + panelId;
     if (document.getElementById(id)) return;
     const P = "#" + panelId;
@@ -261,16 +340,17 @@
     const el = document.createElement("style");
     el.id = id;
     el.textContent = `
-    ${P}{transition:transform .36s cubic-bezier(.22,.61,.36,1),height .32s cubic-bezier(.22,.61,.36,1);
-      overscroll-behavior:contain;-webkit-overflow-scrolling:touch;will-change:transform,height;
+    ${P}{transition:transform .36s cubic-bezier(.22,.61,.36,1),height .32s cubic-bezier(.22,.61,.36,1),visibility 0s linear 0s;
+      overscroll-behavior:contain;-webkit-overflow-scrolling:touch;will-change:transform;
       overflow-y:auto!important}
+    ${P}[data-state="closed"]{visibility:hidden;transition:transform .36s cubic-bezier(.22,.61,.36,1),height .32s cubic-bezier(.22,.61,.36,1),visibility 0s linear .36s}
     ${B}{transition:opacity .3s ease}
     ${zIndex != null ? `${P},${B}{z-index:${Number(zIndex)}}` : ""}
     @media (max-width:767.98px){
       ${P}{left:0;right:0;bottom:0;height:50dvh;max-height:92dvh}
-      ${P}[data-state="mini"]{height:clamp(250px,36dvh,310px)}
+      ${P}[data-state="mini"]{height:max(clamp(250px,36dvh,310px),min(var(--dp-mini-min,0px),60dvh))}
       ${P}[data-state="expanded"]{height:92dvh}
-      ${P}[data-state="closed"]{height:clamp(250px,36dvh,310px)}
+      ${P}[data-state="closed"]{height:${semMini ? "92dvh" : "max(clamp(250px,36dvh,310px),min(var(--dp-mini-min,0px),60dvh))"}}
       ${P}[data-state="mini"] .dp-expanded-content{display:none}
     }
     @media (min-width:768px){
@@ -406,6 +486,7 @@
     const statusColors = cfg.statusColors || STATUS_COLORS_DEFAULT;
     const carriagesOf = cfg.carriages || carriagesDefault;
     const lig = cfg.ligacoes || null;
+    const semMini = !!cfg.semMini;
 
     let panel, backdrop;
     let currentTrainId = null;
@@ -418,6 +499,18 @@
     let dragStartHeightPx = 0;
     let dragPointerId = null;
     let dragAttached = false;
+    let dragMode = null; // null | "up" (a crescer a partir do mini)
+    let dragRaf = 0;
+    let dragTr = 0; // translateY aplicado no último frame
+    let dragExpH = 0; // altura posta durante um arrasto para cima
+    let dragPrevY = 0;
+    let dragPrevT = 0;
+    let dragVel = 0; // px/ms, positivo = para baixo
+    let refreshPendente = null; // refresh() pedido a meio de um arrasto
+    let ultimoHtml = ""; // o que está desenhado (refresh sem mudanças = nada)
+    let alturaPresa = null; // fecho sem animar a altura (ver close())
+    let animEstado = null; // mini ⇄ expandido em curso (ver animarAltura)
+    let miniMedido = 0; // altura que o conteúdo do mini precisa (ver medirMini)
     let pillTimer = null;
 
     // Estado da linha "Ver paragens anteriores", por comboio. Sobrevive aos
@@ -452,7 +545,8 @@
           document.body.appendChild(panel);
         }
       }
-      if (cfg.autoMount) ensureShellStyles(panelId, backdropId, cfg.zIndex);
+      if (cfg.autoMount)
+        ensureShellStyles(panelId, backdropId, cfg.zIndex, semMini);
       if (!panel || !backdrop) {
         console.error("[DetalhesComboio] Elementos DOM ausentes");
       }
@@ -503,25 +597,31 @@
         };
         const cor = typeof occ === "string" ? SIGLA_COR[occ] || fill : fill;
         const txt = typeof occ === "string" ? LABELS[occ] || occ : `${occ}%`;
-        occupancyPart = ` / <span class="lt-occ" style="--occ:${cor}">${txt}</span>`;
+        occupancyPart = ` / Ocp. <span class="lt-occ" style="--occ:${cor}">${txt}</span>`;
       }
       return `
       <div class="flex flex-col">
         <span class="text-[11px] text-zinc-500 font-medium leading-none">${count} carruagens${occupancyPart}</span>
         <div class="mt-2 flex gap-[2px]">${blocks.join("")}</div>
+        ${occ != null ? `<span class="dp-note" style="margin-top:6px">Estimada, não em tempo real</span>` : ""}
       </div>`;
     }
 
-    /** Status chip, para a coluna direita do mini. */
+    /** Status chip, para a coluna direita do mini. O estado é calculado
+     *  aqui (estadoDoComboio), não vem escrito pela página. Sem
+     *  backdrop-blur: por cima do vidro do painel não se via diferença, e
+     *  era um segundo desfoque a recalcular em cada frame. */
     function statusNextStationHtml(train) {
-      const ring = statusColors[train.dotStatus] || statusColors.gray;
-      const pulse = train.dotStatus === "orange" || train.dotStatus === "red";
+      const e = estadoDoComboio(train);
+      const ring = statusColors[e.cor] || statusColors.gray;
+      const pulse = e.cor === "orange" || e.cor === "red";
       return `
-      <div class="flex items-center">
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 border border-zinc-200 dark:border-zinc-800 rounded-full bg-white/40 dark:bg-zinc-900/40 backdrop-blur">
+      <div class="dp-st">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 border border-zinc-200 dark:border-zinc-800 rounded-full bg-white/40 dark:bg-zinc-900/40">
           <span class="block w-1.5 h-1.5 rounded-full ${pulse ? "animate-pulse" : ""}" style="background-color:${ring}; box-shadow:0 0 6px ${ring}"></span>
-          <span class="text-[9px] font-bold tracking-[0.2em] uppercase text-zinc-700 dark:text-zinc-300">${escapeHtml(train.statusText)}</span>
+          <span class="text-[9px] font-bold tracking-[0.2em] uppercase text-zinc-700 dark:text-zinc-300">${escapeHtml(e.texto)}</span>
         </div>
+        ${e.atraso ? `<span class="dp-note" style="padding-left:2px">Estimativa, pode ser recuperado</span>` : ""}
       </div>`;
     }
 
@@ -699,8 +799,7 @@
       return `
           <!-- ORIGEM DA LOCALIZAÇÃO (real TML vs estimada) -->
           <div class="mt-3 flex items-center gap-1.5">
-            <i data-lucide="${real ? "satellite-dish" : "route"}"
-               class="w-3 h-3 ${real ? "text-emerald-500" : "text-zinc-400"} shrink-0"></i>
+            ${icone(real ? "satellite-dish" : "route", `w-3 h-3 ${real ? "text-emerald-500" : "text-zinc-400"} shrink-0`)}
             <span class="text-[9px] font-medium uppercase tracking-[0.2em] ${real ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-400 dark:text-zinc-500"}">
               ${real ? "Localização Real do Comboio" : "Localização do Comboio Estimada"}
             </span>
@@ -709,6 +808,7 @@
 
     function buildContent(train) {
       ultimoComboio = train;
+      ensureTimelineStyles(); // .dp-note / .dp-st também vivem lá
       const isFollow = followActive(train.id);
       const followColor = isFollow
         ? "text-blue-500 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10"
@@ -734,7 +834,7 @@
         typeof cfg.mapUrl === "function" ? cfg.mapUrl(train) : null;
 
       return `
-    <div class="lt-shell flex flex-col h-full">
+    <div class="lt-shell flex flex-col h-full" data-dp-shell="1">
 
         <!-- DRAG HANDLE (visível em mobile) -->
         <div class="dp-handle md:hidden shrink-0" data-drag-area="1" aria-hidden="true">
@@ -750,7 +850,7 @@
               data-details-action="follow"
               class="md:hidden w-9 h-9 flex items-center justify-center transition-colors rounded-full ${followColor}"
               aria-label="Seguir condução">
-              <i data-lucide="locate-fixed" class="w-[18px] h-[18px]"></i>
+              ${icone("locate-fixed", "w-[18px] h-[18px]")}
             </button>`
                 : ""
             }
@@ -761,7 +861,7 @@
               data-details-action="map"
               class="w-9 h-9 flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors rounded-full"
               aria-label="Ver no mapa" title="Ver no mapa">
-              <i data-lucide="map" class="w-[18px] h-[18px]"></i>
+              ${icone("map", "w-[18px] h-[18px]")}
             </a>`
                 : ""
             }
@@ -781,7 +881,7 @@
               data-details-action="close"
               class="w-9 h-9 flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors rounded-full"
               aria-label="Fechar">
-              <i data-lucide="x" class="w-5 h-5"></i>
+              ${icone("x", "w-5 h-5")}
             </button>
           </div>
 
@@ -811,7 +911,7 @@ ${positionHtml(train)}
           ${
             train.isSuppressed
               ? `<div class="mt-4 flex items-start gap-2 p-3 rounded-sm bg-red-500/5 border border-red-500/20">
-                   <i data-lucide="ban" class="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5"></i>
+                   ${icone("ban", "w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5")}
                    <p class="text-[10px] leading-relaxed text-zinc-600 dark:text-zinc-400">
                      Comboio <strong class="text-red-500">suprimido</strong>. Consulte a Fertagus.
                    </p>
@@ -821,7 +921,7 @@ ${positionHtml(train)}
           ${
             train.isOffline
               ? `<div class="mt-4 flex items-start gap-2 p-3 rounded-sm bg-zinc-500/5 border border-zinc-500/20">
-                   <i data-lucide="wifi-off" class="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5"></i>
+                   ${icone("wifi-off", "w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5")}
                    <p class="text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-500">
                      Dados ao vivo indisponíveis · horário programado.
                    </p>
@@ -830,8 +930,11 @@ ${positionHtml(train)}
           }
         </div>
 
-        <!-- BOTÃO EXPANDIR / COLAPSAR -->
-        <div class="dp-toggle-wrap shrink-0">
+        <!-- BOTÃO EXPANDIR / COLAPSAR (só onde há estado mini) -->
+        ${
+          semMini
+            ? ""
+            : `<div class="dp-toggle-wrap shrink-0">
           <button
             data-details-action="toggle-expand"
             class="dp-toggle w-full py-3 flex items-center justify-center gap-2 text-[9px] font-bold uppercase tracking-[0.3em] text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors border-b border-zinc-100 dark:border-zinc-900"
@@ -843,7 +946,8 @@ ${positionHtml(train)}
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
-        </div>
+        </div>`
+        }
 
         <!-- EXPANDED CONTENT (só visível em state="expanded") -->
         <div class="dp-expanded-content flex-1 overflow-y-auto px-6 py-6" data-details-scroll="1">
@@ -873,18 +977,78 @@ ${positionHtml(train)}
       return false;
     }
 
+    // O arrasto mexe só no transform (composição na GPU, sem layout). Antes
+    // mudava a altura a cada pointermove: o browser refazia o layout do painel
+    // inteiro — e o desfoque do vidro — várias vezes por frame. O aspeto é o
+    // mesmo: o topo da folha segue o dedo e o resto sai pelo fundo do ecrã.
+    // Só no fim (largar) se passa, uma vez, para a altura do estado final.
+
+    // Igual ao CSS: max(clamp(250px, 36dvh, 310px), min(--dp-mini-min, 60dvh)).
+    function alturaMini() {
+      const vh = window.innerHeight;
+      return Math.max(
+        Math.max(250, Math.min(vh * 0.36, 310)),
+        Math.min(miniMedido, vh * 0.6),
+      );
+    }
+
+    // Em ecrãs pequenos ou baixos a altura fixa do mini não chegava para o
+    // conteúdo (cabeçalho, carruagens, estado e o botão "Mais detalhes", que
+    // ficava cortado). Mede-se o que o mini precisa e o CSS usa-o como
+    // mínimo. Nos ecrãs maiores a altura fixa já chega: nada muda.
+    function medirMini() {
+      if (!panel || semMini || !isMobile()) return;
+      const shell = panel.querySelector("[data-dp-shell]");
+      if (!shell) return;
+      let h = 0;
+      for (const el of shell.children) {
+        if (!el.classList.contains("dp-expanded-content"))
+          h += el.getBoundingClientRect().height;
+      }
+      const cs = getComputedStyle(panel); // + as bordas do próprio painel
+      h +=
+        (parseFloat(cs.borderTopWidth) || 0) +
+        (parseFloat(cs.borderBottomWidth) || 0);
+      h = Math.ceil(h);
+      if (!h || Math.abs(h - miniMedido) < 1) return;
+      miniMedido = h;
+      panel.style.setProperty("--dp-mini-min", `${h}px`);
+    }
+
+    function largarMedidaMini() {
+      miniMedido = 0;
+      if (!panel) return;
+      if (panel.dataset.state === "closed") {
+        // já fora do ecrã: sem animar a altura que ninguém vê
+        panel.style.transition = "none";
+        panel.style.removeProperty("--dp-mini-min");
+        void panel.offsetHeight;
+        panel.style.transition = "";
+      } else panel.style.removeProperty("--dp-mini-min");
+    }
+
+    function amortecer(x) {
+      return x < 180 ? x : 180 + (x - 180) * 0.4;
+    }
+
     function onPointerDown(e) {
       if (!isMobile()) return;
       if (!panel || currentState === "closed") return;
       if (!isDragAreaTarget(e.target)) return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      acabarAnimEstado(); // agarrou a meio de uma animação: salta para o fim
 
       dragActive = true;
       dragStartY = pointerY(e);
       dragLastY = dragStartY;
+      dragPrevY = dragStartY;
+      dragPrevT = e.timeStamp || performance.now();
+      dragVel = 0;
       dragStartState = currentState;
       dragStartHeightPx = panel.getBoundingClientRect().height;
       dragPointerId = e.pointerId != null ? e.pointerId : null;
+      dragMode = null;
+      dragTr = 0;
 
       panel.style.transition = "none";
       if (dragPointerId != null && panel.setPointerCapture) {
@@ -897,49 +1061,115 @@ ${positionHtml(train)}
     function onPointerMove(e) {
       if (!dragActive) return;
       const y = pointerY(e);
-      dragLastY = y;
-      const dy = y - dragStartY;
-      const vh = window.innerHeight;
-      const miniTarget = Math.min(vh * 0.36, 310);
-      const expandedTarget = vh * 0.92;
-
-      if (dragStartState === "mini") {
-        if (dy >= 0) {
-          // Drag down: translateY com leve amortecimento depois de 180px
-          const damp = dy < 180 ? dy : 180 + (dy - 180) * 0.4;
-          panel.style.transform = `translateY(${damp}px)`;
-          panel.style.height = `${dragStartHeightPx}px`;
-        } else {
-          // Drag up: aumenta altura até max ~expanded
-          const grow = Math.min(-dy, expandedTarget - dragStartHeightPx);
-          panel.style.transform = "";
-          panel.style.height = `${dragStartHeightPx + grow}px`;
-        }
-      } else {
-        // Started expanded
-        if (dy >= 0) {
-          // Drag down: encolhe altura até mini, depois translateY
-          const shrinkable = dragStartHeightPx - miniTarget;
-          if (dy <= shrinkable) {
-            panel.style.transform = "";
-            panel.style.height = `${dragStartHeightPx - dy}px`;
-          } else {
-            const extra = dy - shrinkable;
-            const damp = extra < 180 ? extra : 180 + (extra - 180) * 0.4;
-            panel.style.transform = `translateY(${damp}px)`;
-            panel.style.height = `${miniTarget}px`;
-          }
-        } else {
-          // Drag up em expanded — não faz sentido, ignora
-          panel.style.transform = "";
-          panel.style.height = `${dragStartHeightPx}px`;
-        }
+      const t = e.timeStamp || performance.now();
+      if (t > dragPrevT) {
+        // velocidade suavizada, para o "atirar para baixo"
+        dragVel = 0.7 * ((y - dragPrevY) / (t - dragPrevT)) + 0.3 * dragVel;
+        dragPrevY = y;
+        dragPrevT = t;
       }
+      dragLastY = y;
+      // Um só desenho por frame, por muitos eventos que cheguem.
+      if (!dragRaf) dragRaf = requestAnimationFrame(desenharArrasto);
+    }
+
+    function desenharArrasto() {
+      dragRaf = 0;
+      if (!dragActive || !panel) return;
+      const dy = dragLastY - dragStartY;
+      const h0 = dragStartHeightPx;
+      let off; // deslocação do topo da folha (negativo = para cima)
+
+      if (dy >= 0) {
+        if (dragStartState === "mini") off = amortecer(dy);
+        else if (semMini) off = dy;
+        else {
+          // expanded no mapa: até à altura do mini segue o dedo, depois
+          // amortece (como quando encolhia a altura)
+          const encolher = Math.max(0, h0 - alturaMini());
+          off = dy <= encolher ? dy : encolher + amortecer(dy - encolher);
+        }
+      } else if (dragStartState === "mini" && !semMini) {
+        off = Math.max(dy, -(window.innerHeight * 0.92 - h0));
+      } else {
+        off = 0; // para cima já expandido: não faz nada
+      }
+
+      // Para cima a partir do mini: a folha passa (uma vez) para a altura
+      // de expandido, empurrada para baixo o que for preciso para não se ver
+      // diferença; a partir daí, só o transform.
+      if (off < 0 && dragMode !== "up") {
+        dragMode = "up";
+        dragExpH = window.innerHeight * 0.92;
+        panel.style.height = `${dragExpH}px`;
+      }
+      dragTr = dragMode === "up" ? dragExpH - h0 + off : off;
+      panel.style.transform = `translate3d(0,${dragTr}px,0)`;
+    }
+
+    // A altura que se vê agora (altura da folha − o que está abaixo do ecrã).
+    function alturaVisivel() {
+      return (dragMode === "up" ? dragExpH : dragStartHeightPx) - dragTr;
+    }
+
+    function alturaDoEstado(st) {
+      return st === "mini" ? alturaMini() : window.innerHeight * 0.92;
+    }
+
+    // Mini ⇄ expandido sem animar a altura. A folha fica (inline) com a maior
+    // das duas alturas e o que muda durante a animação é só o transform — o
+    // topo faz o mesmo caminho que fazia com a altura. No fim, uma única vez,
+    // passa para a altura do estado final (sem se ver diferença).
+    //   hAgora: altura da folha agora · trAgora: o transform agora
+    //   aplicar(): muda o estado (data-state) no momento certo
+    function animarAltura(hAgora, trAgora, hFim, aplicar) {
+      acabarAnimEstado();
+      const hMax = Math.max(hAgora, hFim);
+      panel.style.transition = "none";
+      panel.style.height = `${hMax}px`;
+      panel.style.transform = `translate3d(0,${trAgora + hMax - hAgora}px,0)`;
+      if (aplicar) aplicar();
+      void panel.offsetHeight; // ponto de partida da transição
+      panel.style.transition = "";
+      panel.style.transform = `translate3d(0,${hMax - hFim}px,0)`;
+      const marca = {};
+      animEstado = { marca, t: setTimeout(() => acabarAnimEstado(marca), 380) };
+    }
+
+    function acabarAnimEstado(marca) {
+      if (!animEstado || (marca && animEstado.marca !== marca)) return;
+      clearTimeout(animEstado.t);
+      animEstado = null;
+      if (!panel || currentState === "closed") return;
+      panel.style.transition = "none";
+      panel.style.height = "";
+      panel.style.transform = "";
+      void panel.offsetHeight;
+      panel.style.transition = "";
+    }
+
+    // Cancela a animação sem mexer nos estilos (fecho, abertura).
+    function largarAnimEstado() {
+      if (!animEstado) return;
+      clearTimeout(animEstado.t);
+      animEstado = null;
     }
 
     function onPointerUp(e) {
       if (!dragActive) return;
-      const dy = (e ? pointerY(e) : dragLastY) - dragStartY;
+      if (dragRaf) {
+        cancelAnimationFrame(dragRaf);
+        dragRaf = 0;
+      }
+      if (e && e.type === "pointerup") dragLastY = pointerY(e);
+      // parou antes de largar: não conta como "atirar"
+      if (
+        (e && e.timeStamp ? e.timeStamp : performance.now()) - dragPrevT >
+        100
+      )
+        dragVel = 0;
+      desenharArrasto(); // último frame (dragActive ainda true)
+      const dy = dragLastY - dragStartY;
       dragActive = false;
       if (dragPointerId != null && panel.releasePointerCapture) {
         try {
@@ -948,32 +1178,59 @@ ${positionHtml(train)}
       }
       dragPointerId = null;
 
-      // Limpa estilos inline para que CSS transitions tomem conta
-      panel.style.transition = "";
-      panel.style.transform = "";
-      panel.style.height = "";
-
       const THRESH_TOGGLE = 70;
       const THRESH_CLOSE = 110;
+      let alvo;
+      if (semMini) {
+        alvo =
+          dy > THRESH_CLOSE || (dragVel > 0.6 && dy > 40)
+            ? "closed"
+            : "expanded";
+      } else if (dragStartState === "mini") {
+        alvo =
+          dy < -THRESH_TOGGLE
+            ? "expanded"
+            : dy > THRESH_CLOSE
+              ? "closed"
+              : "mini";
+      } else {
+        alvo =
+          dy > window.innerHeight * 0.55
+            ? "closed"
+            : dy > THRESH_TOGGLE
+              ? "mini"
+              : "expanded";
+      }
 
-      if (dragStartState === "mini") {
-        if (dy < -THRESH_TOGGLE) {
-          setState("expanded");
-        } else if (dy > THRESH_CLOSE) {
-          fecharPeloUtilizador();
-        } else {
-          setState("mini"); // snap back
-        }
-      } else if (dragStartState === "expanded") {
-        const vh = window.innerHeight;
-        const totalSwipeDown = dy;
-        if (totalSwipeDown > vh * 0.55) {
-          fecharPeloUtilizador();
-        } else if (totalSwipeDown > THRESH_TOGGLE) {
-          setState("mini");
-        } else {
-          setState("expanded");
-        }
+      if (alvo === "closed") {
+        // A altura fica onde está: o fecho anima só o transform.
+        panel.style.height = `${dragMode === "up" ? dragExpH : dragStartHeightPx}px`;
+        panel.style.transition = "";
+        panel.style.transform = "";
+        dragMode = null;
+        fecharPeloUtilizador();
+        return;
+      }
+      const hAgora = dragMode === "up" ? dragExpH : dragStartHeightPx;
+      const mesmaAltura = alvo === dragStartState && dragMode !== "up";
+      dragMode = null;
+      if (mesmaAltura) {
+        // volta ao sítio: só o transform regressa a 0
+        panel.style.transition = "";
+        panel.style.transform = "";
+        setState(alvo);
+      } else if (alvo === dragStartState) {
+        // cresceu para cima mas voltou ao mini
+        animarAltura(hAgora, dragTr, alturaDoEstado(alvo));
+        setState(alvo);
+      } else {
+        setState(alvo, { h: hAgora, tr: dragTr });
+      }
+
+      if (refreshPendente) {
+        const t = refreshPendente;
+        refreshPendente = null;
+        refresh(t);
       }
     }
 
@@ -986,6 +1243,10 @@ ${positionHtml(train)}
       panel.addEventListener("pointermove", onPointerMove);
       panel.addEventListener("pointerup", onPointerUp);
       panel.addEventListener("pointercancel", onPointerUp);
+      // Cliques e logótipos em falta: um só listener cada, por delegação, em
+      // vez de religar todos os botões a cada redesenho.
+      panel.addEventListener("click", onPanelClick);
+      panel.addEventListener("error", onPanelImgError, true); // não borbulha
     }
 
     // ─── AVISO (pill) ──────────────────────────────────────────────────
@@ -1032,86 +1293,74 @@ ${positionHtml(train)}
       }
     }
 
-    function attachInteractions() {
-      panel.querySelectorAll("[data-details-action='close']").forEach((b) => {
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          fecharPeloUtilizador();
-        });
-      });
-      panel.querySelectorAll("[data-details-action='share']").forEach((b) => {
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          shareCurrent();
-        });
-      });
+    // Só reage a cliques no conteúdo DESTE painel: no mapa o mesmo elemento
+    // serve também a estação e a Carris, que têm os seus próprios botões.
+    function onPanelClick(e) {
+      if (!currentTrainId) return;
+      const alvo =
+        e.target && e.target.closest
+          ? e.target.closest(
+              "[data-details-action],[data-dp-past],[data-dp-lig]",
+            )
+          : null;
+      if (!alvo || !panel.contains(alvo) || !alvo.closest("[data-dp-shell]"))
+        return;
 
-      // Seguir o comboio (só onde há mapa).
-      panel.querySelectorAll("[data-details-action='follow']").forEach((b) => {
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const train = getCurrentTrain();
-          if (!train || !cfg.follow) return;
-          const isActive = cfg.follow.toggle(train);
-          setFollowButton(b, !!isActive);
-          if (isActive) setState("mini"); // Força o painel a ficar reduzido
-        });
-      });
-
-      panel
-        .querySelectorAll("[data-details-action='toggle-expand']")
-        .forEach((b) => {
-          b.addEventListener("click", (e) => {
-            e.stopPropagation();
-            setState(currentState === "expanded" ? "mini" : "expanded");
-          });
-        });
+      if (alvo.hasAttribute("data-dp-lig")) {
+        e.stopPropagation();
+        if (!lig) return;
+        if (lig.unavailable || typeof lig.open !== "function") {
+          showPill("Ligações ainda não disponíveis aqui · abre no mapa");
+          return;
+        }
+        const ts = Number(alvo.dataset.ts);
+        const destino = {
+          op: alvo.dataset.op,
+          name: alvo.dataset.name,
+          stopId: alvo.dataset.stop,
+          fromTime: isFinite(ts) && ts > 0 ? ts : undefined,
+        };
+        close();
+        setTimeout(() => lig.open(destino), 140);
+        return;
+      }
 
       // "Ver paragens anteriores": abre e fecha sem perder a posição do scroll.
-      panel.querySelectorAll("[data-dp-past]").forEach((b) => {
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const train = getCurrentTrain();
-          if (!train) return;
-          if (passadasAbertas.has(train.id)) passadasAbertas.delete(train.id);
-          else passadasAbertas.add(train.id);
-          refresh(train);
-        });
-      });
+      if (alvo.hasAttribute("data-dp-past")) {
+        e.stopPropagation();
+        const train = getCurrentTrain();
+        if (!train) return;
+        if (passadasAbertas.has(train.id)) passadasAbertas.delete(train.id);
+        else passadasAbertas.add(train.id);
+        refresh(train);
+        return;
+      }
 
-      // Ligação intermodal.
-      panel.querySelectorAll("[data-dp-lig]").forEach((b) => {
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          if (!lig) return;
-          if (lig.unavailable || typeof lig.open !== "function") {
-            showPill("Ligações ainda não disponíveis aqui · abre no mapa");
-            return;
-          }
-          const ts = Number(b.dataset.ts);
-          const alvo = {
-            op: b.dataset.op,
-            name: b.dataset.name,
-            stopId: b.dataset.stop,
-            fromTime: isFinite(ts) && ts > 0 ? ts : undefined,
-          };
-          close();
-          setTimeout(() => lig.open(alvo), 140);
-        });
-      });
+      const accao = alvo.getAttribute("data-details-action");
+      if (accao === "map") return; // é um link: segue normalmente
+      e.stopPropagation();
+      if (accao === "close") fecharPeloUtilizador();
+      else if (accao === "share") shareCurrent();
+      else if (accao === "toggle-expand")
+        setState(currentState === "expanded" ? "mini" : "expanded");
+      else if (accao === "follow") {
+        // Seguir o comboio (só onde há mapa).
+        const train = getCurrentTrain();
+        if (!train || !cfg.follow) return;
+        const isActive = cfg.follow.toggle(train);
+        setFollowButton(alvo, !!isActive);
+        if (isActive) setState("mini"); // Força o painel a ficar reduzido
+      }
+    }
 
-      // Sem onerror inline (CSP): um logótipo em falta tira o botão, em vez de
-      // deixar um círculo vazio a pedir para ser tocado.
-      panel.querySelectorAll("[data-dp-lig-img]").forEach((img) => {
-        img.addEventListener(
-          "error",
-          function () {
-            const b = this.closest(".dp-lig");
-            if (b) b.remove();
-          },
-          { once: true },
-        );
-      });
+    // Sem onerror inline (CSP): um logótipo em falta tira o botão, em vez de
+    // deixar um círculo vazio a pedir para ser tocado.
+    function onPanelImgError(e) {
+      const img = e.target;
+      if (!img || !img.hasAttribute || !img.hasAttribute("data-dp-lig-img"))
+        return;
+      const b = img.closest(".dp-lig");
+      if (b) b.remove();
     }
 
     function shareCurrent() {
@@ -1177,9 +1426,10 @@ ${positionHtml(train)}
       }
     }
 
-    function setState(newState) {
+    function setState(newState, origem) {
       if (!panel) return;
       if (newState !== "mini" && newState !== "expanded") return;
+      if (semMini) newState = "expanded"; // aqui não há versão reduzida
 
       // Se o utilizador expandir manualmente a sheet, deixa de o "conduzir".
       if (newState === "expanded" && followActive(currentTrainId)) {
@@ -1188,7 +1438,28 @@ ${positionHtml(train)}
         if (b) setFollowButton(b, false);
       }
 
-      applyStateVisuals(newState);
+      const prev = currentState;
+      if (
+        isMobile() &&
+        prev !== newState &&
+        (prev === "mini" || prev === "expanded")
+      ) {
+        // origem: posição deixada por um arrasto; sem ela, a de agora
+        let hAgora, trAgora;
+        if (origem) {
+          hAgora = origem.h;
+          trAgora = origem.tr;
+        } else {
+          acabarAnimEstado();
+          hAgora = panel.getBoundingClientRect().height;
+          trAgora = 0;
+        }
+        animarAltura(hAgora, trAgora, alturaDoEstado(newState), () =>
+          applyStateVisuals(newState),
+        );
+      } else {
+        applyStateVisuals(newState);
+      }
       panel.classList.remove("translate-y-full");
       panel.classList.add("translate-y-0");
 
@@ -1208,12 +1479,26 @@ ${positionHtml(train)}
       currentTrainId = train.id;
       aoFechar =
         opts && typeof opts.onClose === "function" ? opts.onClose : null;
-      const initialState = (opts && opts.state) || cfg.defaultState || "mini";
-      panel.innerHTML = buildContent(train);
+      const initialState = semMini
+        ? "expanded"
+        : (opts && opts.state) || cfg.defaultState || "mini";
+      // Um arrasto, uma animação ou um fecho a meio deixam estilos inline:
+      // fora com eles.
+      largarAnimEstado();
+      soltarAltura();
+      panel.style.height = "";
+      if (dragRaf) cancelAnimationFrame(dragRaf);
+      dragRaf = 0;
+      dragActive = false;
+      refreshPendente = null;
+      panel.style.transition = "";
+      panel.style.transform = "";
+      ultimoHtml = buildContent(train);
+      panel.innerHTML = ultimoHtml;
       panel.dataset.state = initialState;
       currentState = initialState;
+      medirMini();
 
-      attachInteractions();
       attachDragHandlers();
 
       // Os botões intermodais dependem do ficheiro de ligações. Se ainda não
@@ -1251,8 +1536,6 @@ ${positionHtml(train)}
 
       // Chevron / texto inicial
       setStateInternal(initialState);
-
-      if (window.lucide) window.lucide.createIcons();
     }
 
     function setStateInternal(s) {
@@ -1278,9 +1561,68 @@ ${positionHtml(train)}
       fecharPeloUtilizador();
     }
 
+    // Fechar a partir do expandido mudava também a altura (92dvh → a do
+    // fechado) durante a animação: layout a cada frame. A altura fica presa
+    // onde está e só se solta quando o painel já saiu do ecrã.
+    function prenderAltura() {
+      if (!isMobile()) return;
+      if (!panel.style.height && currentState === "expanded" && !semMini) {
+        panel.style.height = `${panel.getBoundingClientRect().height}px`;
+      }
+      if (!panel.style.height) return;
+      const marca = {};
+      alturaPresa = marca;
+      // No mapa o mesmo elemento pode ser logo aberto por outro painel
+      // (estação, Carris): aí a altura solta-se já, antes do 1.º frame.
+      requestAnimationFrame(() => {
+        if (alturaPresa === marca && panel.dataset.state !== "closed")
+          soltarAltura();
+      });
+      setTimeout(() => {
+        if (alturaPresa !== marca) return;
+        if (panel.dataset.state === "closed") {
+          panel.style.transition = "none";
+          panel.style.height = "";
+          void panel.offsetHeight;
+          panel.style.transition = "";
+          alturaPresa = null;
+        } else soltarAltura();
+      }, 380);
+    }
+
+    function soltarAltura() {
+      if (alturaPresa === null) return;
+      alturaPresa = null;
+      if (panel) panel.style.height = "";
+    }
+
     function close() {
       ensureElements();
       if (!panel || !backdrop) return;
+      if (dragRaf) cancelAnimationFrame(dragRaf);
+      dragRaf = 0;
+      dragActive = false;
+      refreshPendente = null;
+      ultimoHtml = "";
+      largarAnimEstado(); // a altura que deixou fica presa (prenderAltura)
+      if (currentState !== "closed") {
+        prenderAltura();
+        // A medida do mini é só deste painel: no mapa o mesmo elemento serve
+        // a estação e a Carris. Sai quando o painel já saiu do ecrã — ou já,
+        // se outro painel o abrir entretanto.
+        if (miniMedido) {
+          const medida = miniMedido;
+          const largar = () => {
+            if (miniMedido === medida && !currentTrainId) largarMedidaMini();
+          };
+          requestAnimationFrame(() => {
+            if (panel.dataset.state !== "closed") largar();
+          });
+          setTimeout(largar, 380);
+        }
+      }
+      panel.style.transition = "";
+      panel.style.transform = "";
       panel.classList.add("translate-y-full");
       panel.classList.remove("translate-y-0");
       panel.dataset.state = "closed";
@@ -1332,23 +1674,31 @@ ${positionHtml(train)}
 
     function refresh(train) {
       if (!isOpen() || !train || train.id !== currentTrainId) return;
+      // A meio de um arrasto não se troca o conteúdo debaixo do dedo.
+      if (dragActive) {
+        refreshPendente = train;
+        return;
+      }
+      // No mapa isto corre de 5 em 5 s: se nada mudou, não se toca no DOM.
+      const html = buildContent(train);
+      if (html === ultimoHtml) return;
+      ultimoHtml = html;
       // Captura scroll
       const sc = panel.querySelector('[data-details-scroll="1"]');
       const top = sc ? sc.scrollTop : 0;
 
       // Recria o conteúdo mas preserva o estado actual
       const prevState = currentState;
-      panel.innerHTML = buildContent(train);
+      panel.innerHTML = html;
       panel.dataset.state = prevState;
       currentState = prevState;
+      medirMini();
 
-      attachInteractions();
       attachDragHandlers();
       setStateInternal(prevState);
 
       const newSc = panel.querySelector('[data-details-scroll="1"]');
       if (newSc) newSc.scrollTop = top;
-      if (window.lucide) window.lucide.createIcons();
     }
 
     return {
