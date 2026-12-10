@@ -1,0 +1,24 @@
+{
+  "name": "livetagus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "scripts": {
+    "build": "node scripts/bootup.js",
+    "css": "tailwindcss -i ./scripts/input.css -o ./assets/css/output.css",
+    "check-sw": "node scripts/version-bumper.js --check",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "html-minifier-terser": "^7.2.0",
+    "maplibre-gl": "4.7.1"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.19",
+    "terser": "5.51.2"
+  }
+}

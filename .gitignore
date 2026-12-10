@@ -6,7 +6,7 @@ vendor/
 # Dependencias package main
 /package.json
 /package-lock.json
-API/package-lock.json
+api/package-lock.json
 
 # Logs de erros
 npm-debug.log*
@@ -16,6 +16,9 @@ yarn-error.log*
 # Ficheiros atoa
 gtfs/
 resources/
+web/scripts/bateria-pagina.mjs
+web/scripts/peso-pagina.mjs
+web/scripts/simplificar_retas.py
 test-extras-helpers.js
 test-station-poller.js
 capacitor.config.json

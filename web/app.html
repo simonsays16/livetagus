@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="pt-PT" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Página de abertura da app instalada (Definições). Síncrono e primeiro
+         de tudo: muda de página antes de a app desenhar. -->
+    <script src="/assets/js/settings/arranque.js"></script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta
+      name="description"
+      content="LiveTagus - Monitorização em tempo real dos comboios da Fertagus. Consulta os atrasos de hoje, tempos de espera e a ocupação das carruagens."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://livetagus.pt/" />
+    <meta
+      property="og:title"
+      content="App LiveTagus | Fertagus em Tempo Real"
+    />
+    <meta
+      property="og:description"
+      content="LiveTagus - Monitorização em tempo real dos comboios da Fertagus. Consulta os atrasos de hoje, tempos de espera e a ocupação das carruagens."
+    />
+    <meta
+      property="og:image"
+      content="https://livetagus.pt/assets/img/opengraph-livetagus.png"
+    />
+
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://livetagus.pt/" />
+    <meta
+      property="twitter:title"
+      content="App LiveTagus | Fertagus em Tempo Real"
+    />
+    <meta
+      property="twitter:description"
+      content="LiveTagus - Monitorização em tempo real dos comboios da Fertagus. Consulta os atrasos de hoje, tempos de espera e a ocupação das carruagens."
+    />
+    <meta
+      property="twitter:image"
+      content="https://livetagus.pt/assets/img/opengraph-livetagus.png"
+    />
+    <link
+      rel="shortcut icon"
+      href="/assets/img/favicon-96x96.png"
+      type="image/x-icon"
+    />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>App LiveTagus | Fertagus em Tempo Real</title>
+    <link rel="stylesheet" href="/assets/css/output.css" />
+    <script src="/assets/js/shared/offline.js"></script>
+    <script src="/assets/js/shared/menu.js" defer></script>
+    <link
+      rel="preload"
+      href="/assets/fonts/inter-normal-variavel-v20-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+
+    <style>
+      /*body {
+        overscroll-behavior-y: auto;
+        overflow: hidden;
+      }
+      #train-container {
+        overscroll-behavior-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }*/
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+
+      @keyframes pulse-dot {
+        0% {
+          box-shadow: 0 0 0 0 var(--dot-color-glow, rgba(59, 130, 246, 0.5));
+          opacity: 1;
+        }
+        70% {
+          box-shadow: 0 0 0 6px transparent;
+          opacity: 1;
+        }
+        to {
+          box-shadow: 0 0 0 0 transparent;
+          opacity: 1;
+        }
+      }
+      .dot-ping {
+        animation: pulse-dot 2s infinite;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .animate-fade-in {
+        animation: fadeIn 0.6s ease-out forwards;
+      }
+
+      @media all and (display-mode: standalone) {
+        body.is-ios #menu-overlay {
+          margin-top: calc(env(safe-area-inset-top) - 8px) !important;
+        }
+      }
+
+      .mask-gradient {
+        -webkit-mask-image: linear-gradient(180deg, #000 90%, transparent);
+        mask-image: linear-gradient(180deg, #000 90%, transparent);
+      }
+
+      /* Custom Select Styles */
+      .select-header {
+        appearance: none;
+        background-color: transparent;
+        border: none;
+        padding: 0;
+        margin: 0;
+        font-family: inherit;
+        font-size: inherit;
+        cursor: pointer;
+        line-height: 1;
+        outline: none;
+        width: 100%;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .select-header option {
+        background-color: #09090b;
+        color: white;
+      }
+
+      /* Light mode option override */
+      :root:not(.dark) .select-header option {
+        background-color: #ffffff;
+        color: #000000;
+      }
+
+      /* ── Painel do filtro de hora ── */
+      .tf-native {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+      }
+      #btn-time-filter.tf-on {
+        color: rgb(59, 130, 246);
+      }
+      /* ── Painel de pesquisa (searchbar partilhada, tema "app") ──
+         Afinações só desta página, presas ao #lt-searchbar para ganharem aos
+         estilos-base que o planear-searchbar.js injeta depois (eram eles que
+         deixavam o Partir/Chegar quadrado e branco no modo escuro).
+         Linguagem da página: pílulas zinc com contorno fino, azul só na ação. */
+      #lt-searchbar.lt-sb-app [data-lt="datetime"] {
+        margin-top: 0 !important; /* o espaço era para as estações, aqui ocultas */
+      }
+      #lt-searchbar.lt-sb-app .lt-sb-dt {
+        gap: 0.75rem !important;
+      }
+      /* "Hora" e "Data" não acrescentam nada: os controlos explicam-se. */
+      #lt-searchbar.lt-sb-app [data-lt="datetime"] .lt-sb-lbl {
+        display: none;
+      }
+      #lt-searchbar.lt-sb-app .lt-sb-row {
+        gap: 0.5rem;
+      }
+      /* Partir / Chegar: segmentado com o raio das pílulas do cabeçalho */
+      #lt-searchbar.lt-sb-app .lt-sb-toggle {
+        margin-bottom: 0.5rem;
+        padding: 3px;
+        border-radius: 0.5rem;
+        background-color: #f4f4f5;
+        border: 1px solid #e4e4e7;
+      }
+      html.dark #lt-searchbar.lt-sb-app .lt-sb-toggle {
+        background-color: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.05);
+      }
+      #lt-searchbar.lt-sb-app .lt-sb-mode,
+      #lt-searchbar.lt-sb-app .lt-sb-mode:first-child,
+      #lt-searchbar.lt-sb-app .lt-sb-mode:last-child {
+        height: 32px;
+        margin: 0;
+        border: 0;
+        border-radius: 0.375rem;
+        background-color: transparent;
+        box-shadow: none;
+        color: #71717a;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+      html.dark #lt-searchbar.lt-sb-app .lt-sb-mode {
+        color: #a1a1aa;
+      }
+      #lt-searchbar.lt-sb-app .lt-sb-mode[aria-pressed="true"],
+      html.dark #lt-searchbar.lt-sb-app .lt-sb-mode[aria-pressed="true"] {
+        background-color: #3b82f6;
+        color: #fff;
+      }
+      /* Setas e +/-: discos sem contorno, como o botão de troca de sentido */
+      #lt-searchbar.lt-sb-app .lt-sb-step {
+        width: 36px;
+        height: 36px;
+        border: 0;
+        border-radius: 9999px;
+        background-color: #f4f4f5;
+        color: #71717a;
+      }
+      html.dark #lt-searchbar.lt-sb-app .lt-sb-step {
+        background-color: rgba(255, 255, 255, 0.05);
+        color: #a1a1aa;
+      }
+      #lt-searchbar.lt-sb-app .lt-sb-step:hover {
+        color: #3b82f6;
+      }
+      /* Data: uma pílula igual às do cabeçalho, em vez de dois riscos */
+      #lt-searchbar.lt-sb-app [data-lt="date-block"] .lt-sb-val {
+        height: 36px;
+        border: 1px solid #e4e4e7;
+        border-radius: 0.5rem;
+        background-color: #f4f4f5;
+      }
+      html.dark #lt-searchbar.lt-sb-app [data-lt="date-block"] .lt-sb-val {
+        background-color: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.05);
+      }
+      /* Ações */
+      #lt-searchbar.lt-sb-app .lt-sb-actions {
+        margin-top: 1rem;
+      }
+      #lt-searchbar.lt-sb-app .lt-sb-reset,
+      #lt-searchbar.lt-sb-app .lt-sb-actions .lt-sb-cta {
+        padding: 0.7rem 1rem;
+        border-radius: 0.5rem;
+      }
+      html.dark #lt-searchbar.lt-sb-app .lt-sb-actions .lt-sb-cta {
+        background-color: #3b82f6;
+        color: #fff;
+      }
+      html.dark #lt-searchbar.lt-sb-app .lt-sb-actions .lt-sb-cta:hover {
+        background-color: #2563eb;
+      }
+
+      /* Mesma altura da pílula do countdown que substitui (a linha não mexe). */
+      #btn-ver-agora {
+        min-height: 27px;
+      }
+
+      /* ── Ecrãs estreitos (< 360px: iPhone SE 1.ª geração, alguns Android
+         pequenos). O cartão do comboio não cabia: o destino e a hora de
+         chegada ficavam cortados à direita, e a pílula do "Próximo" partia
+         em duas linhas. Só abaixo de 360px — dos 360 para cima fica igual. */
+      @media (max-width: 359.98px) {
+        main[role="main"] > div:first-child,
+        #train-container {
+          padding-left: 1rem;
+          padding-right: 1rem;
+        }
+        [data-key^="card-"] {
+          padding: 1rem;
+        }
+        [data-key^="card-"] [data-field="time"] {
+          font-size: 2rem;
+        }
+        [data-key^="card-"] [data-field="sectime"] {
+          margin-left: 0;
+        }
+        #countdown-display,
+        #next-countdown-pill > span {
+          white-space: nowrap;
+        }
+        #next-countdown-pill,
+        #btn-time-filter {
+          padding-left: 0.5rem;
+          padding-right: 0.5rem;
+        }
+        #next-countdown-pill > span:first-child,
+        #tf-btn-label {
+          letter-spacing: 0.06em;
+        }
+      }
+    </style>
+    <script src="/assets/js/shared/lucide-icons.js"></script>
+  </head>
+  <body
+    class="h-[100dvh] flex flex-col bg-zinc-50 dark:bg-[#09090b] text-zinc-900 dark:text-zinc-200 font-sans transition-colors duration-300 selection:bg-blue-500/30 overflow-hidden"
+  >
+    <div id="global-nav"></div>
+
+    <!-- Background Ambient Light -->
+    <div
+      id="ambient-light"
+      class="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-blue-500/10 rounded-full blur-[120px] pointer-events-none transition-colors duration-1000"
+    ></div>
+
+    <!-- Main Container -->
+    <main
+      class="fixed inset-x-0 bottom-0 z-10 w-full max-w-md mx-auto flex flex-col overflow-hidden"
+      style="top: 70px"
+      role="main"
+    >
+      <!-- Compact Header Area -->
+      <div
+        class="pt-safe-ios sticky top-1 px-6 pt-2 pb-3 z-30 flex flex-col flex-none"
+      >
+        <div class="flex items-center justify-between w-full gap-2 relative">
+          <!-- Origin Select -->
+          <div class="flex-1 min-w-0 relative group">
+            <label
+              for="sel-origin"
+              class="text-[9px] font-bold uppercase tracking-wider text-zinc-400 absolute -top-3 left-0"
+            >
+              Partida
+            </label>
+            <select
+              id="sel-origin"
+              class="select-header text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors cursor-pointer py-0 pr-4"
+              aria-label="Selecione a estação de partida"
+            ></select>
+            <i
+              data-lucide="chevron-down"
+              class="w-3.5 h-3.5 absolute right-0 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity"
+            ></i>
+          </div>
+
+          <!-- Swap Button -->
+          <button
+            id="btn-swap"
+            class="shrink-0 p-2 rounded-full bg-zinc-100 dark:bg-white/5 text-zinc-500 dark:text-zinc-400 hover:text-blue-500 dark:hover:text-blue-400 transition-colors active:scale-90 relative top-1"
+            aria-label="Trocar estações de partida e destino"
+          >
+            <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
+          </button>
+
+          <!-- Destination Select -->
+          <div class="flex-1 min-w-0 relative group text-right">
+            <label
+              for="sel-dest"
+              class="text-[9px] font-bold uppercase tracking-wider text-zinc-400 absolute -top-3 right-0"
+            >
+              Destino
+            </label>
+            <select
+              id="sel-dest"
+              class="select-header text-xl font-bold tracking-tight text-blue-500 hover:text-blue-400 transition-colors cursor-pointer py-0 pl-4 text-right"
+              dir="rtl"
+              aria-label="Selecione a estação de destino"
+            ></select>
+            <i
+              data-lucide="chevron-down"
+              class="w-3 h-3 absolute left-0 top-1/2 -translate-y-1/2 text-blue-500/50 pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity"
+            ></i>
+          </div>
+        </div>
+
+        <!-- Compact Next Train Countdown -->
+        <div id="next-train-header" class="mt-3">
+          <div class="flex items-center gap-2 text-xs relative">
+            <div
+              id="next-countdown-pill"
+              class="opacity-0 transition-opacity duration-500 flex items-baseline gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/5"
+            >
+              <span
+                class="uppercase tracking-widest text-[9px] font-bold text-zinc-500"
+              >
+                Próximo
+              </span>
+              <span
+                id="countdown-display"
+                class="font-mono font-bold text-blue-500"
+              >
+                -- min -- s
+              </span>
+            </div>
+
+            <!-- Pesquisa ativa: substitui a pílula do countdown. Apaga os
+                 parâmetros de pesquisa e volta aos próximos comboios (ao vivo). -->
+            <button
+              id="btn-ver-agora"
+              type="button"
+              class="hidden flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/5 text-blue-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors active:scale-95"
+              aria-label="Ver agora: limpar a pesquisa e voltar aos próximos comboios"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="w-3 h-3 shrink-0"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              <span
+                class="uppercase tracking-widest text-[9px] font-bold whitespace-nowrap"
+              >
+                Ver Agora
+              </span>
+            </button>
+
+            <!-- Filtro de hora de partida / chegada -->
+            <button
+              id="btn-time-filter"
+              class="ml-auto flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors active:scale-95"
+              aria-label="Escolher hora de partida ou chegada"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="w-3 h-3 shrink-0"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 6v6l4 2" />
+              </svg>
+              <span
+                id="tf-btn-label"
+                class="uppercase tracking-widest text-[9px] font-bold whitespace-nowrap"
+              >
+                Partir Agora
+              </span>
+              <i
+                data-lucide="chevron-down"
+                class="w-3 h-3 shrink-0 opacity-60"
+              ></i>
+            </button>
+          </div>
+
+          <!-- ═══ PAINEL DO FILTRO DE HORA ═══ -->
+          <!-- Alojado pela searchbar partilhada (planear-searchbar.js):
+               data-theme="app"      → estilo do app.html
+               data-stations="false" → as estações vivem no cabeçalho acima
+               data-inline="true"    → emite lt:search em vez de navegar
+               data-reset="true"     → mostra o botão "Agora"
+               data-read-url="true"  → pré-preenche a partir do fragmento (#)
+               data-autosearch="false" → não pesquisa sozinha; a activação a
+                                         partir do link é feita pelo
+                                         TimeFilter.applyHash() -->
+          <div
+            id="time-filter-panel"
+            class="hidden opacity-0 transition-opacity duration-200 mt-3 bg-white/90 dark:bg-zinc-800/40 backdrop-blur-sm border border-black/5 dark:border-white/5 shadow-sm rounded-2xl p-4"
+          >
+            <div
+              id="lt-searchbar"
+              data-theme="app"
+              data-stations="false"
+              data-inline="true"
+              data-reset="true"
+              data-autosearch="false"
+              data-read-url="true"
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Train List Area -->
+      <div
+        id="train-container"
+        class="pb-safe-ios flex-grow overflow-y-auto px-6 pt-2 scrollbar-hide mask-gradient"
+      >
+        <div id="train-list" class="space-y-3 pb-12"></div>
+        <button
+          id="load-more-btn"
+          class="hidden w-full pb-12 text-xs font-bold uppercase tracking-widest text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300 transition-colors text-center"
+        >
+          Ver Mais Comboios
+        </button>
+        <div
+          class="flex items-center gap-4 pb-2 opacity-80 scroll-mt-[180px]"
+          id="next-divider"
+        >
+          <div
+            class="flex-1 h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent opacity-50"
+          ></div>
+          <span
+            class="text-[0.65rem] font-extrabold uppercase tracking-[0.2em] text-blue-500 whitespace-nowrap"
+          >
+            jogo de sudoku
+          </span>
+          <div
+            class="flex-1 h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent opacity-50"
+          ></div>
+        </div>
+
+        <div
+          class="bg-white/90 dark:bg-zinc-800/40 backdrop-blur-sm rounded-3xl p-5 mb-5 shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4 transition-all duration-300"
+        >
+          <div class="flex items-center gap-4">
+            <div
+              class="flex-shrink-0 grid grid-cols-2 grid-rows-2 gap-0.5 w-12 h-12 p-1.5 bg-gray-100 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700"
+            >
+              <div
+                class="bg-white dark:bg-gray-700 rounded-sm flex items-center justify-center font-bold text-gray-800 dark:text-gray-200 text-[11px]"
+              >
+                2
+              </div>
+              <div class="bg-gray-200 dark:bg-gray-600 rounded-sm"></div>
+              <div class="bg-gray-200 dark:bg-gray-600 rounded-sm"></div>
+              <div
+                class="bg-white dark:bg-gray-700 rounded-sm flex items-center justify-center font-bold text-gray-800 dark:text-gray-200 text-[11px]"
+              >
+                6
+              </div>
+            </div>
+
+            <div class="flex flex-col">
+              <h3
+                class="text-gray-900 dark:text-white font-bold text-lg leading-tight"
+              >
+                Tempo extra?
+              </h3>
+              <p
+                class="text-gray-500 dark:text-gray-400 text-sm mt-0.5 leading-snug"
+              >
+                Enquanto o comboio não chega, aproveita para jogar um Sudoku
+                rápido!
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="./sudoku"
+            data-action="open-sudoku-btm"
+            class="flex-shrink-0 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-full text-sm shadow-md transition-colors duration-200 active:scale-95"
+          >
+            Jogar
+          </a>
+        </div>
+
+        <!-- Spotify Card
+        <div
+          id="spotify-card-container"
+          class="bg-white/90 dark:bg-zinc-800/40 backdrop-blur-sm border border-black/5 dark:border-white/5 shadow-lg rounded-2xl overflow-hidden mb-8 mt-4 hidden animate-fade-in w-full relative group"
+        >
+          <div class="flex h-36">
+            <div
+              class="w-36 h-36 shrink-0 relative bg-zinc-800 border-r border-white/5"
+            >
+              <img
+                id="sp-cover"
+                src="/assets/img/icon.svg"
+                class="absolute inset-0 w-full h-full object-cover"
+                alt="Capa do Álbum"
+                width="144"
+                height="144"
+                loading="lazy"
+              />
+            </div>
+
+            <div class="flex-1 p-3 flex flex-col justify-between min-w-0">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span
+                    id="quinzena-badge"
+                    class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-400 tracking-wider uppercase"
+                  >
+                    Quinzena Atual
+                  </span>
+                </div>
+
+                <h2
+                  id="sp-title"
+                  class="text-base font-bold text-zinc-900 dark:text-zinc-100 leading-tight line-clamp-2 mt-1"
+                >
+                  A carregar...
+                </h2>
+
+                <p
+                  id="sp-artist"
+                  class="text-xs text-zinc-400 font-medium truncate mt-1"
+                >
+                  Spotify
+                </p>
+              </div>
+
+              <a
+                id="sp-link"
+                data-action="open-spotify"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-2 flex items-center justify-center gap-2 w-full py-2 bg-[#1DB954] hover:bg-[#1ed760] text-black rounded-lg transition-all active:scale-95"
+                aria-label="Ouvir no Spotify"
+              >
+                <svg class="w-4 h-4 fill-black shrink-0" viewBox="0 0 24 24">
+                  <path
+                    d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"
+                  />
+                </svg>
+                <span
+                  class="text-[10px] font-bold uppercase tracking-widest truncate"
+                >
+                  Ouvir no Spotify
+                </span>
+              </a>
+            </div>
+          </div>
+        </div> -->
+        <div
+          style="margin-right: -24px; margin-left: -24px"
+          id="global-footer"
+        ></div>
+      </div>
+    </main>
+
+    <!-- Fundo dos modais (instalação iOS). O painel de detalhes dos comboios
+         é criado pelo detalhes-comboio.js (#details-panel). -->
+    <div
+      id="modal-backdrop"
+      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[90] hidden transition-opacity opacity-0"
+    ></div>
+
+    <!-- Scripts da App -->
+    <script src="/assets/js/app/app-config.js" defer></script>
+    <script src="/assets/js/shared/planear-searchbar.js" defer></script>
+    <script src="/assets/js/app/app-occupancy.js" defer></script>
+    <script src="/assets/js/app/app-timefilter.js" defer></script>
+    <script src="/assets/js/app/app-settings.js" defer></script>
+    <script src="/assets/js/app/app-alerts.js" defer></script>
+    <script src="/assets/js/app/app-trains.js" defer></script>
+    <script src="/assets/js/shared/detalhes-comboio.js" defer></script>
+    <script src="/assets/js/app/app-ui.js" defer></script>
+    <script src="/assets/js/app/app-init.js" defer></script>
+  </body>
+</html>

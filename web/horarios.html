@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Consulta todos os horários planeados da Fertagus (Lisboa - Setúbal). Vê as tabelas completas, percursos e planeia a tua viagem, mesmo offline."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://livetagus.pt/" />
+    <meta property="og:title" content="Horários Fertagus | LiveTagus" />
+    <meta
+      property="og:description"
+      content="Consulta todos os horários planeados da Fertagus (Lisboa - Setúbal). Vê as tabelas completas, percursos e planeia a tua viagem, mesmo offline."
+    />
+    <meta
+      property="og:image"
+      content="https://livetagus.pt/assets/img/opengraph-livetagus.png"
+    />
+
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://livetagus.pt/" />
+    <meta property="twitter:title" content="Horários Fertagus | LiveTagus" />
+    <meta
+      property="twitter:description"
+      content="Consulta todos os horários planeados da Fertagus (Lisboa - Setúbal). Vê as tabelas completas, percursos e planeia a tua viagem, mesmo offline."
+    />
+    <meta
+      property="twitter:image"
+      content="https://livetagus.pt/assets/img/opengraph-livetagus.png"
+    />
+    <meta name="theme-color" content="#09090b" />
+
+    <link
+      rel="shortcut icon"
+      href="/assets/img/favicon-96x96.png"
+      type="image/x-icon"
+    />
+
+    <title>Horários Fertagus | LiveTagus</title>
+
+    <link href="/assets/css/output.css" rel="stylesheet" />
+
+    <style>
+      body {
+        overflow-y: auto;
+        height: auto;
+      }
+
+      #table-wrapper {
+        position: relative;
+        width: 100%;
+        height: 70vh;
+        max-height: 800px;
+        overflow: auto;
+        border: 1px solid #e4e4e7;
+        border-radius: 0.5rem;
+        background-color: #ffffff;
+      }
+
+      .dark #table-wrapper {
+        border-color: #27272a;
+        background-color: #09090b;
+      }
+
+      .schedule-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+      }
+
+      .schedule-table th,
+      .schedule-table td {
+        padding: 0.5rem 0.25rem;
+        font-size: 0.85rem;
+        border-right: 1px solid #e5e7eb;
+        border-bottom: 1px solid #e5e7eb;
+        text-align: center;
+        vertical-align: middle;
+      }
+      .dark .schedule-table th,
+      .dark .schedule-table td {
+        border-right-color: #27272a;
+        border-bottom-color: #27272a;
+      }
+
+      .schedule-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background-color: #f4f4f5;
+        color: #52525b;
+        border-bottom: 2px solid #d4d4d8;
+        height: 50px;
+        white-space: normal;
+      }
+
+      .dark .schedule-table thead th {
+        background-color: #18181b;
+        color: #a1a1aa;
+        border-bottom: 2px solid #3f3f46;
+      }
+
+      .station-col {
+        width: 130px;
+        min-width: 130px;
+        max-width: 130px;
+        word-wrap: break-word;
+        line-height: 1.1;
+      }
+
+      .details-col {
+        width: 110px;
+        min-width: 110px;
+        max-width: 110px;
+        text-align: left !important;
+        padding-left: 0.75rem !important;
+        font-weight: 700;
+      }
+
+      .train-underline {
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 3px;
+        text-decoration-color: currentColor;
+      }
+
+      .lt-section {
+        padding: 56px 0 110px;
+        position: relative;
+      }
+      .lt-section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 26px;
+      }
+      .lt-section-title {
+        font-size: clamp(1.6rem, 4vw, 2.6rem);
+        font-weight: 300;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        margin: 0;
+      }
+      .lt-section-title b {
+        font-weight: 600;
+      }
+
+      /* ---------- LAYOUT SHELL ---------- */
+      .lt-wrap {
+        width: 100%;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+      @media (min-width: 768px) {
+        .lt-wrap {
+          padding: 0 36px;
+        }
+      }
+      /* folga ligeira à direita p/ o comboio (desktop); o mobile usa uma
+         barra de 4px colada à margem, por isso não precisa de goteira */
+      @media (min-width: 768px) and (max-width: 1340px) {
+        .lt-wrap {
+          padding-right: 44px;
+        }
+      }
+    </style>
+
+    <script src="/assets/js/shared/menu.js" defer></script>
+    <script src="/assets/js/pages/horarios.js" defer></script>
+    <script src="/assets/js/shared/planear-searchbar.js" defer></script>
+
+    <link
+      rel="preload"
+      href="/assets/fonts/inter-normal-variavel-v20-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+  </head>
+
+  <body
+    class="bg-white text-zinc-900 dark:bg-[#09090b] dark:text-white transition-colors duration-500 flex flex-col min-h-screen"
+  >
+    <div id="global-nav"></div>
+
+    <main class="flex-grow pt-24 pb-12 px-4 md:px-6">
+      <div class="max-w-7xl mx-auto space-y-6">
+        <div
+          class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-zinc-200 dark:border-white/10 pb-4"
+        >
+          <div class="space-y-1">
+            <span
+              class="inline-block py-0.5 px-2 border border-zinc-200 dark:border-white/10 rounded-full text-[10px] uppercase tracking-widest text-zinc-500"
+            >
+              Planeamento
+            </span>
+            <h1
+              class="text-3xl font-light tracking-tighter text-zinc-900 dark:text-white"
+            >
+              HORÁRIOS.
+            </h1>
+          </div>
+
+          <div
+            class="flex flex-wrap gap-3 text-xs font-medium bg-zinc-50 dark:bg-white/5 p-2 rounded-lg"
+          >
+            <div
+              class="flex items-center gap-1.5 text-blue-700 dark:text-blue-400"
+            >
+              <span class="font-bold">Coina</span>
+              <span class="text-[10px] font-normal opacity-70">Azul</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-black dark:text-white">
+              <span class="font-bold">Setúbal</span>
+              <span class="text-[10px] font-normal opacity-70">
+                Preto/Branco
+              </span>
+            </div>
+            <div class="w-px h-4 bg-zinc-300 dark:bg-zinc-700 mx-1"></div>
+            <div class="flex items-center gap-1.5">
+              <span
+                class="inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-bold border border-zinc-400 text-zinc-500"
+              >
+                4
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span
+                class="inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-bold bg-zinc-900 text-white dark:bg-white dark:text-black"
+              >
+                8
+              </span>
+              <span
+                class="text-zinc-500 text-[10px] underline decoration-2 underline-offset-2"
+              >
+                Sublinhado
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-4 justify-between">
+          <div
+            class="flex bg-zinc-100 dark:bg-white/5 rounded p-1 w-full sm:w-auto"
+          >
+            <button
+              id="btn-lisboa"
+              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all shadow-sm bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
+            >
+              Para Lisboa
+            </button>
+            <button
+              id="btn-margem"
+              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+            >
+              Para Margem
+            </button>
+          </div>
+
+          <div
+            class="flex bg-zinc-100 dark:bg-white/5 rounded p-1 w-full sm:w-auto"
+          >
+            <button
+              id="btn-semana"
+              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all"
+            >
+              Dias Úteis
+            </button>
+            <button
+              id="btn-fimdesemana"
+              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all"
+            >
+              Fim de Semana / Feriados
+            </button>
+          </div>
+        </div>
+
+        <div id="schedule-container" class="relative">
+          <div
+            id="loader"
+            class="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-black/80 z-50 rounded-lg"
+          >
+            <div
+              class="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900 dark:border-white"
+            ></div>
+          </div>
+
+          <div id="table-wrapper"></div>
+
+          <div
+            id="no-trains"
+            class="hidden p-12 text-center border border-zinc-200 dark:border-white/10 rounded-lg"
+          >
+            <p class="text-zinc-500 italic">
+              Nenhum comboio disponível para este período.
+            </p>
+          </div>
+        </div>
+
+        <div class="lt-section">
+          <div class="lt-wrap">
+            <div class="lt-section-head">
+              <h2 class="lt-section-title">
+                Planeia a tua
+                <b>viagem.</b>
+              </h2>
+            </div>
+            <div id="lt-searchbar"></div>
+          </div>
+        </div>
+
+        <div class="text-center">
+          <a
+            href="./app"
+            class="text-center mt-6 px-8 py-4 bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold uppercase tracking-widest hover:opacity-80 transition-opacity"
+          >
+            Ver em Tempo Real →
+          </a>
+
+          <h2
+            class="text-left text-xl mt-8 font-bold text-zinc-700 dark:text-zinc-300 mb-2"
+          >
+            Informação de Horários Fertagus
+          </h2>
+          <p
+            class="mb-2 text-left text-sm text-zinc-500 dark:text-zinc-400 opacity-60 max-w-7xl"
+          >
+            A tabela acima apresenta os horários de circulação dos comboios da
+            Fertagus, estabelecendo a ligação entre as estações de Lisboa
+            (Roma-Areeiro, Entrecampos, Sete Rios, Campolide) e a Margem Sul do
+            Tejo (Pragal, Corroios, Foros de Amora, Fogueteiro, Coina, Penalva,
+            Pinhal Novo, Venda do Alcaide, Palmela e Setúbal).
+            <br />
+            Os tempos apresentados estão separados por percursos para Coina e
+            Setúbal, com indicação do número de carruagens (4 ou 8) em dias
+            úteis, fins de semana e feriados.
+            <br />
+            Horários oficiais Fertagus. Sujeitos a alterações.
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <div id="global-footer"></div>
+  </body>
+</html>

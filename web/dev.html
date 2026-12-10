@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LiveTagus | API Inspector</title>
+    <link
+      rel="shortcut icon"
+      href="/assets/img/favicon-96x96.png"
+      type="image/x-icon"
+    />
+    <link rel="stylesheet" href="/assets/css/output.css" />
+    <script src="/assets/js/pages/dev.js" defer></script>
+    <link
+      rel="preload"
+      href="/assets/fonts/inter-normal-variavel-v20-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #000;
+        color: #e2e8f0;
+      }
+
+      pre,
+      code,
+      .font-mono {
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      /* Esconder a seta padrão do details */
+      summary {
+        list-style: none;
+        cursor: pointer;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+
+      /* Estilo para o scrollbar idêntico ao da App */
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: #000;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #27272a;
+        border-radius: 10px;
+      }
+
+      /* Efeito de abertura suave */
+      details[open] summary {
+        background-color: rgba(255, 255, 255, 0.03);
+      }
+
+      .mask-gradient {
+        -webkit-mask-image: linear-gradient(180deg, #000 95%, transparent);
+        mask-image: linear-gradient(180deg, #000 95%, transparent);
+      }
+    </style>
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <!-- Header Estilo LiveTagus -->
+    <header class="w-full max-w-4xl mx-auto pt-10 pb-6 px-6 z-30">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div class="space-y-1">
+          <span
+            class="inline-block py-0.5 px-2 border border-blue-500/20 bg-blue-500/10 rounded-full text-[10px] uppercase tracking-[0.2em] font-bold text-blue-400"
+          >
+            Developer Mode
+          </span>
+          <h1 class="text-4xl font-light tracking-tighter text-white">
+            API
+            <span class="font-bold">INSPECTOR.</span>
+          </h1>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button
+            id="btn-refresh"
+            class="px-6 py-3 bg-white text-black text-xs font-bold uppercase tracking-widest hover:bg-zinc-200 transition-all active:scale-95 shadow-lg shadow-white/5"
+          >
+            Atualizar Dados
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main
+      class="w-full max-w-4xl mx-auto flex-grow flex flex-col px-6 overflow-hidden"
+    >
+      <!-- Status Bar -->
+      <div class="flex items-center justify-between mb-4 px-1">
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2">
+            <span
+              id="status-badge"
+              class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-400"
+            >
+              IDLE
+            </span>
+            <span id="timestamp" class="text-[10px] font-mono text-zinc-500">
+              --:--:--
+            </span>
+          </div>
+        </div>
+        <div
+          class="text-[9px] font-bold uppercase tracking-widest text-zinc-600"
+        >
+          Endereço: api.livetagus.pt
+        </div>
+      </div>
+
+      <!-- Main Content Container -->
+      <div
+        class="flex-grow bg-zinc-900/20 border border-white/5 rounded-2xl overflow-hidden relative mb-8"
+      >
+        <!-- Loader -->
+        <div
+          id="loader"
+          class="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center hidden z-50"
+        >
+          <div class="flex flex-col items-center">
+            <div
+              class="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"
+            ></div>
+            <p
+              class="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-500"
+            >
+              A processar...
+            </p>
+          </div>
+        </div>
+
+        <!-- Error Box -->
+        <div id="error-box" class="hidden p-8">
+          <div
+            id="error-message"
+            class="bg-red-500/10 border border-red-500/20 p-4 rounded-xl font-mono text-xs text-red-400"
+          ></div>
+        </div>
+
+        <!-- Lista de Comboios (Injetado via JS) -->
+        <div
+          id="trains-list"
+          class="divide-y divide-white/5 custom-scrollbar overflow-auto h-full mask-gradient"
+        >
+          <div
+            class="h-full flex flex-col items-center justify-center text-zinc-600 gap-4"
+          >
+            <svg
+              class="w-12 h-12 opacity-10"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+                d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
+              ></path>
+            </svg>
+            <p class="text-[10px] uppercase tracking-widest font-medium">
+              Aguardando solicitação de dados
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="mb-12">
+        <a
+          href="./"
+          class="inline-flex items-center text-xs font-bold uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors group"
+        >
+          <span class="group-hover:-translate-x-1 transition-transform mr-2">
+            ←
+          </span>
+          Voltar
+        </a>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer
+      class="w-full max-w-4xl mx-auto pb-8 px-6 flex justify-between items-center opacity-40"
+    >
+      <div class="flex items-center gap-2">
+        <div class="w-1 h-1 rounded-full bg-blue-500"></div>
+        <span class="text-[9px] font-bold uppercase tracking-widest">
+          LiveTagus Engine v2.7
+        </span>
+      </div>
+      <span class="text-[9px] font-mono">LiveTagus Ecosystem</span>
+    </footer>
+  </body>
+</html>

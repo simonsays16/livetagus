@@ -1,0 +1,200 @@
+# Configurações de Build (Standard)
+[build]
+  publish = "."
+  command = "node scripts/bootup.js"
+
+# 1. Redirecionar /status.html para o novo domínio
+[[redirects]]
+  from = "/status.html"
+  to = "https://status.livetagus.pt"
+  status = 301
+  force = true
+
+# 2. Redirecionar /status (sem .html)
+[[redirects]]
+  from = "/status"
+  to = "https://status.livetagus.pt"
+  status = 301
+  force = true
+
+# 3. Redirecionar /horários para retirar acento
+[[redirects]]
+  from = "/horários"
+  to = "/horarios"
+  status = 301
+  force = true
+
+# 4. Proteger .env
+[[redirects]]
+  from = "/.env"
+  to = "/404"
+  status = 403
+  force = true
+
+# 5. Permitir acesso da simple analytics (Bypass CSP)
+[[redirects]]
+  from = "/api/sa.js"
+  to = "https://scripts.simpleanalyticscdn.com/latest.js"
+  status = 200
+  force = true
+
+# 6. Permitir acesso da simple analytics (Bypass CSP)
+[[redirects]]
+  from = "/api/sa-events/*"
+  to = "https://queue.simpleanalyticscdn.com/*"
+  status = 200
+  force = true
+
+# 301 permanente: links antigos /estacoes/<slug> continuam a funcionar (SEO)
+[[redirects]]
+  from = "/estacoes/*"
+  to = "/estacao/:splat"
+  status = 301
+  force = true
+ 
+# /estacao  → seletor de estações
+[[redirects]]
+  from = "/estacao"
+  to = "/estacao/index.html"
+  status = 200
+ 
+# /estacao/ → seletor de estações
+[[redirects]]
+  from = "/estacao/"
+  to = "/estacao/index.html"
+  status = 200
+ 
+# /estacao/<qualquer-coisa> → página da estação
+# (o JS valida o slug; se inválido, redireciona para /estacao/)
+[[redirects]]
+  from = "/estacao/*"
+  to = "/estacao/estacao.html"
+  status = 200
+
+# ENDEREÇOS ANTIGOS (reestruturação de dezembro de 2026)
+# Reescritas 200, não 301: o endereço antigo continua a servir o ficheiro, sem
+# salto. Sem "force", só atuam quando o ficheiro antigo já não existe.
+#  - /imagens/: pré-visualizações OpenGraph já partilhadas (Facebook,
+#    WhatsApp…), a página da API e emails apontam para estes endereços.
+#    Ficam para sempre.
+#  - /json/, /geojson/, /resources/data/gtfs/: dados que já mudaram de sítio.
+#  - Os 4 JS carregados por outros scripts: uma página antiga que o service
+#    worker ainda tenha aberta pede-os pelo caminho antigo. Podem sair daqui a
+#    umas semanas, quando já ninguém tiver o sw.js antigo.
+[[redirects]]
+  from = "/imagens/*"
+  to = "/assets/img/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/json/*"
+  to = "/data/json/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/geojson/*"
+  to = "/data/geojson/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/resources/data/gtfs/*"
+  to = "/data/gtfs/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/definicoes.js"
+  to = "/assets/js/settings/definicoes.js"
+  status = 200
+
+[[redirects]]
+  from = "/offline.js"
+  to = "/assets/js/shared/offline.js"
+  status = 200
+
+[[redirects]]
+  from = "/partidas.js"
+  to = "/assets/js/shared/partidas.js"
+  status = 200
+
+[[redirects]]
+  from = "/mapa-search-motor.js"
+  to = "/assets/js/map/mapa-search-motor.js"
+  status = 200
+
+# A página Planear foi removida: a pesquisa de viagens vive agora no app.
+# 301 para quem a tenha nos favoritos; o fragmento (#org=…&dst=…) é mantido
+# pelo browser no redirecionamento e o app lê-o.
+[[redirects]]
+  from = "/planear"
+  to = "/app"
+  status = 301
+
+[[redirects]]
+  from = "/planear.html"
+  to = "/app"
+  status = 301
+
+# Regra 404
+[[redirects]]
+  from = "/*"
+  to = "/404.html"
+  status = 404
+
+# CABEÇALHOS DE SEGURANÇA
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Política Principal de Segurança (CSP) - 'unsafe-inline' retirados nos scripts
+    # base-uri, form-action e frame-ancestors NÃO herdam do default-src: sem
+    # elas, uma injecção de <base> ou de <form> passava. O frame-ancestors é a
+    # versão moderna do X-Frame-Options (ficam os dois, para browsers antigos).
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org/ https://queue.simpleanalyticscdn.com; connect-src 'self' https://api.livetagus.pt https://www.netlify.com https://api.github.com/ https://queue.simpleanalyticscdn.com https://api.carrismetropolitana.pt https://go.tmlmobilidade.pt https://tile.openstreetmap.org/ https://tiles.openfreemap.org https://demotiles.maplibre.org; worker-src 'self' blob:; manifest-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none';"
+
+    # Proteção contra partilha não autorizada de recursos
+    Cross-Origin-Resource-Policy = "same-origin"
+
+    # Proteção contra XSS
+    X-Content-Type-Options = "nosniff"
+    
+    # Proteção contra Clickjacking (impedir que outros sites ponham a livetagus num iframe)
+    X-Frame-Options = "DENY"
+    
+    # Desligado de propósito: o "filtro XSS" dos browsers antigos podia ser
+    # usado para APAGAR scripts legítimos de uma página, e já foi retirado dos
+    # browsers actuais. A protecção a sério é a CSP acima. Recomendação OWASP.
+    X-XSS-Protection = "0"
+    
+    # Referrer Policy (Privacidade)
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    
+    # HSTS (Força HTTPS estrito durante 1 ano)
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains; preload"
+    
+    # Permissions Policy (Bloqueia uso não autorizado de câmara/mic/localização pelo browser)
+    Permissions-Policy = "camera=(), microphone=(), payment=()"
+
+# Permitir o acesso às imagens para casos como email e opengraph.
+# As imagens estão em /assets/img/; /imagens/* é o endereço antigo (reescrito
+# acima) e fica aqui também, para o cabeçalho valer pelos dois caminhos.
+[[headers]]
+  for = "/imagens/*"
+  [headers.values]
+    Cross-Origin-Resource-Policy = "cross-origin"
+    Cache-Control = "public, max-age=604800"
+
+# Cache das fontes e imagens.
+[[headers]]
+  for = "/assets/fonts/*.woff2"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/assets/img/*"
+  [headers.values]
+    Cross-Origin-Resource-Policy = "cross-origin"
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

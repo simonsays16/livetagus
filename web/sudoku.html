@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="description" content="Sudoku - LiveTagus Games" />
+    <link
+      rel="shortcut icon"
+      href="/assets/img/favicon-96x96.png"
+      type="image/x-icon"
+    />
+
+    <title>Sudoku | LiveTagus</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://livetagus.pt/" />
+    <meta property="og:title" content="Sudoku | LiveTagus" />
+    <meta
+      property="og:description"
+      content="Aproveita um pequeno jogo de sudoku enquanto esperas pelo comboio!"
+    />
+    <meta
+      property="og:image"
+      content="https://livetagus.pt/assets/img/opengraph-livetagus.png"
+    />
+
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://livetagus.pt/" />
+    <meta property="twitter:title" content="Sudoku | LiveTagus" />
+    <meta
+      property="twitter:description"
+      content="Aproveita um pequeno jogo de sudoku enquanto esperas pelo comboio!"
+    />
+    <meta
+      property="twitter:image"
+      content="https://livetagus.pt/assets/img/opengraph-livetagus.png"
+    />
+
+    <link rel="stylesheet" href="/assets/css/output.css" />
+
+    <script src="/assets/js/shared/menu.js" defer></script>
+    <script src="/assets/js/shared/lucide-icons.js" defer></script>
+    <script src="/assets/js/pages/sudoku-train.js" defer></script>
+    <script src="/assets/js/pages/sudoku.js" defer></script>
+
+    <link
+      rel="preload"
+      href="/assets/fonts/inter-normal-variavel-v20-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+
+    <style>
+      /* --- VARIÁVEIS DE TEMA --- */
+      :root {
+        --bg-color: #f0f4f8;
+        --card-bg: #ffffff;
+        --glass-bg: rgba(255, 255, 255, 0.7);
+        --glass-border: rgba(0, 0, 0, 0.05);
+        --text-primary: #09090b;
+        --text-secondary: #71717a;
+        --accent: #3b82f6;
+        --accent-dim: rgba(59, 130, 246, 0.15);
+        --grid-line: #e4e4e7;
+        --grid-line-bold: #52525b;
+        --cell-hover: #f4f4f5;
+        --cell-selected: #dbeafe;
+        --cell-related: #eff6ff;
+        --cell-error: #fee2e2;
+        --cell-error-text: #ef4444;
+        --input-bg: #f4f4f5;
+        --numpad-bg: #e4e4e7;
+      }
+
+      .dark {
+        --bg-color: #09090b;
+        --card-bg: #18181b;
+        --glass-bg: rgba(24, 24, 27, 0.7);
+        --glass-border: rgba(255, 255, 255, 0.08);
+        --text-primary: #fafafa;
+        --text-secondary: #a1a1aa;
+        --accent: #3b82f6;
+        --accent-dim: rgba(59, 130, 246, 0.2);
+        --grid-line: #434347;
+        --grid-line-bold: #fafafa;
+        --cell-hover: #27272a;
+        --cell-selected: rgba(71, 107, 163, 0.3);
+        --cell-related: rgb(53, 63, 78);
+        --cell-error: rgba(239, 68, 68, 0.2);
+        --cell-error-text: #f87171;
+        --input-bg: #27272a;
+        --numpad-bg: #27272a;
+      }
+
+      body {
+        background-color: var(--bg-color);
+        color: var(--text-primary);
+        font-family: "Inter", sans-serif;
+        overscroll-behavior: none;
+      }
+
+      .glass-panel {
+        background: var(--glass-bg);
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+      }
+
+      .glass-card {
+        background: var(--card-bg);
+        border: 1px solid var(--glass-border);
+      }
+
+      @keyframes popIn {
+        0% {
+          transform: scale(0.9);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      .animate-pop {
+        animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .sudoku-container {
+        width: 100%;
+        max-width: 450px;
+        aspect-ratio: 1;
+        margin: 0 auto;
+        position: relative;
+      }
+
+      .sudoku-grid {
+        display: grid;
+        grid-template-columns: repeat(9, 1fr);
+        grid-template-rows: repeat(9, 1fr);
+        background-color: var(--grid-line-bold);
+        gap: 1px;
+        border: 2px solid var(--grid-line-bold);
+        width: 100%;
+        height: 100%;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      .sudoku-cell {
+        background-color: var(--card-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "JetBrains Mono", monospace;
+        font-size: clamp(1rem, 5vw, 1.5rem);
+        font-weight: 500;
+        cursor: pointer;
+        position: relative;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .cell-border-right {
+        border-right: 2px solid var(--grid-line-bold) !important;
+      }
+      .cell-border-bottom {
+        border-bottom: 2px solid var(--grid-line-bold) !important;
+      }
+
+      .cell-selected {
+        background-color: var(--cell-selected) !important;
+      }
+      .cell-related {
+        background-color: var(--cell-related) !important;
+      }
+      .cell-fixed {
+        color: var(--text-primary);
+        font-weight: 700;
+      }
+      .cell-user {
+        color: var(--accent);
+      }
+      .cell-error {
+        background-color: var(--cell-error) !important;
+        color: var(--cell-error-text) !important;
+      }
+      .cell-same-val {
+        background-color: var(--grid-line) !important;
+        font-weight: 700;
+      }
+
+      .numpad-btn {
+        touch-action: manipulation;
+        transition: transform 0.05s;
+        background-color: var(--numpad-bg);
+        color: var(--text-primary);
+      }
+      .numpad-btn:active {
+        transform: scale(0.92);
+      }
+
+      .modal-backdrop {
+        background-color: rgba(0, 0, 0, 0.6);
+        -webkit-backdrop-filter: blur(4px);
+        backdrop-filter: blur(4px);
+      }
+
+      @keyframes shake {
+        0% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(5px);
+        }
+        50% {
+          transform: translateX(-5px);
+        }
+        75% {
+          transform: translateX(5px);
+        }
+        100% {
+          transform: translateX(0);
+        }
+      }
+    </style>
+  </head>
+
+  <body
+    class="h-[100dvh] flex flex-col w-full max-w-lg mx-auto bg-[var(--bg-color)]"
+    style="padding-top: 70px"
+  >
+    <div id="global-nav"></div>
+
+    <div
+      id="train-info-banner"
+      class="w-full px-4 mb-2 z-10 animate-fade-in-up"
+    >
+      <div
+        class="glass-panel rounded-xl p-3 flex justify-between items-center relative overflow-hidden shadow-sm"
+      >
+        <div class="flex flex-col z-10 w-2/3">
+          <div class="flex items-center gap-1.5 mb-1.5">
+            <span
+              id="banner-org"
+              class="text-xs font-bold truncate max-w-[80px]"
+              style="color: var(--text-primary)"
+            >
+              Origem
+            </span>
+            <i
+              data-lucide="arrow-right"
+              class="w-3 h-3 shrink-0"
+              style="color: var(--text-secondary)"
+            ></i>
+            <span
+              id="banner-dst"
+              class="text-xs font-bold truncate max-w-[100px]"
+              style="color: var(--text-primary)"
+            >
+              Destino
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span
+              id="banner-dot"
+              class="w-1.5 h-1.5 rounded-full bg-yellow-500 animate-pulse shrink-0"
+            ></span>
+            <span
+              id="banner-status"
+              class="text-[9px] uppercase font-bold tracking-wider truncate"
+              style="color: var(--text-secondary)"
+            >
+              A atualizar...
+            </span>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-end z-10 shrink-0">
+          <span
+            class="text-[8px] uppercase font-bold tracking-widest mb-0.5"
+            style="color: var(--text-secondary)"
+          >
+            Próximo
+          </span>
+          <span
+            id="banner-countdown"
+            class="font-mono font-bold text-base leading-none"
+            style="color: var(--accent)"
+          >
+            --:--
+          </span>
+        </div>
+
+        <div
+          class="absolute -right-4 -top-4 w-16 h-16 opacity-10 blur-xl rounded-full pointer-events-none"
+          style="background-color: var(--accent)"
+        ></div>
+      </div>
+    </div>
+
+    <header
+      class="flex-none pt-4 pb-2 px-4 flex justify-between items-center z-10"
+    >
+      <div class="flex items-center gap-3">
+        <a
+          href="./app"
+          title="Voltar para App"
+          aria-label="Voltar para App"
+          class="p-2 -ml-2 rounded-full active:bg-white/10 text-zinc-500"
+        >
+          <i data-lucide="arrow-left" class="w-6 h-6"></i>
+        </a>
+        <div class="flex flex-col">
+          <h1
+            class="text-lg font-bold leading-tight"
+            style="color: var(--text-primary)"
+          >
+            Sudoku
+          </h1>
+          <div
+            class="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider font-bold"
+            style="color: var(--text-secondary)"
+          >
+            <span id="difficulty-display">Médio</span>
+            <span class="text-[var(--accent)]">•</span>
+            <span id="timer-display" class="text-[var(--accent)]">00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button
+          id="btn-pause-header"
+          aria-label="Ativar Pausa"
+          class="p-2.5 glass-panel rounded-xl active:scale-90 transition-transform"
+          style="color: var(--text-secondary)"
+        >
+          <i id="pause-icon" data-lucide="pause" class="w-5 h-5"></i>
+        </button>
+        <button
+          id="btn-settings-header"
+          aria-label="Abrir definições"
+          class="p-2.5 glass-panel rounded-xl active:scale-90 transition-transform"
+          style="color: var(--text-secondary)"
+        >
+          <i data-lucide="settings" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </header>
+
+    <main
+      class="flex-grow flex flex-col items-center justify-start px-2 py-1 w-full relative z-0"
+    >
+      <div class="w-full flex justify-between items-center mb-2 px-1">
+        <div
+          class="flex items-center gap-1.5 text-xs font-medium"
+          style="color: var(--text-secondary)"
+        >
+          <span>Erros:</span>
+          <span
+            id="errors-display"
+            class="font-mono text-[var(--text-primary)]"
+          >
+            0
+          </span>
+        </div>
+        <div
+          class="flex items-center gap-1.5 text-xs font-medium"
+          style="color: var(--text-secondary)"
+        >
+          <span>Melhor:</span>
+          <span
+            id="best-time-display"
+            class="font-mono text-[var(--text-primary)]"
+          >
+            --:--
+          </span>
+        </div>
+      </div>
+
+      <div
+        class="sudoku-container rounded-lg overflow-hidden shadow-lg animate-pop"
+      >
+        <div id="sudoku-board" class="sudoku-grid"></div>
+      </div>
+
+      <div class="w-full flex justify-between mt-4 px-2">
+        <button
+          id="btn-undo"
+          class="flex flex-col items-center gap-1 opacity-70 active:opacity-100 transition-opacity w-14"
+        >
+          <div
+            class="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--input-bg)] shadow-sm active:scale-95 transition-transform"
+            style="color: var(--text-secondary)"
+          >
+            <i data-lucide="arrow-right" class="w-5 h-5 rotate-180"></i>
+          </div>
+          <span
+            class="text-[9px] font-bold uppercase tracking-wider"
+            style="color: var(--text-secondary)"
+          >
+            Voltar
+          </span>
+        </button>
+
+        <button
+          id="btn-erase"
+          class="flex flex-col items-center gap-1 opacity-70 active:opacity-100 transition-opacity w-14"
+        >
+          <div
+            class="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--input-bg)] shadow-sm active:scale-95 transition-transform"
+            style="color: var(--text-secondary)"
+          >
+            <i data-lucide="eraser" class="w-5 h-5"></i>
+          </div>
+          <span
+            class="text-[9px] font-bold uppercase tracking-wider"
+            style="color: var(--text-secondary)"
+          >
+            Apagar
+          </span>
+        </button>
+
+        <button
+          id="btn-notes"
+          class="flex flex-col items-center gap-1 opacity-70 active:opacity-100 transition-opacity w-14"
+        >
+          <div
+            class="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--input-bg)] shadow-sm active:scale-95 transition-transform relative"
+            style="color: var(--text-secondary)"
+          >
+            <div
+              id="note-indicator"
+              class="hidden absolute top-0 right-0 w-2.5 h-2.5 bg-[var(--accent)] rounded-full border-2 border-[var(--card-bg)]"
+            ></div>
+            <span class="text-lg font-mono font-bold">✎</span>
+          </div>
+          <span
+            class="text-[9px] font-bold uppercase tracking-wider"
+            style="color: var(--text-secondary)"
+          >
+            Notas
+          </span>
+        </button>
+
+        <button
+          id="btn-new-game"
+          class="flex flex-col items-center gap-1 opacity-70 active:opacity-100 transition-opacity w-14"
+        >
+          <div
+            class="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--input-bg)] shadow-sm active:scale-95 transition-transform"
+            style="color: var(--text-secondary)"
+          >
+            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+          </div>
+          <span
+            class="text-[9px] font-bold uppercase tracking-wider"
+            style="color: var(--text-secondary)"
+          >
+            Novo
+          </span>
+        </button>
+      </div>
+    </main>
+
+    <div class="flex-none pb-safe pt-2 px-2 w-full mb-4">
+      <div class="w-full grid grid-cols-9 gap-1 h-14 sm:h-16">
+        <button
+          id="numpad-1"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          1
+        </button>
+        <button
+          id="numpad-2"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          2
+        </button>
+        <button
+          id="numpad-3"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          3
+        </button>
+        <button
+          id="numpad-4"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          4
+        </button>
+        <button
+          id="numpad-5"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          5
+        </button>
+        <button
+          id="numpad-6"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          6
+        </button>
+        <button
+          id="numpad-7"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          7
+        </button>
+        <button
+          id="numpad-8"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          8
+        </button>
+        <button
+          id="numpad-9"
+          class="numpad-btn rounded-lg text-xl sm:text-2xl font-bold flex items-center justify-center shadow-sm"
+        >
+          9
+        </button>
+      </div>
+    </div>
+
+    <div id="global-footer"></div>
+
+    <div
+      id="pause-overlay"
+      class="fixed inset-0 z-50 modal-backdrop hidden flex-col items-center justify-center"
+    >
+      <div
+        class="glass-panel p-8 rounded-2xl flex flex-col items-center max-w-xs w-[80%] animate-pop"
+      >
+        <div
+          class="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-4 text-blue-500"
+        >
+          <i data-lucide="pause" class="w-8 h-8 fill-current"></i>
+        </div>
+        <h2 class="text-2xl font-bold mb-1" style="color: var(--text-primary)">
+          Pausa
+        </h2>
+        <button
+          id="btn-resume-pause"
+          class="w-full mt-6 py-3.5 bg-[var(--accent)] text-white rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg active:scale-95 transition-transform"
+        >
+          Continuar
+        </button>
+      </div>
+    </div>
+
+    <div
+      id="settings-modal"
+      class="fixed inset-0 z-50 modal-backdrop hidden flex-col justify-end sm:justify-center sm:items-center"
+    >
+      <div id="settings-overlay-bg" class="absolute inset-0"></div>
+      <div
+        class="glass-panel w-full sm:w-[400px] sm:rounded-2xl rounded-t-3xl p-6 animate-pop shadow-2xl relative z-10"
+        style="background-color: var(--card-bg)"
+      >
+        <div
+          class="w-12 h-1.5 bg-[var(--grid-line-bold)] rounded-full mx-auto mb-6 opacity-30"
+        ></div>
+        <div class="space-y-6">
+          <div>
+            <span
+              class="text-xs font-bold uppercase tracking-wider block mb-3"
+              style="color: var(--text-secondary)"
+            >
+              Dificuldade
+            </span>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                class="diff-btn py-3 rounded-xl border border-[var(--grid-line)] text-xs font-bold uppercase active:scale-95 transition-transform"
+                data-diff="easy"
+                style="color: var(--text-primary)"
+              >
+                Fácil
+              </button>
+              <button
+                class="diff-btn py-3 rounded-xl border border-[var(--grid-line)] text-xs font-bold uppercase active:scale-95 transition-transform"
+                data-diff="medium"
+                style="color: var(--text-primary)"
+              >
+                Médio
+              </button>
+              <button
+                class="diff-btn py-3 rounded-xl border border-[var(--grid-line)] text-xs font-bold uppercase active:scale-95 transition-transform"
+                data-diff="hard"
+                style="color: var(--text-primary)"
+              >
+                Difícil
+              </button>
+            </div>
+          </div>
+          <div class="pt-4 pb-4 text-center">
+            <button
+              id="btn-settings-restart"
+              class="text-red-500 font-bold text-xs uppercase tracking-widest py-3 px-6 rounded-full bg-red-500/10 active:bg-red-500/20"
+            >
+              Reiniciar Jogo
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="win-modal"
+      class="fixed inset-0 z-[60] modal-backdrop hidden flex-col items-center justify-center px-4"
+    >
+      <div
+        class="glass-panel p-8 rounded-3xl flex flex-col items-center w-full max-w-sm text-center animate-pop relative overflow-hidden"
+      >
+        <div class="absolute inset-0 bg-blue-500/10 blur-xl"></div>
+        <div class="relative z-10 w-full">
+          <div
+            class="w-24 h-24 rounded-full bg-gradient-to-tr from-yellow-400 to-orange-500 flex items-center justify-center mb-6 mx-auto shadow-xl text-white"
+          >
+            <i data-lucide="trophy" class="w-12 h-12 fill-white/20"></i>
+          </div>
+          <h2
+            class="text-3xl font-bold mb-1"
+            style="color: var(--text-primary)"
+          >
+            Parabéns!
+          </h2>
+          <p
+            class="text-xs font-medium uppercase tracking-wider mb-8"
+            style="color: var(--text-secondary)"
+          >
+            Sudoku Completado
+          </p>
+
+          <div
+            class="bg-[var(--input-bg)] rounded-2xl p-6 mb-8 border border-[var(--glass-border)]"
+          >
+            <span
+              class="block text-[10px] uppercase font-bold text-[var(--text-secondary)] mb-1"
+            >
+              Tempo Final
+            </span>
+            <span
+              id="win-time"
+              class="text-4xl font-mono font-bold text-[var(--accent)]"
+            >
+              00:00
+            </span>
+          </div>
+
+          <button
+            id="btn-win-new-game"
+            class="w-full py-4 bg-[var(--accent)] text-white rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg active:scale-95 transition-transform"
+          >
+            Novo Jogo
+          </button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
