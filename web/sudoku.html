@@ -13,11 +13,11 @@
 
     <title>Sudoku | LiveTagus</title>
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://livetagus.pt/" />
+    <meta property="og:url" content="https://livetagus.pt/sudoku" />
     <meta property="og:title" content="Sudoku | LiveTagus" />
     <meta
       property="og:description"
-      content="Aproveita um pequeno jogo de sudoku enquanto esperas pelo comboio!"
+      content="Um Sudoku enquanto esperas pelo comboio, e um desafio diário igual para toda a gente."
     />
     <meta
       property="og:image"
@@ -25,11 +25,11 @@
     />
 
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://livetagus.pt/" />
+    <meta property="twitter:url" content="https://livetagus.pt/sudoku" />
     <meta property="twitter:title" content="Sudoku | LiveTagus" />
     <meta
       property="twitter:description"
-      content="Aproveita um pequeno jogo de sudoku enquanto esperas pelo comboio!"
+      content="Um Sudoku enquanto esperas pelo comboio, e um desafio diário igual para toda a gente."
     />
     <meta
       property="twitter:image"
@@ -40,6 +40,7 @@
 
     <script src="/assets/js/shared/menu.js" defer></script>
     <script src="/assets/js/shared/lucide-icons.js" defer></script>
+    <script src="/assets/js/shared/api-v2.js" defer></script>
     <script src="/assets/js/pages/sudoku-train.js" defer></script>
     <script src="/assets/js/pages/sudoku.js" defer></script>
 
@@ -72,6 +73,12 @@
         --cell-error-text: #ef4444;
         --input-bg: #f4f4f5;
         --numpad-bg: #e4e4e7;
+        --sd-sheet: #ffffff;
+        --sd-line: #e4e4e7;
+        --sd-line-btn: #d4d4d8;
+        --sd-veil: rgba(240, 244, 248, 0.94);
+        --sd-ok: #059669;
+        --sd-danger: #dc2626;
       }
 
       .dark {
@@ -92,6 +99,12 @@
         --cell-error-text: #f87171;
         --input-bg: #27272a;
         --numpad-bg: #27272a;
+        --sd-sheet: #09090b;
+        --sd-line: #27272a;
+        --sd-line-btn: #3f3f46;
+        --sd-veil: rgba(9, 9, 11, 0.94);
+        --sd-ok: #10b981;
+        --sd-danger: #f87171;
       }
 
       body {
@@ -206,6 +219,440 @@
         backdrop-filter: blur(4px);
       }
 
+      /* ─── Barra do comboio: pergunta (estação + sentido) ─────────────── */
+      .sd-ask-sel {
+        flex: 1;
+        min-width: 0;
+        height: 34px;
+        padding: 0 28px 0 10px;
+        border-radius: 0.6rem;
+        border: 1px solid var(--glass-border);
+        background: var(--input-bg)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+          no-repeat right 9px center;
+        color: var(--text-primary);
+        font-size: 13px;
+        font-weight: 600;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      .sd-ask-dir {
+        flex-shrink: 0;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 0.6rem;
+        background: var(--input-bg);
+        border: 1px solid var(--glass-border);
+        color: var(--text-primary);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        transition:
+          transform 0.08s,
+          opacity 0.15s;
+      }
+      .sd-ask-dir:active {
+        transform: scale(0.95);
+      }
+      .sd-ask-dir:disabled {
+        opacity: 0.35;
+      }
+      .sd-ask-dir.is-last {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .sd-x {
+        width: 28px;
+        height: 28px;
+        margin: -6px -6px 0 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        color: var(--text-secondary);
+      }
+      .sd-x:active {
+        background: var(--input-bg);
+      }
+      #banner-live {
+        cursor: pointer;
+      }
+      .sd-ask-sel:focus-visible,
+      .sd-ask-dir:focus-visible,
+      .sd-x:focus-visible,
+      #banner-live:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .sd-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      /* ─── Folhas (definições, desafio diário): o desenho das Definições
+             da app — título com kicker, linhas com filete, segmentos ─── */
+      .sd-folha {
+        position: relative;
+        z-index: 10;
+        width: 100%;
+        max-height: 88vh;
+        max-height: 88dvh;
+        overflow-y: auto;
+        background: var(--sd-sheet);
+        border-top: 1px solid var(--sd-line);
+        border-radius: 14px 14px 0 0;
+        padding: 22px 20px calc(18px + env(safe-area-inset-bottom));
+        box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
+      }
+      @media (min-width: 640px) {
+        .sd-folha {
+          width: 400px;
+          border: 1px solid var(--sd-line);
+          border-radius: 14px;
+          padding-bottom: 18px;
+        }
+      }
+      .sd-folha-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .sd-kicker {
+        display: block;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+      }
+      .sd-titulo {
+        margin-top: 6px;
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+      }
+      .sd-linha {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 0;
+        border-bottom: 1px solid var(--sd-line);
+      }
+      .sd-linha:last-child {
+        border-bottom: 0;
+        padding-bottom: 4px;
+      }
+      .sd-linha.is-col {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+      .sd-linha[hidden] {
+        display: none;
+      }
+      .sd-txt {
+        flex: 1;
+        min-width: 0;
+      }
+      .sd-nome {
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 1.3;
+        letter-spacing: -0.01em;
+        color: var(--text-primary);
+      }
+      .sd-desc {
+        margin-top: 3px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+      .sd-seg {
+        display: flex;
+        gap: 3px;
+        padding: 3px;
+        border: 1px solid var(--sd-line-btn);
+        border-radius: 10px;
+      }
+      .sd-seg button {
+        flex: 1;
+        min-width: 0;
+        min-height: 38px;
+        border-radius: 7px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+        transition:
+          background 0.2s ease,
+          color 0.2s ease;
+      }
+      .sd-seg button[aria-pressed="true"] {
+        background: var(--text-primary);
+        color: var(--sd-sheet);
+      }
+      .sd-btn {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+        padding: 0 16px;
+        border: 1px solid var(--sd-line-btn);
+        border-radius: 10px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        color: var(--text-primary);
+        transition:
+          border-color 0.2s ease,
+          transform 0.08s;
+      }
+      .sd-btn:active {
+        transform: scale(0.97);
+      }
+      .sd-btn.is-solid {
+        min-height: 48px;
+        background: var(--text-primary);
+        border-color: var(--text-primary);
+        color: var(--sd-sheet);
+      }
+      .sd-btn.is-danger {
+        color: var(--sd-danger);
+        border-color: rgba(239, 68, 68, 0.45);
+      }
+      .sd-seg button:focus-visible,
+      .sd-btn:focus-visible,
+      .sd-cel:focus-visible,
+      .sd-cal-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* ─── Pausa: tapa o tabuleiro ────────────────────────────────────── */
+      .sd-pausa {
+        background: var(--sd-veil);
+        -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(14px);
+      }
+      .sd-pausa-box {
+        width: min(320px, 84%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .sd-pausa-t {
+        margin: 14px 0 10px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 56px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+      }
+      .sd-pausa-s {
+        margin-bottom: 32px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+      }
+
+      /* ─── Desafio diário ─────────────────────────────────────────────── */
+      .sd-dot {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--accent);
+        box-shadow: 0 0 0 2px var(--bg-color);
+      }
+      /* Calendário do desafio diário */
+      .sd-cal-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 20px 0 12px;
+      }
+      .sd-cal-mes {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--text-primary);
+      }
+      .sd-cal-btn {
+        width: 36px;
+        height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--sd-line-btn);
+        border-radius: 10px;
+        color: var(--text-primary);
+      }
+      .sd-cal-btn:disabled {
+        opacity: 0.3;
+      }
+      .sd-cal-sem,
+      .sd-cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .sd-cal-sem span {
+        padding-bottom: 6px;
+        text-align: center;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+      }
+      .sd-cel {
+        position: relative;
+        height: 50px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: var(--input-bg);
+        color: var(--text-primary);
+        transition: transform 0.08s;
+      }
+      .sd-cel:active {
+        transform: scale(0.95);
+      }
+      .sd-cel:disabled {
+        background: none;
+        opacity: 0.3;
+      }
+      .sd-cel-n {
+        position: relative;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1;
+      }
+      .sd-cel.is-hoje .sd-cel-n {
+        font-weight: 800;
+      }
+      .sd-cel.is-hoje .sd-cel-n::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: -4px;
+        width: 14px;
+        height: 2px;
+        margin-left: -7px;
+        background: currentColor;
+      }
+      .sd-cel.is-current {
+        border-color: var(--text-primary);
+      }
+      .sd-cel-t {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--sd-ok);
+      }
+      .sd-cel-p {
+        display: inline-block;
+        width: 5px;
+        height: 5px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+      .sd-cal-pe {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--sd-line);
+        font-size: 11px;
+        color: var(--text-secondary);
+      }
+      .sd-cal-pe b {
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+      .sd-compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .sd-compare > div {
+        border-radius: 0.85rem;
+        padding: 12px;
+        background: var(--input-bg);
+        border: 1px solid var(--glass-border);
+      }
+      .sd-compare .sd-lbl {
+        display: block;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+        margin-bottom: 2px;
+      }
+      .sd-compare .sd-val {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+      .sd-compare .is-win .sd-val {
+        color: var(--accent);
+      }
+      .sd-verdict {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+      .sd-btn2 {
+        width: 100%;
+        padding: 0.85rem;
+        border-radius: 0.75rem;
+        background: var(--input-bg);
+        color: var(--text-primary);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        border: 1px solid var(--glass-border);
+      }
+      .sd-btn2:active {
+        transform: scale(0.98);
+      }
+      #best-time-display.is-over {
+        color: var(--cell-error-text) !important;
+      }
+      .sudoku-grid.is-done .sudoku-cell {
+        cursor: default;
+      }
+
       @keyframes shake {
         0% {
           transform: translateX(0);
@@ -232,18 +679,54 @@
   >
     <div id="global-nav"></div>
 
-    <div
-      id="train-info-banner"
-      class="w-full px-4 mb-2 z-10 animate-fade-in-up"
-    >
+    <div id="train-info-banner" class="w-full px-4 mb-2 z-10 hidden">
+      <!-- Pergunta: estação e sentido (a pessoa pode ignorar) -->
       <div
-        class="glass-panel rounded-xl p-3 flex justify-between items-center relative overflow-hidden shadow-sm"
+        id="banner-ask"
+        class="glass-panel rounded-xl px-3 pt-2 pb-3 shadow-sm hidden animate-fade-in-up"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <span
+            class="text-[9px] uppercase font-bold tracking-widest"
+            style="color: var(--text-secondary)"
+          >
+            À espera do comboio?
+          </span>
+          <button
+            id="banner-ask-close"
+            type="button"
+            class="sd-x"
+            aria-label="Agora não"
+            title="Agora não"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="banner-station" class="sd-sr">Estação</label>
+          <select id="banner-station" class="sd-ask-sel"></select>
+          <button type="button" class="sd-ask-dir" data-dir="lisboa">
+            Lisboa
+          </button>
+          <button type="button" class="sd-ask-dir" data-dir="margem">
+            Margem
+          </button>
+        </div>
+      </div>
+
+      <!-- Próximo comboio (tocar para mudar a estação ou o sentido) -->
+      <div
+        id="banner-live"
+        role="button"
+        tabindex="0"
+        aria-label="Próximo comboio. Tocar para mudar a estação ou o sentido"
+        class="glass-panel rounded-xl p-3 flex justify-between items-center relative overflow-hidden shadow-sm hidden animate-fade-in-up"
       >
         <div class="flex flex-col z-10 w-2/3">
           <div class="flex items-center gap-1.5 mb-1.5">
             <span
               id="banner-org"
-              class="text-xs font-bold truncate max-w-[80px]"
+              class="text-xs font-bold truncate max-w-[110px]"
               style="color: var(--text-primary)"
             >
               Origem
@@ -255,7 +738,7 @@
             ></i>
             <span
               id="banner-dst"
-              class="text-xs font-bold truncate max-w-[100px]"
+              class="text-xs font-bold truncate max-w-[110px]"
               style="color: var(--text-primary)"
             >
               Destino
@@ -278,6 +761,7 @@
 
         <div class="flex flex-col items-end z-10 shrink-0">
           <span
+            id="banner-when"
             class="text-[8px] uppercase font-bold tracking-widest mb-0.5"
             style="color: var(--text-secondary)"
           >
@@ -331,6 +815,16 @@
 
       <div class="flex gap-2">
         <button
+          id="btn-daily-header"
+          aria-label="Desafio diário"
+          title="Desafio diário"
+          class="relative p-2.5 glass-panel rounded-xl active:scale-90 transition-transform"
+          style="color: var(--text-secondary)"
+        >
+          <i data-lucide="calendar" class="w-5 h-5"></i>
+          <span id="daily-dot" class="sd-dot hidden" aria-hidden="true"></span>
+        </button>
+        <button
           id="btn-pause-header"
           aria-label="Ativar Pausa"
           class="p-2.5 glass-panel rounded-xl active:scale-90 transition-transform"
@@ -369,7 +863,7 @@
           class="flex items-center gap-1.5 text-xs font-medium"
           style="color: var(--text-secondary)"
         >
-          <span>Melhor:</span>
+          <span id="best-label">Melhor:</span>
           <span
             id="best-time-display"
             class="font-mono text-[var(--text-primary)]"
@@ -527,22 +1021,19 @@
 
     <div
       id="pause-overlay"
-      class="fixed inset-0 z-50 modal-backdrop hidden flex-col items-center justify-center"
+      class="fixed inset-0 z-50 sd-pausa hidden flex-col items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pause-title"
     >
-      <div
-        class="glass-panel p-8 rounded-2xl flex flex-col items-center max-w-xs w-[80%] animate-pop"
-      >
-        <div
-          class="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-4 text-blue-500"
-        >
-          <i data-lucide="pause" class="w-8 h-8 fill-current"></i>
-        </div>
-        <h2 class="text-2xl font-bold mb-1" style="color: var(--text-primary)">
-          Pausa
-        </h2>
+      <div class="sd-pausa-box animate-pop">
+        <span id="pause-title" class="sd-kicker">Pausa</span>
+        <span id="pause-time" class="sd-pausa-t">00:00</span>
+        <span id="pause-sub" class="sd-pausa-s">Jogo livre · Médio</span>
         <button
           id="btn-resume-pause"
-          class="w-full mt-6 py-3.5 bg-[var(--accent)] text-white rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg active:scale-95 transition-transform"
+          type="button"
+          class="sd-btn is-solid w-full"
         >
           Continuar
         </button>
@@ -552,55 +1043,88 @@
     <div
       id="settings-modal"
       class="fixed inset-0 z-50 modal-backdrop hidden flex-col justify-end sm:justify-center sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
     >
       <div id="settings-overlay-bg" class="absolute inset-0"></div>
-      <div
-        class="glass-panel w-full sm:w-[400px] sm:rounded-2xl rounded-t-3xl p-6 animate-pop shadow-2xl relative z-10"
-        style="background-color: var(--card-bg)"
-      >
-        <div
-          class="w-12 h-1.5 bg-[var(--grid-line-bold)] rounded-full mx-auto mb-6 opacity-30"
-        ></div>
-        <div class="space-y-6">
+      <div class="sd-folha animate-pop">
+        <div class="sd-folha-top">
           <div>
-            <span
-              class="text-xs font-bold uppercase tracking-wider block mb-3"
-              style="color: var(--text-secondary)"
-            >
-              Dificuldade
-            </span>
-            <div class="grid grid-cols-3 gap-2">
-              <button
-                class="diff-btn py-3 rounded-xl border border-[var(--grid-line)] text-xs font-bold uppercase active:scale-95 transition-transform"
-                data-diff="easy"
-                style="color: var(--text-primary)"
-              >
-                Fácil
-              </button>
-              <button
-                class="diff-btn py-3 rounded-xl border border-[var(--grid-line)] text-xs font-bold uppercase active:scale-95 transition-transform"
-                data-diff="medium"
-                style="color: var(--text-primary)"
-              >
-                Médio
-              </button>
-              <button
-                class="diff-btn py-3 rounded-xl border border-[var(--grid-line)] text-xs font-bold uppercase active:scale-95 transition-transform"
-                data-diff="hard"
-                style="color: var(--text-primary)"
-              >
-                Difícil
-              </button>
-            </div>
+            <span class="sd-kicker">Sudoku</span>
+            <h2 id="settings-title" class="sd-titulo">Definições</h2>
           </div>
-          <div class="pt-4 pb-4 text-center">
+          <button
+            id="btn-settings-close"
+            type="button"
+            class="sd-x"
+            aria-label="Fechar"
+          >
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="sd-linha is-col">
+          <div class="sd-txt">
+            <p class="sd-nome">Dificuldade</p>
+            <p id="settings-diff-desc" class="sd-desc">
+              Escolher uma começa um jogo livre novo.
+            </p>
+          </div>
+          <div class="sd-seg" role="group" aria-label="Dificuldade">
             <button
-              id="btn-settings-restart"
-              class="text-red-500 font-bold text-xs uppercase tracking-widest py-3 px-6 rounded-full bg-red-500/10 active:bg-red-500/20"
+              type="button"
+              class="diff-btn"
+              data-diff="easy"
+              aria-pressed="false"
             >
-              Reiniciar Jogo
+              Fácil
+            </button>
+            <button
+              type="button"
+              class="diff-btn"
+              data-diff="medium"
+              aria-pressed="false"
+            >
+              Médio
+            </button>
+            <button
+              type="button"
+              class="diff-btn"
+              data-diff="hard"
+              aria-pressed="false"
+            >
+              Difícil
             </button>
           </div>
+        </div>
+
+        <div class="sd-linha">
+          <div class="sd-txt">
+            <p class="sd-nome">Próximo comboio</p>
+            <p class="sd-desc">
+              A contagem para o teu comboio, por cima do jogo.
+            </p>
+          </div>
+          <button id="btn-settings-train" type="button" class="sd-btn">
+            Escolher
+          </button>
+        </div>
+
+        <div id="settings-restart-row" class="sd-linha">
+          <div class="sd-txt">
+            <p class="sd-nome">Reiniciar</p>
+            <p id="settings-restart-desc" class="sd-desc">
+              Um jogo novo, com a mesma dificuldade.
+            </p>
+          </div>
+          <button
+            id="btn-settings-restart"
+            type="button"
+            class="sd-btn is-danger"
+          >
+            Reiniciar
+          </button>
         </div>
       </div>
     </div>
@@ -620,12 +1144,14 @@
             <i data-lucide="trophy" class="w-12 h-12 fill-white/20"></i>
           </div>
           <h2
+            id="win-title"
             class="text-3xl font-bold mb-1"
             style="color: var(--text-primary)"
           >
             Parabéns!
           </h2>
           <p
+            id="win-sub"
             class="text-xs font-medium uppercase tracking-wider mb-8"
             style="color: var(--text-secondary)"
           >
@@ -646,8 +1172,20 @@
             >
               00:00
             </span>
+            <p
+              id="win-compare"
+              class="sd-verdict mt-3 hidden"
+              role="status"
+            ></p>
           </div>
 
+          <button
+            id="btn-win-share"
+            type="button"
+            class="hidden w-full mb-3 py-4 bg-[var(--accent)] text-white rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg active:scale-95 transition-transform"
+          >
+            Desafiar alguém
+          </button>
           <button
             id="btn-win-new-game"
             class="w-full py-4 bg-[var(--accent)] text-white rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg active:scale-95 transition-transform"
@@ -655,6 +1193,117 @@
             Novo Jogo
           </button>
         </div>
+      </div>
+    </div>
+    <div
+      id="daily-modal"
+      class="fixed inset-0 z-50 modal-backdrop hidden flex-col justify-end sm:justify-center sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="daily-title"
+    >
+      <div id="daily-overlay-bg" class="absolute inset-0"></div>
+      <div class="sd-folha animate-pop">
+        <div class="sd-folha-top">
+          <div>
+            <span class="sd-kicker">Sudoku</span>
+            <h2 id="daily-title" class="sd-titulo">Desafio diário</h2>
+          </div>
+          <button
+            id="btn-daily-close"
+            type="button"
+            class="sd-x"
+            aria-label="Fechar"
+          >
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <p class="sd-desc">
+          O mesmo Sudoku para toda a gente, um por dia, de dificuldade
+          média-alta. Os dos últimos 30 dias ficam disponíveis.
+        </p>
+
+        <div class="sd-cal-nav">
+          <button
+            id="cal-prev"
+            type="button"
+            class="sd-cal-btn"
+            aria-label="Mês anterior"
+          >
+            <i data-lucide="arrow-right" class="w-4 h-4 rotate-180"></i>
+          </button>
+          <span id="cal-mes" class="sd-cal-mes" aria-live="polite"></span>
+          <button
+            id="cal-next"
+            type="button"
+            class="sd-cal-btn"
+            aria-label="Mês seguinte"
+          >
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="sd-cal-sem" aria-hidden="true">
+          <span>Seg</span>
+          <span>Ter</span>
+          <span>Qua</span>
+          <span>Qui</span>
+          <span>Sex</span>
+          <span>Sáb</span>
+          <span>Dom</span>
+        </div>
+        <div id="daily-list" class="sd-cal-grid"></div>
+        <div class="sd-cal-pe">
+          <span class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5">
+              <span class="sd-cel-p"></span>
+              A meio
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="sd-cel-t">3:41</span>
+              Feito
+            </span>
+          </span>
+          <span id="cal-resumo"></span>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="challenge-modal"
+      class="fixed inset-0 z-[60] modal-backdrop hidden flex-col items-center justify-center px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="challenge-title"
+    >
+      <div
+        class="glass-panel p-6 rounded-3xl flex flex-col w-full max-w-sm text-center animate-pop"
+        style="background-color: var(--card-bg)"
+      >
+        <span
+          class="text-[10px] uppercase font-bold tracking-widest mb-2"
+          style="color: var(--accent)"
+          id="challenge-kicker"
+        >
+          Desafio diário
+        </span>
+        <h2
+          id="challenge-title"
+          class="text-2xl font-bold leading-tight mb-2"
+          style="color: var(--text-primary)"
+        ></h2>
+        <p
+          id="challenge-text"
+          class="text-sm mb-5"
+          style="color: var(--text-secondary)"
+        ></p>
+        <div id="challenge-compare" class="sd-compare mb-5 hidden"></div>
+        <button
+          id="btn-challenge-go"
+          type="button"
+          class="w-full py-4 bg-[var(--accent)] text-white rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg active:scale-95 transition-transform"
+        >
+          Aceitar o desafio
+        </button>
       </div>
     </div>
   </body>

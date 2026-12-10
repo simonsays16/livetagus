@@ -8,7 +8,7 @@
       content="Consulta todos os horários planeados da Fertagus (Lisboa - Setúbal). Vê as tabelas completas, percursos e planeia a tua viagem, mesmo offline."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://livetagus.pt/" />
+    <meta property="og:url" content="https://livetagus.pt/horarios" />
     <meta property="og:title" content="Horários Fertagus | LiveTagus" />
     <meta
       property="og:description"
@@ -20,7 +20,7 @@
     />
 
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://livetagus.pt/" />
+    <meta property="twitter:url" content="https://livetagus.pt/horarios" />
     <meta property="twitter:title" content="Horários Fertagus | LiveTagus" />
     <meta
       property="twitter:description"
@@ -48,17 +48,23 @@
         height: auto;
       }
 
+      /* ─── TABELA ─────────────────────────────────────────────────────
+         Cabeçalho fixo em cima e coluna "Destino" fixa à esquerda: ao
+         deslizar para o lado nunca se perde de que comboio é a linha. As
+         células fixas têm fundo próprio (opaco), por isso as cores das
+         linhas vivem aqui e não em classes do Tailwind. */
       #table-wrapper {
         position: relative;
         width: 100%;
         height: 70vh;
         max-height: 800px;
         overflow: auto;
+        overscroll-behavior: contain;
         border: 1px solid #e4e4e7;
         border-radius: 0.5rem;
         background-color: #ffffff;
+        -webkit-overflow-scrolling: touch;
       }
-
       .dark #table-wrapper {
         border-color: #27272a;
         background-color: #09090b;
@@ -68,8 +74,8 @@
         border-collapse: separate;
         border-spacing: 0;
         width: 100%;
+        font-variant-numeric: tabular-nums;
       }
-
       .schedule-table th,
       .schedule-table td {
         padding: 0.5rem 0.25rem;
@@ -78,11 +84,19 @@
         border-bottom: 1px solid #e5e7eb;
         text-align: center;
         vertical-align: middle;
+        background-color: #ffffff;
       }
       .dark .schedule-table th,
       .dark .schedule-table td {
         border-right-color: #27272a;
         border-bottom-color: #27272a;
+        background-color: #09090b;
+      }
+      .schedule-table tbody tr:nth-child(odd) td {
+        background-color: #fafafa;
+      }
+      .dark .schedule-table tbody tr:nth-child(odd) td {
+        background-color: #18181b;
       }
 
       .schedule-table thead th {
@@ -95,7 +109,6 @@
         height: 50px;
         white-space: normal;
       }
-
       .dark .schedule-table thead th {
         background-color: #18181b;
         color: #a1a1aa;
@@ -111,12 +124,53 @@
       }
 
       .details-col {
+        position: sticky;
+        left: 0;
+        z-index: 10;
         width: 110px;
         min-width: 110px;
         max-width: 110px;
         text-align: left !important;
         padding-left: 0.75rem !important;
         font-weight: 700;
+        box-shadow: 1px 0 0 #e4e4e7;
+      }
+      .dark .details-col {
+        box-shadow: 1px 0 0 #27272a;
+      }
+      .schedule-table thead th.details-col {
+        z-index: 30;
+      }
+
+      /* Linhas tocáveis: abrem o painel de detalhes (horário programado). */
+      .schedule-table tbody tr {
+        cursor: pointer;
+      }
+      .schedule-table tbody tr:hover td {
+        background-color: #e4e4e7;
+      }
+      .dark .schedule-table tbody tr:hover td {
+        background-color: #27272a;
+      }
+      .schedule-table tbody tr:focus-visible {
+        outline: none;
+      }
+      .schedule-table tbody tr:focus-visible td {
+        box-shadow:
+          inset 0 2px 0 rgb(59 130 246),
+          inset 0 -2px 0 rgb(59 130 246);
+      }
+
+      /* Próximo comboio (só no tipo de dia de hoje). */
+      .schedule-table tbody tr.is-next td.details-col {
+        box-shadow:
+          inset 3px 0 0 rgb(59 130 246),
+          1px 0 0 #e4e4e7;
+      }
+      .dark .schedule-table tbody tr.is-next td.details-col {
+        box-shadow:
+          inset 3px 0 0 rgb(96 165 250),
+          1px 0 0 #27272a;
       }
 
       .train-underline {
@@ -126,51 +180,169 @@
         text-decoration-color: currentColor;
       }
 
-      .lt-section {
-        padding: 56px 0 110px;
-        position: relative;
+      .hz-dest {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: -0.01em;
       }
-      .lt-section-head {
+      .hz-coina {
+        color: #1d4ed8;
+        font-weight: 700;
+      }
+      .dark .hz-coina {
+        color: #60a5fa;
+      }
+      .hz-setubal {
+        color: #18181b;
+        font-weight: 500;
+      }
+      .dark .hz-setubal {
+        color: #ffffff;
+      }
+      .hz-none {
+        opacity: 0.2;
+        font-weight: 300;
+      }
+
+      /* Carruagens: contorno = 4, cheio = 8 (as horas também sublinhadas). */
+      .hz-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        flex-shrink: 0;
+        border-radius: 0.25rem;
+        font-size: 10px;
+        font-weight: 700;
+        border: 1px solid #d4d4d8;
+        color: #a1a1aa;
+        background: transparent;
+      }
+      .dark .hz-badge {
+        border-color: #3f3f46;
+      }
+      .hz-badge.is-8 {
+        border-color: transparent;
+        background: #18181b;
+        color: #ffffff;
+      }
+      .dark .hz-badge.is-8 {
+        background: #ffffff;
+        color: #000000;
+      }
+
+      /* Legenda */
+      .hz-legend {
         display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 16px;
         flex-wrap: wrap;
-        margin-bottom: 26px;
+        align-items: center;
+        gap: 6px 14px;
+        font-size: 11px;
+        font-weight: 500;
+        color: #71717a;
+        background: #fafafa;
+        border: 1px solid #f4f4f5;
+        border-radius: 0.5rem;
+        padding: 8px 12px;
       }
-      .lt-section-title {
+      .dark .hz-legend {
+        color: #a1a1aa;
+        background: rgba(255, 255, 255, 0.05);
+        border-color: transparent;
+      }
+      .hz-leg {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .hz-leg .hz-badge {
+        width: 1rem;
+        height: 1rem;
+        font-size: 9px;
+      }
+      .hz-leg-sep {
+        width: 1px;
+        height: 14px;
+        background: #d4d4d8;
+      }
+      .dark .hz-leg-sep {
+        background: #3f3f46;
+      }
+      .hz-hint {
+        font-size: 11px;
+        color: #a1a1aa;
+        margin-top: -0.5rem;
+      }
+      .dark .hz-hint {
+        color: #71717a;
+      }
+
+      /* ─── TELEMÓVEL ──────────────────────────────────────────────────
+         14 estações não cabem: colunas estreitas para se verem 4–5 de
+         cada vez em vez de 2, com o destino sempre fixo à esquerda. */
+      @media (max-width: 639px) {
+        #table-wrapper {
+          height: 68vh;
+          height: 68dvh;
+        }
+        .schedule-table th,
+        .schedule-table td {
+          padding: 0.55rem 0.2rem;
+          font-size: 0.8rem;
+        }
+        .schedule-table thead th {
+          height: auto;
+          padding: 0.5rem 0.2rem;
+          word-wrap: normal;
+          overflow-wrap: normal;
+          hyphens: manual;
+          font-size: 9px !important;
+          letter-spacing: 0.04em !important;
+          line-height: 1.15;
+        }
+        .station-col {
+          width: 58px;
+          min-width: 58px;
+          max-width: 58px;
+        }
+        .details-col {
+          width: 88px;
+          min-width: 88px;
+          max-width: 88px;
+          padding-left: 0.6rem !important;
+        }
+        .hz-dest {
+          font-size: 0.68rem;
+        }
+        .hz-badge {
+          width: 1.1rem;
+          height: 1.1rem;
+          font-size: 9px;
+        }
+      }
+
+      /* ─── PESQUISA DE VIAGENS ────────────────────────────────────────
+         Ocupa a largura da página (antes tinha uma segunda margem interior
+         por cima da da página). */
+      .hz-plan {
+        padding: 48px 0 40px;
+      }
+      .hz-plan .lt-section-title {
         font-size: clamp(1.6rem, 4vw, 2.6rem);
         font-weight: 300;
         letter-spacing: -0.03em;
         line-height: 1;
-        margin: 0;
+        margin: 0 0 26px;
       }
-      .lt-section-title b {
+      .hz-plan .lt-section-title b {
         font-weight: 600;
-      }
-
-      /* ---------- LAYOUT SHELL ---------- */
-      .lt-wrap {
-        width: 100%;
-        max-width: 1180px;
-        margin: 0 auto;
-        padding: 0 22px;
-      }
-      @media (min-width: 768px) {
-        .lt-wrap {
-          padding: 0 36px;
-        }
-      }
-      /* folga ligeira à direita p/ o comboio (desktop); o mobile usa uma
-         barra de 4px colada à margem, por isso não precisa de goteira */
-      @media (min-width: 768px) and (max-width: 1340px) {
-        .lt-wrap {
-          padding-right: 44px;
-        }
       }
     </style>
 
     <script src="/assets/js/shared/menu.js" defer></script>
+    <script src="/assets/js/shared/detalhes-comboio.js" defer></script>
     <script src="/assets/js/pages/horarios.js" defer></script>
     <script src="/assets/js/shared/planear-searchbar.js" defer></script>
 
@@ -207,41 +379,18 @@
             </h1>
           </div>
 
-          <div
-            class="flex flex-wrap gap-3 text-xs font-medium bg-zinc-50 dark:bg-white/5 p-2 rounded-lg"
-          >
-            <div
-              class="flex items-center gap-1.5 text-blue-700 dark:text-blue-400"
-            >
-              <span class="font-bold">Coina</span>
-              <span class="text-[10px] font-normal opacity-70">Azul</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-black dark:text-white">
-              <span class="font-bold">Setúbal</span>
-              <span class="text-[10px] font-normal opacity-70">
-                Preto/Branco
-              </span>
-            </div>
-            <div class="w-px h-4 bg-zinc-300 dark:bg-zinc-700 mx-1"></div>
-            <div class="flex items-center gap-1.5">
-              <span
-                class="inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-bold border border-zinc-400 text-zinc-500"
-              >
-                4
-              </span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span
-                class="inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-bold bg-zinc-900 text-white dark:bg-white dark:text-black"
-              >
-                8
-              </span>
-              <span
-                class="text-zinc-500 text-[10px] underline decoration-2 underline-offset-2"
-              >
-                Sublinhado
-              </span>
-            </div>
+          <div class="hz-legend" aria-label="Legenda">
+            <span class="hz-leg"><span class="hz-coina">Coina</span></span>
+            <span class="hz-leg"><span class="hz-setubal">Setúbal</span></span>
+            <span class="hz-leg-sep" aria-hidden="true"></span>
+            <span class="hz-leg">
+              <span class="hz-badge" aria-hidden="true">4</span>
+              4 carruagens
+            </span>
+            <span class="hz-leg">
+              <span class="hz-badge is-8" aria-hidden="true">8</span>
+              <span class="train-underline">8 carruagens</span>
+            </span>
           </div>
         </div>
 
@@ -281,6 +430,8 @@
           </div>
         </div>
 
+        <p class="hz-hint">Escolhe um comboio para ver o percurso completo.</p>
+
         <div id="schedule-container" class="relative">
           <div
             id="loader"
@@ -303,17 +454,13 @@
           </div>
         </div>
 
-        <div class="lt-section">
-          <div class="lt-wrap">
-            <div class="lt-section-head">
-              <h2 class="lt-section-title">
-                Planeia a tua
-                <b>viagem.</b>
-              </h2>
-            </div>
-            <div id="lt-searchbar"></div>
-          </div>
-        </div>
+        <section class="hz-plan">
+          <h2 class="lt-section-title">
+            Planeia a tua
+            <b>viagem.</b>
+          </h2>
+          <div id="lt-searchbar"></div>
+        </section>
 
         <div class="text-center">
           <a

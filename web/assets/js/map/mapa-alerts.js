@@ -2,21 +2,21 @@
  * mapa-alerts.js
  * Sistema de avisos da página do mapa ao vivo (Fertagus · LiveTagus).
  *
- * Liga o endpoint /avisos (MAPA.ALERTS_URL) ao mapa:
+ * Liga o endpoint /v2/alerts (LTApi, api-v2.js) ao mapa:
  *   • Botão flutuante por cima da legenda:
  *       - laranja + ícone de aviso  → existe ≥1 aviso (tipo "aviso")
  *       - preto/branco + ícone "i"  → só existem informações
  *       - escondido                 → não há nada
  *   • Popup central (scroll + setas ↑/↓) com todos os avisos/informações.
  *   • Modo de Manutenção: enquanto a API marcar manutenção, o mapa fica
- *     PROIBIDO de pedir ao /fertagus (a API alucina nesse período). Mostra
+ *     PROIBIDO de pedir à API ao vivo (alucina nesse período). Mostra
  *     um popup bloqueante com o texto da manutenção e dois botões:
  *       - "Mapa Offline"      → força o mapa para modo offline (horários)
  *       - "Horários Offline"  → navega para /horarios
  *
- * Depende de: mapa-config.js (MAPA.ALERTS_URL, MAPA.HORARIOS_URL, …)
+ * Depende de: api-v2.js (LTApi) e mapa-config.js (MAPA.HORARIOS_URL, …)
  * Coordena-se com mapa.js via callbacks (onEnterOffline / onForceOffline /
- * onExitOffline) — este módulo nunca toca diretamente no /fertagus.
+ * onExitOffline) — este módulo nunca toca diretamente na API ao vivo.
  */
 
 (function () {
@@ -90,9 +90,9 @@
   // ─── FETCH ───────────────────────────────────────────────────────────
   async function fetchAvisos() {
     try {
-      const res = await fetch(MAPA.ALERTS_URL + "?t=" + Date.now(), {
-        cache: "no-store",
-      });
+      const A = window.LTApi;
+      if (!A) throw new Error("api-v2.js em falta");
+      const res = await A.get(A.PATHS.alerts);
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       const mode = data && data.mode ? data.mode : null;
@@ -112,7 +112,7 @@
       });
       return { alerts, mode };
     } catch (e) {
-      console.warn("[MapaAlerts] /avisos indisponível:", e.message);
+      console.warn("[MapaAlerts] /v2/alerts indisponível:", e.message);
       return { alerts: [], mode: null };
     }
   }
@@ -368,7 +368,7 @@
     renderButton();
 
     if (state.maintenance && !wasMaint) {
-      // Entra em manutenção → bloqueia /fertagus e mostra popup.
+      // Entra em manutenção → bloqueia a API ao vivo e mostra popup.
       if (typeof cb.onEnterOffline === "function") cb.onEnterOffline();
       showMaintenance(mode);
     } else if (!state.maintenance && wasMaint) {
@@ -413,7 +413,7 @@
     }
 
     // Primeiro fetch — síncrono o suficiente para o mapa decidir o modo
-    // antes do primeiro pedido ao /fertagus.
+    // antes do primeiro pedido à API ao vivo.
     await refresh();
     startPolling();
 

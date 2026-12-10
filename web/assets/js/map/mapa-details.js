@@ -100,13 +100,18 @@
       fill: R()._carriageFillColor(train),
     }),
 
-    // Localização REAL (TML via /mapa) vs ESTIMADA (cálculo do mapa-geo).
-    positionSource: (train) =>
-      R() &&
-      typeof R().isRealPosition === "function" &&
-      R().isRealPosition(train.id)
+    // Localização REAL (r = 1 nas posições v2) vs ESTIMADA (mapa-geo / servidor).
+    // Sem marcador no mapa (ex.: programado aberto por link) não há
+    // localização nenhuma a mostrar.
+    positionSource: (train) => {
+      const r = R();
+      if (r && r.getMarkers && !r.getMarkers().has(train.id)) return null;
+      return r &&
+        typeof r.isRealPosition === "function" &&
+        r.isRealPosition(train.id)
         ? "real"
-        : "estimated",
+        : "estimated";
+    },
 
     follow: {
       isActive: (id) =>

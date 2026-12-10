@@ -233,6 +233,7 @@
         const d = data[id];
         if (!d || typeof d.lat !== "number" || typeof d.lng !== "number")
           continue;
+        if (d.fim) continue; // já terminou a viagem (parado no terminal)
         seen.add(id);
         upsert(id, d);
       }

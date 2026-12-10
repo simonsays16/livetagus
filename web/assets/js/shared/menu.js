@@ -1110,10 +1110,21 @@ async function checkApiStatus() {
     // Timeout de 5s para o status check
     const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-    const res = await fetch("https://api.livetagus.pt/", {
-      method: "GET",
-      signal: controller.signal,
-    });
+    // Estado da API: /v2/status (com a chave da v2). Usa o window.LTApi
+    // quando a página o carrega; senão faz o pedido aqui.
+    const res = window.LTApi
+      ? await window.LTApi.get(window.LTApi.PATHS.status, {
+          signal: controller.signal,
+        })
+      : await fetch("https://api.livetagus.pt/v2/status", {
+          method: "GET",
+          headers: {
+            "x-api-key": "KoKi30rVWuwkF9lqKL6j4mb0VMg3dIXWs6QDHZ3de0G8lC5qvu",
+            Accept: "application/json",
+          },
+          cache: "no-store",
+          signal: controller.signal,
+        });
 
     clearTimeout(timeoutId);
 

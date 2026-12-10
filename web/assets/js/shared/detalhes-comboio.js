@@ -793,6 +793,9 @@
 
     function positionHtml(train) {
       if (typeof cfg.positionSource !== "function" || train.semMapa) return "";
+      // Horário programado (sem dados ao vivo): não há localização nenhuma,
+      // nem estimada — a nota de horário programado mais abaixo diz o resto.
+      if (train.isOffline) return "";
       const src = cfg.positionSource(train);
       if (src !== "real" && src !== "estimated") return "";
       const real = src === "real";

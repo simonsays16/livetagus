@@ -17,6 +17,15 @@ const stationsMap = {
   roma_areeiro: "Roma-Areeiro",
 };
 
+// Cabeçalho: os nomes compridos partem-se numa sílaba (hífen suave) e não a
+// meio de uma letra, nas colunas estreitas do telemóvel.
+const stationsHeader = {
+  campolide: "Campo&shy;lide",
+  entrecampos: "Entre&shy;campos",
+  fogueteiro: "Fogue&shy;teiro",
+  corroios: "Cor&shy;roios",
+};
+
 const orderNorth = [
   "setubal",
   "palmela",
@@ -39,6 +48,8 @@ const orderSouth = [...orderNorth].reverse();
 let currentDirection = "lisboa";
 let currentDay = "semana";
 let cachedData = {};
+// Comboios da tabela desenhada agora, por id (para o painel de detalhes).
+let tripsById = new Map();
 
 document.addEventListener("DOMContentLoaded", async () => {
   // Configurar Event Listeners dos botões (substitui os onclicks do HTML)
@@ -55,24 +66,64 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (btnFimDeSemana)
     btnFimDeSemana.addEventListener("click", () => changeDay("fimdesemana"));
 
+  // Um comboio da tabela → painel de detalhes (delegação: a tabela é
+  // redesenhada a cada mudança de sentido ou de dia).
+  const tableWrapper = document.getElementById("table-wrapper");
+  if (tableWrapper) {
+    tableWrapper.addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-train-id]");
+      if (tr) openDetails(tr.dataset.trainId);
+    });
+    tableWrapper.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const tr = e.target.closest("tr[data-train-id]");
+      if (!tr) return;
+      e.preventDefault();
+      openDetails(tr.dataset.trainId);
+    });
+  }
+
   await loadSchedules();
   detectInitialDay();
 
   if (window.lucide) lucide.createIcons();
 });
 
-function detectInitialDay() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const todayStr = `${year}-${month}-${day}`;
+// ─── TIPO DE DIA E HORAS ─────────────────────────────────────────────────
 
-  if (cachedData.feriados && cachedData.feriados[todayStr]) {
-    changeDay("fimdesemana");
-  } else {
-    changeDay("semana");
-  }
+// O dia de serviço começa às 04:00: os comboios da madrugada (00:xx) ainda
+// são do dia anterior.
+const INICIO_DIA_MIN = 4 * 60;
+
+function minutosDoDia(hhmm) {
+  const [h, m] = String(hhmm || "")
+    .split(":")
+    .map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  const min = h * 60 + m;
+  return min < INICIO_DIA_MIN ? min + 1440 : min;
+}
+
+function agoraMinutos() {
+  const d = new Date();
+  const min = d.getHours() * 60 + d.getMinutes();
+  return min < INICIO_DIA_MIN ? min + 1440 : min;
+}
+
+// Tipo de dia (útil / fim de semana e feriados) do dia de serviço atual.
+// feriados.json tem os feriados e os fins de semana.
+function tipoDeHoje() {
+  const d = new Date();
+  if (d.getHours() * 60 + d.getMinutes() < INICIO_DIA_MIN)
+    d.setDate(d.getDate() - 1);
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return cachedData.feriados && cachedData.feriados[todayStr]
+    ? "fimdesemana"
+    : "semana";
+}
+
+function detectInitialDay() {
+  changeDay(tipoDeHoje());
 }
 
 async function loadSchedules() {
@@ -107,12 +158,6 @@ function changeDirection(dir) {
   updateButtonState("btn-lisboa", dir === "lisboa");
   updateButtonState("btn-margem", dir === "margem");
   render();
-
-  const tableWrapper = document.getElementById("table-wrapper");
-  if (tableWrapper) {
-    tableWrapper.scrollTop = 0;
-    tableWrapper.scrollLeft = 0;
-  }
 }
 
 function changeDay(day) {
@@ -125,6 +170,7 @@ function changeDay(day) {
 function updateButtonState(id, isActive) {
   const el = document.getElementById(id);
   if (!el) return;
+  el.setAttribute("aria-pressed", isActive ? "true" : "false");
 
   if (isActive) {
     el.classList.remove(
@@ -155,6 +201,17 @@ function updateButtonState(id, isActive) {
   }
 }
 
+// Carruagens como na tabela: ao fim de semana e feriados são sempre 4.
+function carruagensDe(trip) {
+  return currentDay === "fimdesemana" ? 4 : trip.carruagens || 4;
+}
+
+// Hora de partida (primeira estação com hora, no sentido da tabela).
+function partidaDe(trip, stationsOrder) {
+  for (const key of stationsOrder) if (trip[key]) return trip[key];
+  return null;
+}
+
 function render() {
   const tableWrapper = document.getElementById("table-wrapper");
   const noTrains = document.getElementById("no-trains");
@@ -174,6 +231,8 @@ function render() {
     }
   });
 
+  tripsById = new Map(filteredTrips.map((t) => [String(t.id), t]));
+
   if (filteredTrips.length === 0) {
     tableWrapper.classList.add("hidden");
     noTrains.classList.remove("hidden");
@@ -183,47 +242,50 @@ function render() {
   tableWrapper.classList.remove("hidden");
   noTrains.classList.add("hidden");
 
+  // Próximo comboio: só quando a tabela é a do tipo de dia de hoje.
+  let nextId = null;
+  if (currentDay === tipoDeHoje()) {
+    const agora = agoraMinutos();
+    for (const trip of filteredTrips) {
+      const m = minutosDoDia(partidaDe(trip, stationsOrder));
+      if (m != null && m >= agora) {
+        nextId = String(trip.id);
+        break;
+      }
+    }
+  }
+
   let html = `
       <table class="schedule-table">
           <thead>
               <tr>
                   <th class="details-col font-bold uppercase tracking-wider text-xs">Destino</th>
-                  ${stationsOrder.map((key) => `<th class="station-col font-bold uppercase tracking-wider text-xs">${stationsMap[key]}</th>`).join("")}
+                  ${stationsOrder.map((key) => `<th class="station-col font-bold uppercase tracking-wider text-xs">${stationsHeader[key] || stationsMap[key]}</th>`).join("")}
               </tr>
           </thead>
           <tbody>
   `;
 
-  filteredTrips.forEach((trip, index) => {
-    const isEven = index % 2 === 0;
-    const rowBgClass = isEven
-      ? "bg-zinc-50 dark:bg-[#18181b]"
-      : "bg-white dark:bg-[#09090b]";
+  filteredTrips.forEach((trip) => {
     const isSetubal = trip.service === 1;
-    const textClass = !isSetubal
-      ? "text-blue-700 dark:text-blue-400 font-bold"
-      : "text-zinc-900 dark:text-white font-medium";
+    const textClass = isSetubal ? "hz-setubal" : "hz-coina";
 
     // LÓGICA DE CARRUAGENS: Forçar 4 em Fim de Semana / Feriados
-    let carruagensNum = trip.carruagens;
-    if (currentDay === "fimdesemana") {
-      carruagensNum = 4;
-    }
-
+    const carruagensNum = carruagensDe(trip);
     const isDouble = carruagensNum === 8;
     const underlineClass = isDouble ? "train-underline" : "";
-    const badgeClass = isDouble
-      ? "bg-zinc-900 text-white dark:bg-white dark:text-black border-transparent"
-      : "bg-transparent text-zinc-400 border-zinc-300 dark:border-zinc-700 border";
 
-    const trainBadge = `<span class="inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold ml-2 ${badgeClass}" title="${carruagensNum} Carruagens">${carruagensNum}</span>`;
+    const trainBadge = `<span class="hz-badge${isDouble ? " is-8" : ""}" title="${carruagensNum} carruagens">${carruagensNum}</span>`;
     const destText = isSetubal ? "Setúbal" : "Coina";
+    const partida = partidaDe(trip, stationsOrder) || "";
+    const isNext = String(trip.id) === nextId;
 
     html += `
-          <tr class="${rowBgClass} hover:bg-zinc-200 dark:hover:bg-white/10 transition-colors" data-train-id="${trip.id}">
+          <tr class="${isNext ? "is-next" : ""}" data-train-id="${trip.id}" tabindex="0" role="button"
+              aria-label="Comboio ${trip.id} para ${destText}, parte às ${partida}. Ver percurso">
               <td class="details-col">
                   <div class="flex items-center justify-between">
-                      <span class="text-xs uppercase tracking-tight ${textClass}">${destText}</span>
+                      <span class="hz-dest ${textClass}">${destText}</span>
                       ${trainBadge}
                   </div>
               </td>
@@ -231,8 +293,8 @@ function render() {
                 .map((station) => {
                   const time = trip[station];
                   return `
-                    <td class="station-col ${textClass} ${underlineClass}">
-                        ${time || '<span class="opacity-20 font-light">—</span>'}
+                    <td class="station-col ${textClass} ${time ? underlineClass : ""}">
+                        ${time || '<span class="hz-none">—</span>'}
                     </td>`;
                 })
                 .join("")}
@@ -242,4 +304,97 @@ function render() {
 
   html += `</tbody></table>`;
   tableWrapper.innerHTML = html;
+
+  // Abre no próximo comboio (por baixo do cabeçalho fixo); noutro tipo de
+  // dia, ou depois do último, abre no início.
+  tableWrapper.scrollLeft = 0;
+  const nextRow = nextId
+    ? tableWrapper.querySelector(`tr[data-train-id="${nextId}"]`)
+    : null;
+  const head = tableWrapper.querySelector("thead");
+  tableWrapper.scrollTop = nextRow
+    ? Math.max(0, nextRow.offsetTop - (head ? head.offsetHeight : 0))
+    : 0;
+}
+
+// ─── PAINEL DE DETALHES ─────────────────────────────────────────────────
+// O mesmo painel do mapa, da app e das estações (detalhes-comboio.js),
+// sempre em horário programado: esta página não pede nada à rede, e o
+// painel funciona offline (está guardado pelo service worker).
+
+let painelDetalhes = null;
+
+function getPainel() {
+  if (painelDetalhes) return painelDetalhes;
+  const DC = window.DetalhesComboio;
+  if (!DC) return null;
+  painelDetalhes = DC.create({
+    panelId: "details-panel",
+    backdropId: "details-backdrop",
+    autoMount: true,
+    zIndex: 60, // acima do cabeçalho fixo (z-50)
+    semMini: true, // abre sempre inteiro; arrastar para baixo fecha
+    // O percurso já vem com os nomes bonitos.
+    stationName: (nome) => nome,
+    // Horário programado: não há comboio no mapa.
+    mapUrl: () => null,
+    shareUrl: () => window.location.href,
+    // As ligações aparecem como na app; aqui ainda não abrem nada.
+    ligacoes: {
+      unavailable: true,
+      load: () => DC.carregarLigacoes(),
+      list: (nome) => DC.ligacoesDaEstacao(nome),
+    },
+  });
+  return painelDetalhes;
+}
+
+function comboioParaPainel(trip) {
+  const stationsOrder = currentDirection === "lisboa" ? orderNorth : orderSouth;
+  // "Já passou" só faz sentido na tabela do tipo de dia de hoje.
+  const deHoje = currentDay === tipoDeHoje();
+  const agora = agoraMinutos();
+  const nodes = [];
+  for (const key of stationsOrder) {
+    const hora = trip[key];
+    if (!hora) continue;
+    const m = minutosDoDia(hora);
+    nodes.push({
+      ComboioPassou: deHoje && m != null && m < agora,
+      HoraProgramada: hora + ":00",
+      HoraReal: "HH:MM:SS",
+      AtrasoReal: 0,
+      HoraPrevista: hora + ":00",
+      EstacaoID: key,
+      NomeEstacao: stationsMap[key],
+    });
+  }
+  const primeira = nodes[0];
+  const ultima = nodes[nodes.length - 1];
+  return {
+    id: String(trip.id),
+    numero: String(trip.id),
+    origem: primeira ? primeira.NomeEstacao : "—",
+    destino: ultima ? ultima.NomeEstacao : "—",
+    nodes,
+    carriages: carruagensDe(trip),
+    // A lotação estimada só existe para os dias úteis (como na app).
+    occupancy: currentDay === "semana" ? trip.ocupacao || null : null,
+    live: false,
+    isExtra: false,
+    isSuppressed: false,
+    isPerturbacao: false,
+    isOffline: true,
+    semMapa: true,
+  };
+}
+
+function openDetails(trainId) {
+  const trip = tripsById.get(String(trainId));
+  if (!trip) return;
+  const painel = getPainel();
+  if (!painel) return;
+  if (typeof window.sa_event === "function")
+    window.sa_event("horarios_open_details");
+  painel.open(comboioParaPainel(trip));
 }

@@ -9,7 +9,7 @@
  *   • Comboio AO VIVO  → abre o detalhe rico do mapa (MapaDetails) com o objeto
  *     completo (nós + geo) resolvido a partir da fonte de comboios do mapa.
  *   • Não-vivo (extra/programado/suprimido) → o Partidas trata (sheet própria
- *     com o percurso via /fertagus ou via JSON de horários).
+ *     com o percurso via trip/:id da v2 ou via JSON de horários).
  *
  * Edge cases (manutenção, IP/API offline, modo offline, trajetos anormais, sem
  * partidas) são todos tratados dentro do Partidas.

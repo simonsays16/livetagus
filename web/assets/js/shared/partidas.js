@@ -35,12 +35,12 @@
   if (window.Partidas) return; // idempotente
 
   // ═══ CONFIG ═══════════════════════════════════════════════════════════════
-  const API_BASE = "https://api.livetagus.pt";
-  //const API_BASE = "http://localhost:3000";
-  const API_KEY = "KoKi30rVWuwkF9lqKL6j4mb0VMg3dIXWs6QDHZ3de0G8lC5qvu";
-  const EP_ESTACAO = (apiId) => `${API_BASE}/estacao/${apiId}?t=${Date.now()}`;
-  const EP_FERTAGUS = `${API_BASE}/fertagus`;
-  const EP_AVISOS = `${API_BASE}/avisos/`;
+  // Pedidos à API v2 através do window.LTApi (shared/api-v2.js):
+  //   /v2/fertagus/stop/{id}  partidas da estação (convertidas para o formato
+  //                           do antigo /estacao/{id});
+  //   /v2/fertagus/trip/{id}  percurso de um comboio ao vivo ou extra;
+  //   /v2/alerts              avisos (o mesmo payload do antigo /avisos).
+  const api = () => window.LTApi || null;
 
   const PATH_LISBOA = "/data/json/fertagus_sentido_lisboa.json";
   const PATH_MARGEM = "/data/json/fertagus_sentido_margem.json";
@@ -432,6 +432,49 @@
     return out;
   }
 
+  // ═══ COMBOIOS "SUSPENSOS" NA API ════════════════════════════════════════════
+  // A API depende da IP e às vezes deixa ficar comboios que já terminaram, com
+  // o nó desta estação por passar. Não se resolve lá; filtra-se aqui. Sai da
+  // lista um comboio:
+  //   • cuja hora (estimada) nesta estação já passou há mais de 2 min;
+  //   • ou que, pelo horário base, já devia ter chegado ao destino há mais de
+  //     20 min, contando com o atraso que a API lhe dá.
+  // As horas contam-se em minutos do dia de serviço (a partir das 05:00), para
+  // um comboio da manhã nunca passar por "amanhã" à noite.
+  const PASSOU_MARGEM_MIN = 2;
+  const FIM_MARGEM_MIN = 20;
+
+  function minDeServico(hhmm) {
+    if (!hhmm || typeof hhmm !== "string" || hhmm.startsWith("HH")) return null;
+    const p = hhmm.split(":");
+    const h = parseInt(p[0], 10);
+    const m = parseInt(p[1], 10);
+    if (isNaN(h) || isNaN(m)) return null;
+    return (((h * 60 + m - 300) % 1440) + 1440) % 1440;
+  }
+
+  function agoraDeServico() {
+    const d = new Date();
+    return minDeServico(`${d.getHours()}:${d.getMinutes()}`);
+  }
+
+  function comboioJaPassou(dep, agora) {
+    const node = dep.node;
+    let aqui = node ? minDeServico(node.HoraPrevista) : null;
+    if (aqui == null && node) aqui = minDeServico(node.HoraProgramada);
+    if (aqui != null && aqui < agora - PASSOU_MARGEM_MIN) return true;
+
+    const trip = findTripById(dep.id);
+    if (!trip) return false;
+    let fim = null;
+    for (const key of Object.keys(BY_KEY)) {
+      const v = minDeServico(trip[key]);
+      if (v != null && (fim == null || v > fim)) fim = v;
+    }
+    const atraso = Math.max(0, Number(dep.delayMin) || 0);
+    return fim != null && agora > fim + atraso + FIM_MARGEM_MIN;
+  }
+
   // ═══ NORMALIZAÇÃO DO ENDPOINT /estacao/{id} ═════════════════════════════════
   function depFromEndpoint(t) {
     const node =
@@ -468,6 +511,9 @@
 
     const orig = resolveStationByApiName(t.Origem);
     const dest = resolveStationByApiName(t.Destino);
+    // Fim de semana/feriado: sem ocupação (como no horário, em
+    // buildOfflineForStation). Faltava aqui e partia as partidas ao vivo.
+    const special = isOperationalSpecialDay(Date.now(), staticCache.holidays);
     return {
       id: String(t["id-comboio"]),
       numero: String(t["id-comboio"]),
@@ -483,7 +529,7 @@
       dotStatus,
       delayMin: delayMin != null ? delayMin : 0,
       occupancy: special ? null : t.Ocupacao != null ? t.Ocupacao : null,
-      carriages: t.Carruagens != null ? t.Carruagens : 4,
+      carriages: special ? 4 : t.Carruagens != null ? t.Carruagens : 4,
       timeStr: node ? nodeTimeStr(node) || "--:--" : "--:--",
       ts: node ? nodeTs(node) : Infinity,
       node,
@@ -511,18 +557,22 @@
 
     let live = [];
     let endpointOk = false;
+    const terminados = new Set(); // ids que a API deu mas já passaram aqui
 
     try {
-      const res = await fetch(EP_ESTACAO(station.apiId), {
-        method: "GET",
-        headers: { "x-api-key": API_KEY, Accept: "application/json" },
-        cache: "no-store",
-      });
+      const A = api();
+      if (!A) throw new Error("LTApi em falta");
+      const res = await A.get(A.PATHS.stop(station.apiId));
       if (res.status === 503) {
         model.ipDown = true;
       } else if (res.ok) {
-        // PROVISORIO
-        //const data = await res.json();
+        const raw = await res.json();
+        // Formato da v1 (o que o resto deste ficheiro lê). Origem, destino e
+        // ocupação vêm do horário base, como o motor fazia.
+        const data =
+          raw && raw.err
+            ? { error: raw.err }
+            : A.stopToV1(raw, { findTrip: findTripById });
         if (data && data.error) {
           if (data.error === "IP_DOWN") model.ipDown = true;
         } else {
@@ -534,6 +584,13 @@
           const lis = Array.isArray(data.lisboa) ? data.lisboa : [];
           const mar = Array.isArray(data.margem) ? data.margem : [];
           live = [...lis, ...mar].map(depFromEndpoint);
+          // Fora os que a API deixou "suspensos" (ver comboioJaPassou).
+          const agora = agoraDeServico();
+          live = live.filter((d) => {
+            if (!comboioJaPassou(d, agora)) return true;
+            terminados.add(d.id);
+            return false;
+          });
           // Marca extras: comboios não vivos cujo id não existe no horário base.
           live.forEach((d) => {
             if (!d.live && !findTripById(d.id)) d.extra = true;
@@ -546,7 +603,8 @@
 
     // Base = horário programado (timetable). Live sobrepõe-se por id.
     const base = new Map();
-    for (const o of buildOfflineForStation(station)) base.set(o.id, o);
+    for (const o of buildOfflineForStation(station))
+      if (!terminados.has(o.id)) base.set(o.id, o);
     for (const d of live) base.set(d.id, d); // live ganha
 
     // futureTrains (estado) para os que NÃO são live.
@@ -606,7 +664,9 @@
   // ═══ DETEÇÃO DE MANUTENÇÃO (opcional) ═══════════════════════════════════════
   async function fetchMaintenance() {
     try {
-      const r = await fetch(EP_AVISOS + "?t=" + Date.now());
+      const A = api();
+      if (!A) return null;
+      const r = await A.get(A.PATHS.alerts);
       if (!r.ok) return null;
       const data = await r.json();
       const mode = data && data.mode;
@@ -1034,16 +1094,15 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
     let nodes = null;
     if (dep.live || dep.extra) {
       try {
-        const r = await fetch(EP_FERTAGUS + "?t=" + Date.now(), {
-          headers: { "x-api-key": API_KEY, Accept: "application/json" },
-          cache: "no-store",
-        });
-        if (r.ok) {
-          const data = await r.json();
-          const extras = data.extratrains || {};
-          const found = extras[dep.id] || data[dep.id];
-          if (found && Array.isArray(found.NodesPassagemComboio))
+        const A = api();
+        const r = A ? await A.get(A.PATHS.trip(dep.id)) : null;
+        if (r && r.ok) {
+          const raw = await r.json();
+          // Só um comboio ao vivo ou extra traz percurso (st).
+          if (raw && Array.isArray(raw.st) && raw.st.length) {
+            const found = A.tripToV1(raw, { findTrip: findTripById });
             nodes = found.NodesPassagemComboio;
+          }
         }
       } catch (_) {}
     }

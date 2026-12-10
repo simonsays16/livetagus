@@ -21,7 +21,7 @@
   "use strict";
 
   // ═══ CONFIGURAÇÃO ═════════════════════════════════════════════════════
-  const API_AVISOS = "https://api.livetagus.pt/avisos/";
+  // Avisos: /v2/alerts (o mesmo payload do antigo /avisos), via window.LTApi.
   const PATH_LIGACOES = "/data/json/ligacoes_atualizado.json";
 
   // ═══ ESTAÇÕES ═════════════════════════════════════════════════════════
@@ -161,7 +161,8 @@
   }
   async function loadAvisos() {
     try {
-      const res = await fetch(API_AVISOS + "?t=" + Date.now());
+      if (!window.LTApi) return;
+      const res = await window.LTApi.get(window.LTApi.PATHS.alerts);
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.mode) delete data.mode;
@@ -340,7 +341,8 @@
     const painel = getPainelDetalhes();
     if (!painel) {
       // Sem o módulo: comportamento antigo para os comboios ao vivo.
-      if (dep.live) window.location.href = `/mapa#${encodeURIComponent(dep.id)}`;
+      if (dep.live)
+        window.location.href = `/mapa#${encodeURIComponent(dep.id)}`;
       return;
     }
     const pedido = ++pedidoDetalhes;
@@ -711,11 +713,14 @@
     target.innerHTML = html;
   }
 
-
   // A API da Carris passou a pôr um código entre parênteses rectos antes dos
   // ids ("[YA15B]3521", "[YA15B]3521_1_1"). O id verdadeiro é o que sobra.
   const limparIdCM = (v) =>
-    v == null ? v : String(v).replace(/\[[^\]]*\]/g, "").trim();
+    v == null
+      ? v
+      : String(v)
+          .replace(/\[[^\]]*\]/g, "")
+          .trim();
   function limparChegadasCM(arr) {
     if (!Array.isArray(arr)) return [];
     for (const b of arr) {

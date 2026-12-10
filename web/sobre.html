@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <link rel="icon" type="image/svg+xml" href="/assets/img/favicon-96x96.png" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/img/favicon-96x96.png"
+    />
     <link
       rel="shortcut icon"
       href="/assets/img/favicon-96x96.png"
@@ -19,7 +23,7 @@
 
     <meta
       name="description"
-      content="Descobre como funciona a LiveTagus, um projeto open-source independente criado para melhorar as tuas viagens. Vê o nosso guia de utilização e apoia o projeto."
+      content="Como funciona a LiveTagus, o projeto independente e open source para a Fertagus em tempo real: guia de utilização, definições, legenda dos estados e bastidores."
     />
     <meta name="theme-color" content="#09090b" />
 
@@ -71,6 +75,673 @@
         background-color: rgba(255, 255, 255, 0.05);
         color: white;
       }
+
+      /* ─── Componentes desta página (prefixo sb-) ────────────────────────
+         Em CSS próprio para não depender de classes do Tailwind que o
+         output.css ainda não tenha. */
+      .sb-muted {
+        color: #71717a;
+      }
+      .dark .sb-muted {
+        color: #a1a1aa;
+      }
+      .sb-lead {
+        font-size: 1.125rem;
+        line-height: 1.65;
+        font-weight: 300;
+        color: #52525b;
+      }
+      .dark .sb-lead {
+        color: #a1a1aa;
+      }
+      .sb-lead strong {
+        font-weight: 600;
+        color: #18181b;
+      }
+      .dark .sb-lead strong {
+        color: #fff;
+      }
+      .sb-label {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #71717a;
+      }
+      .sb-h2 {
+        font-size: 1.25rem;
+        font-weight: 300;
+        letter-spacing: -0.01em;
+        color: #18181b;
+        margin: 0 0 0.75rem;
+      }
+      .dark .sb-h2 {
+        color: #fff;
+      }
+      .sb-p {
+        font-size: 0.875rem;
+        line-height: 1.6;
+        color: #52525b;
+      }
+      .dark .sb-p {
+        color: #a1a1aa;
+      }
+      .sb-p strong {
+        color: #18181b;
+        font-weight: 600;
+      }
+      .dark .sb-p strong {
+        color: #fff;
+      }
+      .sb-card {
+        border: 1px solid #e4e4e7;
+        border-radius: 0.5rem;
+        background: #fafafa;
+        padding: 1.25rem;
+      }
+      .dark .sb-card {
+        border-color: rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .sb-hr {
+        border: 0;
+        border-top: 1px solid #e4e4e7;
+        margin: 0;
+      }
+      .dark .sb-hr {
+        border-top-color: rgba(255, 255, 255, 0.1);
+      }
+
+      /* Destaque da versão 2 */
+      .sb-v2 {
+        position: relative;
+        display: block;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        padding: 1.5rem;
+        background: #18181b;
+        color: #fff;
+        text-decoration: none;
+        transition: transform 0.15s ease;
+      }
+      .dark .sb-v2 {
+        background: #fff;
+        color: #09090b;
+      }
+      .sb-v2::after {
+        content: "";
+        position: absolute;
+        right: -60px;
+        top: -60px;
+        width: 220px;
+        height: 220px;
+        border-radius: 999px;
+        background: radial-gradient(
+          circle,
+          rgba(83, 128, 238, 0.55),
+          transparent 70%
+        );
+        pointer-events: none;
+      }
+      .sb-v2:hover {
+        transform: translateY(-2px);
+      }
+      .sb-v2:focus-visible {
+        outline: 2px solid rgb(59 130 246);
+        outline-offset: 3px;
+      }
+      .sb-v2-t {
+        font-size: clamp(1.6rem, 5vw, 2.25rem);
+        font-weight: 300;
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+        margin: 0.5rem 0 0.75rem;
+      }
+      .sb-v2-t b {
+        font-weight: 600;
+      }
+      .sb-v2-p {
+        font-size: 0.875rem;
+        line-height: 1.55;
+        opacity: 0.75;
+        max-width: 34rem;
+      }
+      .sb-v2-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 1.1rem;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+      .sb-v2-ops {
+        display: flex;
+        gap: 6px;
+        margin-top: 1rem;
+      }
+      .sb-v2-ops span {
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .sb-v2-ops img {
+        width: 15px;
+        height: 15px;
+        object-fit: contain;
+      }
+      .dark .sb-v2-ops span {
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+      }
+
+      /* Factos rápidos */
+      .sb-facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+      @media (min-width: 768px) {
+        .sb-facts {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      .sb-fact-n {
+        font-size: 1.5rem;
+        font-weight: 300;
+        letter-spacing: -0.02em;
+        color: #18181b;
+        line-height: 1.1;
+      }
+      .dark .sb-fact-n {
+        color: #fff;
+      }
+      .sb-fact-t {
+        margin-top: 0.4rem;
+        font-size: 0.75rem;
+        line-height: 1.45;
+        color: #71717a;
+      }
+
+      /* Atalhos para as páginas */
+      .sb-links {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      @media (min-width: 768px) {
+        .sb-links {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      .sb-link {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        padding: 0.85rem 1rem;
+        border: 1px solid #e4e4e7;
+        border-radius: 0.5rem;
+        text-decoration: none;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease;
+      }
+      .dark .sb-link {
+        border-color: rgba(255, 255, 255, 0.1);
+      }
+      .sb-link:hover {
+        border-color: #18181b;
+      }
+      .dark .sb-link:hover {
+        border-color: #fff;
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .sb-link b {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #18181b;
+      }
+      .dark .sb-link b {
+        color: #fff;
+      }
+      .sb-link span {
+        font-size: 0.72rem;
+        color: #71717a;
+        line-height: 1.4;
+      }
+
+      /* Seletor segmentado (sistema, legenda) */
+      .sb-seg {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 999px;
+        background: #f4f4f5;
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      .dark .sb-seg {
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .sb-seg button {
+        flex-shrink: 0;
+        padding: 0.45rem 0.95rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #71717a;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
+      }
+      .sb-seg button[aria-pressed="true"] {
+        background: #fff;
+        color: #18181b;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      }
+      .dark .sb-seg button[aria-pressed="true"] {
+        background: #27272a;
+        color: #fff;
+      }
+      .sb-seg button:focus-visible {
+        outline: 2px solid rgb(59 130 246);
+        outline-offset: 1px;
+      }
+      [data-seg-panel][hidden] {
+        display: none !important;
+      }
+
+      .sb-steps {
+        counter-reset: sb;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 0.65rem;
+      }
+      .sb-steps li {
+        counter-increment: sb;
+        display: flex;
+        gap: 0.75rem;
+        align-items: flex-start;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        color: #52525b;
+      }
+      .dark .sb-steps li {
+        color: #a1a1aa;
+      }
+      .sb-steps li::before {
+        content: counter(sb);
+        flex-shrink: 0;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+        font-weight: 700;
+        background: #f4f4f5;
+        color: #18181b;
+      }
+      .dark .sb-steps li::before {
+        background: #27272a;
+        color: #fff;
+      }
+      .sb-steps strong {
+        color: #18181b;
+      }
+      .dark .sb-steps strong {
+        color: #fff;
+      }
+
+      /* Acordeão */
+      .sb-acc {
+        border-top: 1px solid #e4e4e7;
+      }
+      .dark .sb-acc {
+        border-top-color: rgba(255, 255, 255, 0.1);
+      }
+      .sb-acc details {
+        border-bottom: 1px solid #e4e4e7;
+      }
+      .dark .sb-acc details {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+      }
+      .sb-acc summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 0.1rem;
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #18181b;
+      }
+      .dark .sb-acc summary {
+        color: #fff;
+      }
+      .sb-acc summary::-webkit-details-marker {
+        display: none;
+      }
+      .sb-acc summary:focus-visible {
+        outline: 2px solid rgb(59 130 246);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+      .sb-acc summary small {
+        display: block;
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: #71717a;
+      }
+      .sb-chev {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        color: #a1a1aa;
+        transition: transform 0.2s ease;
+      }
+      .sb-acc details[open] .sb-chev {
+        transform: rotate(180deg);
+      }
+      .sb-acc-body {
+        padding: 0 0.1rem 1.1rem;
+      }
+      .sb-acc-body ul {
+        margin: 0;
+        padding-left: 1.1rem;
+        display: grid;
+        gap: 0.45rem;
+        list-style: disc;
+      }
+      .sb-acc-body li {
+        font-size: 0.85rem;
+        line-height: 1.55;
+        color: #52525b;
+      }
+      .dark .sb-acc-body li {
+        color: #a1a1aa;
+      }
+      .sb-acc-body li strong,
+      .sb-acc-body p strong {
+        color: #18181b;
+        font-weight: 600;
+      }
+      .dark .sb-acc-body li strong,
+      .dark .sb-acc-body p strong {
+        color: #fff;
+      }
+      .sb-acc-body a,
+      .sb-inline-link {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      /* Legenda */
+      .sb-leg {
+        display: grid;
+        gap: 0.5rem;
+      }
+      .sb-leg-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.9rem;
+        padding: 0.8rem 0.9rem;
+        border-radius: 0.5rem;
+        border: 1px solid #e4e4e7;
+        background: #fafafa;
+      }
+      .dark .sb-leg-row {
+        border-color: #27272a;
+        background: #18181b;
+      }
+      .sb-dot {
+        flex-shrink: 0;
+        width: 0.75rem;
+        height: 0.75rem;
+        margin-top: 0.3rem;
+        border-radius: 999px;
+        background: var(--c);
+        box-shadow: 0 0 8px var(--c);
+      }
+      .sb-dot.is-flat {
+        box-shadow: none;
+      }
+      .sb-leg-t {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: #18181b;
+      }
+      .dark .sb-leg-t {
+        color: #fff;
+      }
+      .sb-leg-d {
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        line-height: 1.5;
+        color: #71717a;
+      }
+      .sb-bars {
+        flex-shrink: 0;
+        display: flex;
+        gap: 2px;
+        width: 3.25rem;
+        margin-top: 0.45rem;
+      }
+      .sb-bars i {
+        flex: 1;
+        height: 6px;
+        background: var(--c);
+      }
+      .sb-bars i.off {
+        background: rgba(161, 161, 170, 0.25);
+      }
+
+      .sb-note {
+        padding: 0.9rem 1rem;
+        border-left: 4px solid #3b82f6;
+        border-radius: 0 0.35rem 0.35rem 0;
+        background: rgba(59, 130, 246, 0.06);
+        font-size: 0.85rem;
+        line-height: 1.55;
+        color: #1e3a8a;
+      }
+      .dark .sb-note {
+        background: rgba(59, 130, 246, 0.08);
+        color: #dbeafe;
+      }
+      .sb-note.is-amber {
+        border-left-color: #f59e0b;
+        background: rgba(245, 158, 11, 0.07);
+        color: #78350f;
+      }
+      .dark .sb-note.is-amber {
+        color: #fef3c7;
+      }
+
+      /* Definições */
+      .sb-defs {
+        display: grid;
+        gap: 0.75rem;
+      }
+      @media (min-width: 768px) {
+        .sb-defs {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .sb-def {
+        display: flex;
+        flex-direction: column;
+      }
+      .sb-def ul {
+        margin: 0.75rem 0 1rem;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.6rem;
+        flex: 1;
+        align-content: start;
+      }
+      .sb-def li {
+        font-size: 0.8rem;
+        line-height: 1.45;
+        color: #71717a;
+      }
+      .sb-def li b {
+        display: block;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #18181b;
+      }
+      .dark .sb-def li b {
+        color: #fff;
+      }
+      .sb-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.7rem 1rem;
+        border-radius: 0.35rem;
+        border: 1px solid #18181b;
+        background: transparent;
+        color: #18181b;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        text-decoration: none;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
+      }
+      .dark .sb-btn {
+        border-color: #fff;
+        color: #fff;
+      }
+      .sb-btn:hover {
+        background: #18181b;
+        color: #fff;
+      }
+      .dark .sb-btn:hover {
+        background: #fff;
+        color: #000;
+      }
+      .sb-btn.is-solid {
+        background: #18181b;
+        color: #fff;
+      }
+      .dark .sb-btn.is-solid {
+        background: #fff;
+        color: #000;
+      }
+      .sb-btn.is-solid:hover {
+        opacity: 0.85;
+      }
+      .sb-btn:focus-visible {
+        outline: 2px solid rgb(59 130 246);
+        outline-offset: 2px;
+      }
+
+      /* Bastidores: percurso dos dados */
+      .sb-flow {
+        position: relative;
+        margin-left: 0.5rem;
+        padding-left: 2rem;
+        border-left: 1px solid #e4e4e7;
+        display: grid;
+        gap: 1.75rem;
+      }
+      .dark .sb-flow {
+        border-left-color: #27272a;
+      }
+      .sb-flow > div {
+        position: relative;
+      }
+      .sb-flow > div::before {
+        content: "";
+        position: absolute;
+        left: calc(-2rem - 8px);
+        top: 0.1rem;
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        background: var(--c, #d4d4d8);
+        border: 4px solid #fff;
+      }
+      .dark .sb-flow > div::before {
+        border-color: #09090b;
+      }
+      .sb-flow h4 {
+        margin: 0;
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #18181b;
+      }
+      .dark .sb-flow h4 {
+        color: #fff;
+      }
+      .sb-stack {
+        display: grid;
+        gap: 0.75rem;
+      }
+      @media (min-width: 768px) {
+        .sb-stack {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .sb-mono {
+        font-family:
+          "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .sb-tlinks {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem 1.25rem;
+      }
+      .sb-tlinks a {
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        text-decoration: none;
+        border-bottom: 1px solid #d4d4d8;
+        color: #52525b;
+      }
+      .dark .sb-tlinks a {
+        border-bottom-color: #3f3f46;
+        color: #a1a1aa;
+      }
+      .sb-tlinks a:hover {
+        color: #000;
+      }
+      .dark .sb-tlinks a:hover {
+        color: #fff;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .sb-v2,
+        .sb-chev,
+        .sb-link,
+        .sb-seg button {
+          transition: none;
+        }
+      }
     </style>
   </head>
 
@@ -106,6 +777,7 @@
           >
             <button
               id="tab-btn-geral"
+              data-tab="geral"
               class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-active"
               role="tab"
               aria-selected="true"
@@ -115,15 +787,27 @@
             </button>
             <button
               id="tab-btn-ajuda"
+              data-tab="ajuda"
               class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-inactive"
               role="tab"
               aria-selected="false"
               aria-controls="content-ajuda"
             >
-              Guia de Utilização
+              Guia
+            </button>
+            <button
+              id="tab-btn-definicoes"
+              data-tab="definicoes"
+              class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-inactive"
+              role="tab"
+              aria-selected="false"
+              aria-controls="content-definicoes"
+            >
+              Definições
             </button>
             <button
               id="tab-btn-tech"
+              data-tab="tech"
               class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-inactive"
               role="tab"
               aria-selected="false"
@@ -135,793 +819,1032 @@
         </div>
 
         <div class="min-h-[50vh] relative">
+          <!-- ═══ O PROJETO ═══════════════════════════════════════════════ -->
           <div
             id="content-geral"
             class="tab-content animate-fade-in space-y-10"
             role="tabpanel"
+            aria-labelledby="tab-btn-geral"
           >
-            <div class="prose dark:prose-invert max-w-none">
-              <p
-                class="text-lg text-zinc-600 dark:text-zinc-400 font-light leading-relaxed"
-              >
-                A LiveTagus é uma iniciativa independente, desenvolvida por um
-                utilizador da Fertagus para melhorar a experiência diária dos
-                passageiros na Margem Sul. É um projeto sem fins lucrativos,
-                <strong>Open Source</strong>
-                , sem rastreio pessoal e focado apenas em dados úteis.
+            <p class="sb-lead">
+              A LiveTagus é uma iniciativa independente, feita por um passageiro
+              da Fertagus para tornar a viagem de todos os dias mais previsível:
+              onde estão os comboios, a que horas passam e com que transportes
+              há ligação em cada estação. É um projeto sem fins lucrativos,
+              <strong>Open Source</strong>
+              e sem rastreio pessoal.
+            </p>
+
+            <a href="/v2" class="sb-v2" data-sb-v2>
+              <span class="sb-label" style="color: inherit; opacity: 0.6">
+                Novo · Versão 2
+              </span>
+              <p class="sb-v2-t">
+                Toda a rede.
+                <b>Mais leve.</b>
               </p>
-              <div
-                class="mt-4 p-4 border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-900/10 text-sm text-amber-900 dark:text-amber-100 rounded-r"
-              >
-                <strong>Nota Importante:</strong>
-                Este projeto
-                <span class="underline">não é oficial</span>
-                e não possui qualquer afiliação, vínculo contratual ou
-                reconhecimento formal por parte da Fertagus ou da
-                Infraestruturas de Portugal (IP). Toda a informação
-                disponibilizada e propriedade intelectual relacionada com o
-                serviço ferroviário permanecem propriedade exclusiva das
-                respetivas entidades.
+              <p class="sb-v2-p">
+                Metro de Lisboa, MTS, CP e Carris Metropolitana no mesmo mapa
+                que a Fertagus, um painel de detalhes igual em todo o lado e
+                menos bateria com o mapa aberto.
+              </p>
+              <div class="sb-v2-ops" aria-hidden="true">
+                <span><img src="/assets/img/logos/fertagus.png" alt="" /></span>
+                <span><img src="/assets/img/logos/metro.png" alt="" /></span>
+                <span><img src="/assets/img/logos/mts.png" alt="" /></span>
+                <span><img src="/assets/img/logos/cp.png" alt="" /></span>
+                <span><img src="/assets/img/logos/cm-light.svg" alt="" /></span>
               </div>
-            </div>
+              <span class="sb-v2-cta">Ver o que há de novo →</span>
+            </a>
 
-            <div class="grid grid-cols-1 md:grid-cols-1 gap-6">
-              <!--md cols 2-->
-              <div
-                class="p-6 bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 rounded-lg flex flex-col justify-between h-full"
-              >
-                <div>
-                  <h3
-                    class="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-widest mb-4 flex items-center gap-2"
-                  >
-                    <svg
-                      class="w-4 h-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="1.5"
-                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                      ></path>
-                    </svg>
-                    Suporte LiveTagus
-                  </h3>
-                  <a
-                    href="mailto:geral@livetagus.pt"
-                    class="text-xl font-mono text-zinc-900 dark:text-white break-all hover:text-blue-600 transition-colors"
-                  >
-                    geral@livetagus.pt
-                  </a>
-                  <p class="text-sm text-zinc-500 mt-2">
-                    Para reportar erros na aplicação, sugestões ou feedback
-                    técnico.
-                  </p>
-                </div>
-              </div>
-
-              <!--<div
-                id="apoio"
-                class="p-6 bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-500/10 rounded-lg flex flex-col justify-between h-full relative overflow-hidden group"
-              >
-                <div class="relative z-10">
-                  <h3
-                    class="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest mb-4 flex items-center gap-2"
-                  >
-                    <svg
-                      class="w-4 h-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="1.5"
-                        d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                      ></path>
-                    </svg>
-                    Apoiar o Projeto
-                  </h3>
-                  <p class="text-sm text-zinc-700 dark:text-zinc-300 mb-4">
-                    Os servidores têm custos mensais. Ajuda a manter a LiveTagus
-                    online, gratuita e sem anúncios.
-                  </p>
-                  <button
-                    class="px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold uppercase tracking-widest rounded opacity-50 cursor-not-allowed"
-                  >
-                    Doações Brevemente
-                  </button>
-                </div>
-              </div>-->
-            </div>
-
-            <!--<div
-              class="mt-8 pt-8 border-t border-zinc-200 dark:border-white/10"
-            >
-              <div class="flex items-center gap-2 mb-6">
-                <svg
-                  class="w-4 h-4 text-zinc-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.5"
-                    d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-                  ></path>
-                </svg>
-                <h3
-                  class="text-xs font-bold text-zinc-500 uppercase tracking-widest"
-                >
-                  Contactos Oficiais da Operadora (Fertagus)
-                </h3>
-              </div>
-
-              <div
-                class="bg-zinc-100 dark:bg-zinc-800/50 p-6 rounded-lg grid grid-cols-1 sm:grid-cols-3 gap-6"
-              >
-                <div>
-                  <p
-                    class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase mb-1"
-                  >
-                    Apoio Cliente
-                  </p>
-                  <a
-                    href="tel:211066363"
-                    class="block text-lg font-mono text-zinc-900 dark:text-white hover:text-blue-500"
-                    >211 066 363</a
-                  >
-                </div>
-                <div>
-                  <p
-                    class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase mb-1"
-                  >
-                    Linha Gratuita
-                  </p>
-                  <a
-                    href="tel:800127127"
-                    class="block text-lg font-mono text-green-600 dark:text-green-400 font-bold hover:text-green-500"
-                    >800 127 127</a
-                  >
-                </div>
-                <div>
-                  <p
-                    class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase mb-1"
-                  >
-                    Email Oficial
-                  </p>
-                  <a
-                    href="mailto:info@fertagus.pt"
-                    class="block text-lg font-mono text-zinc-900 dark:text-white hover:text-blue-500"
-                    >info@fertagus.pt</a
-                  >
-                </div>
-                <p
-                  class="text-[10px] text-zinc-400 col-span-full mt-2 border-t border-zinc-200 dark:border-white/10 pt-2"
-                >
-                  * Use estes contactos para assuntos relacionados com bilhetes,
-                  perdidos e achados ou reclamações sobre o serviço de
-                  transporte.
+            <div class="sb-facts">
+              <div class="sb-card">
+                <p class="sb-fact-n">5</p>
+                <p class="sb-fact-t">
+                  operadores no mapa, com as partidas de cada estação.
                 </p>
               </div>
-            </div>-->
+              <div class="sb-card">
+                <p class="sb-fact-n">Offline</p>
+                <p class="sb-fact-t">
+                  Os horários e a app ficam guardados no telemóvel.
+                </p>
+              </div>
+              <div class="sb-card">
+                <p class="sb-fact-n">0 contas</p>
+                <p class="sb-fact-t">
+                  Sem registo nem cookies de rastreio. As escolhas ficam no teu
+                  dispositivo.
+                </p>
+              </div>
+              <div class="sb-card">
+                <p class="sb-fact-n">MIT</p>
+                <p class="sb-fact-t">
+                  Código aberto, para quem quiser ver como funciona.
+                </p>
+              </div>
+            </div>
 
-            <div class="flex flex-col items-center gap-6 pt-10 pb-4">
-              <!--<img
-                src="/assets/img/badge_coded_in_europe_portugal_margem_sul.svg"
-                alt="Badge saying Coded in Europe, Portugal"
-                class="h-12 w-auto opacity-80 hover:opacity-100 transition-opacity"
-              />-->
+            <section class="space-y-4">
+              <p class="sb-label">Por onde começar</p>
+              <div class="sb-links">
+                <a href="/app" class="sb-link">
+                  <b>Trajetos →</b>
+                  <span>Os próximos comboios entre duas estações.</span>
+                </a>
+                <a href="/mapa" class="sb-link">
+                  <b>Mapa →</b>
+                  <span>Os comboios em tempo real e as ligações.</span>
+                </a>
+                <a href="/estacao" class="sb-link">
+                  <b>Estações →</b>
+                  <span>As partidas de cada estação da Fertagus.</span>
+                </a>
+                <a href="/horarios" class="sb-link">
+                  <b>Horários →</b>
+                  <span>A tabela completa, também sem internet.</span>
+                </a>
+              </div>
+            </section>
+
+            <div class="sb-card">
+              <p class="sb-label" style="margin-bottom: 0.75rem">
+                Suporte LiveTagus
+              </p>
               <a
-                href="./roadmap"
-                class="px-8 py-4 bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold uppercase tracking-widest hover:opacity-80 transition-opacity"
+                href="mailto:geral@livetagus.pt"
+                class="text-xl font-mono text-zinc-900 dark:text-white break-all hover:text-blue-600 transition-colors"
               >
-                Futuro →
+                geral@livetagus.pt
               </a>
+              <p class="sb-p" style="margin-top: 0.5rem">
+                Para reportar erros na aplicação, sugestões ou feedback técnico.
+              </p>
+            </div>
 
-              <div class="text-center space-y-4">
-                <div class="flex flex-col gap-2">
-                  <p
-                    class="text-[10px] text-zinc-400 uppercase tracking-widest"
-                  >
-                    Website and App Credits
-                  </p>
-                  <p
-                    class="text-center text-[10px] text-zinc-500 tracking-widest"
-                  >
-                    Aplicação desenvolvida e desenhada por Simão Dias
-                  </p>
-                  <p></p>
-                  <p
-                    class="text-[10px] text-zinc-400 uppercase tracking-widest"
-                  >
-                    Design Credits (Train in Logo)
-                  </p>
-                  <div class="text-[10px] text-zinc-500 max-w-md">
-                    Double decker train icons by
-                    <strong>
-                      <a
-                        rel="noopener"
-                        href="https://thenounproject.com/creator/schneck/"
-                        target="_blank"
-                        class="hover:text-zinc-900 dark:hover:text-zinc-300"
-                      >
-                        Fabio Schneck
-                      </a>
-                    </strong>
-                    from
+            <div class="sb-note is-amber">
+              <strong>Nota Importante:</strong>
+              Este projeto
+              <span class="underline">não é oficial</span>
+              e não possui qualquer afiliação, vínculo contratual ou
+              reconhecimento formal por parte da Fertagus ou da Infraestruturas
+              de Portugal (IP). Toda a informação disponibilizada e propriedade
+              intelectual relacionada com o serviço ferroviário permanecem
+              propriedade exclusiva das respetivas entidades.
+            </div>
+
+            <div class="text-center space-y-4 pt-4">
+              <div class="flex flex-col gap-2">
+                <p class="text-[10px] text-zinc-400 uppercase tracking-widest">
+                  Website and App Credits
+                </p>
+                <p
+                  class="text-center text-[10px] text-zinc-500 tracking-widest"
+                >
+                  Aplicação desenvolvida e desenhada por Simão Dias
+                </p>
+                <p></p>
+                <p class="text-[10px] text-zinc-400 uppercase tracking-widest">
+                  Design Credits (Train in Logo)
+                </p>
+                <div class="text-[10px] text-zinc-500 max-w-md mx-auto">
+                  Double decker train icons by
+                  <strong>
                     <a
                       rel="noopener"
-                      href="https://thenounproject.com/browse/icons/term/double-decker-train/"
+                      href="https://thenounproject.com/creator/schneck/"
                       target="_blank"
-                      class="underline hover:text-zinc-900 dark:hover:text-zinc-300"
+                      class="hover:text-zinc-900 dark:hover:text-zinc-300"
                     >
-                      Noun Project
+                      Fabio Schneck
                     </a>
-                    (CC BY 3.0).
-                  </div>
+                  </strong>
+                  from
+                  <a
+                    rel="noopener"
+                    href="https://thenounproject.com/browse/icons/term/double-decker-train/"
+                    target="_blank"
+                    class="underline hover:text-zinc-900 dark:hover:text-zinc-300"
+                  >
+                    Noun Project
+                  </a>
+                  (CC BY 3.0).
                 </div>
               </div>
             </div>
           </div>
 
+          <!-- ═══ GUIA ═════════════════════════════════════════════════════ -->
           <div
             id="content-ajuda"
             class="tab-content hidden animate-fade-in space-y-12"
             role="tabpanel"
+            aria-labelledby="tab-btn-ajuda"
           >
-            <section>
-              <h2
-                class="text-xl font-light text-zinc-900 dark:text-white mb-6 flex items-center gap-2"
-              >
-                <svg
-                  class="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.5"
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                  ></path>
-                </svg>
-                Instalar a App (PWA)
-              </h2>
-              <p class="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
-                A LiveTagus é uma PWA. Não precisa de ir à loja de aplicações. É
-                mais leve e rápido.
+            <section class="space-y-4" id="sec-instalar">
+              <h2 class="sb-h2">Instalar a app</h2>
+              <p class="sb-p">
+                A LiveTagus é uma PWA: instala-se a partir do navegador, sem
+                passar pela loja de aplicações. Fica com ícone no ecrã
+                principal, abre em ecrã inteiro e é mais leve.
               </p>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div
-                  class="p-5 border border-zinc-200 dark:border-white/10 rounded-lg bg-zinc-50/50 dark:bg-white/5"
+              <div
+                class="sb-seg"
+                role="group"
+                aria-label="Sistema"
+                data-seg="os"
+              >
+                <button type="button" data-seg-btn="ios" aria-pressed="true">
+                  iPhone
+                </button>
+                <button
+                  type="button"
+                  data-seg-btn="android"
+                  aria-pressed="false"
                 >
-                  <h3
-                    class="font-bold text-zinc-900 dark:text-white mb-3 flex items-center gap-2 text-sm"
-                  >
-                    iPhone (Safari)
-                  </h3>
-                  <ol
-                    class="list-decimal pl-4 space-y-2 text-xs text-zinc-600 dark:text-zinc-400"
-                  >
-                    <li>
-                      Abra o site no
+                  Android
+                </button>
+              </div>
+              <div class="sb-card" data-seg-panel="os:ios">
+                <ol class="sb-steps">
+                  <li>
+                    <span>
+                      Abre o site no
                       <strong>Safari</strong>
                       .
-                    </li>
-                    <li>
-                      Toque no botão de
+                    </span>
+                  </li>
+                  <li>
+                    <span>
+                      Toca no botão de
                       <strong>Partilha</strong>
                       (quadrado com seta).
-                    </li>
-                    <li>
-                      Deslize e escolha
+                    </span>
+                  </li>
+                  <li>
+                    <span>
+                      Escolhe
                       <strong>"Adicionar ao Ecrã Principal"</strong>
                       .
-                    </li>
-                  </ol>
-                </div>
-                <div
-                  class="p-5 border border-zinc-200 dark:border-white/10 rounded-lg bg-zinc-50/50 dark:bg-white/5"
-                >
-                  <h3
-                    class="font-bold text-zinc-900 dark:text-white mb-3 flex items-center gap-2 text-sm"
-                  >
-                    Android (Chrome)
-                  </h3>
-                  <ol
-                    class="list-decimal pl-4 space-y-2 text-xs text-zinc-600 dark:text-zinc-400"
-                  >
-                    <li>
-                      Abra o
+                    </span>
+                  </li>
+                </ol>
+              </div>
+              <div class="sb-card" data-seg-panel="os:android" hidden>
+                <ol class="sb-steps">
+                  <li>
+                    <span>
+                      Abre o site no
                       <strong>Chrome</strong>
                       .
-                    </li>
-                    <li>
-                      Toque nos
+                    </span>
+                  </li>
+                  <li>
+                    <span>
+                      Toca nos
                       <strong>3 pontos</strong>
                       (canto superior direito).
-                    </li>
-                    <li>
-                      Escolha
-                      <strong>"Instalar Aplicação"</strong>
-                      ou "Adicionar ao Ecrã Principal".
-                    </li>
-                  </ol>
-                </div>
+                    </span>
+                  </li>
+                  <li>
+                    <span>
+                      Escolhe
+                      <strong>"Instalar aplicação"</strong>
+                      ou "Adicionar ao ecrã principal".
+                    </span>
+                  </li>
+                </ol>
               </div>
+              <p class="sb-p sb-muted" style="font-size: 0.78rem">
+                Quando o navegador o permite, também aparece um botão
+                <strong>Instalar app</strong>
+                nas Definições, em Geral.
+              </p>
             </section>
 
-            <hr class="border-zinc-200 dark:border-white/10" />
+            <hr class="sb-hr" />
 
             <section>
-              <h2
-                class="text-xl font-light text-zinc-900 dark:text-white mb-6 flex items-center gap-2"
-              >
-                <svg
-                  class="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.5"
-                    d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"
-                  ></path>
-                </svg>
-                Navegação
-              </h2>
-              <div class="space-y-4">
-                <div class="flex gap-4 items-start">
-                  <div
-                    class="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-xs font-bold"
-                  >
-                    1
+              <h2 class="sb-h2">Como usar</h2>
+              <div class="sb-acc">
+                <details>
+                  <summary>
+                    <span>
+                      Trajetos
+                      <small>Os próximos comboios entre duas estações</small>
+                    </span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <ul>
+                      <li>
+                        Toca nas estações no topo para mudar a
+                        <strong>origem</strong>
+                        e o
+                        <strong>destino</strong>
+                        . A app lembra-se da tua escolha.
+                      </li>
+                      <li>
+                        Escolhe o
+                        <strong>dia e a hora</strong>
+                        : sair a partir de uma hora ou chegar a tempo, até 90
+                        dias à frente.
+                      </li>
+                      <li>
+                        Uma pesquisa pode ser
+                        <strong>partilhada com um link</strong>
+                        : quem o abre vê a mesma viagem.
+                      </li>
+                      <li>
+                        Com o
+                        <strong>Horário inteligente</strong>
+                        (nas Definições), a app abre de manhã num sentido e à
+                        tarde no outro.
+                      </li>
+                    </ul>
                   </div>
-                  <div>
-                    <h4 class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Selecione o Percurso
-                    </h4>
-                    <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                      No topo da aplicação, toque nas estações para alterar a
-                      sua
-                      <strong>Origem</strong>
-                      e
-                      <strong>Destino</strong>
-                      . A app memoriza a sua escolha.
-                    </p>
+                </details>
+                <details>
+                  <summary>
+                    <span>
+                      Mapa
+                      <small>Comboios em tempo real e ligações</small>
+                    </span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <ul>
+                      <li>
+                        Toca numa
+                        <strong>estação</strong>
+                        para ver as partidas. Os botões ao lado do nome abrem as
+                        <strong>ligações</strong>
+                        : Metro, MTS, CP e Carris Metropolitana.
+                      </li>
+                      <li>
+                        Toca num
+                        <strong>comboio</strong>
+                        para ver o percurso e, se quiseres, segui-lo: a câmara
+                        acompanha-o até ao destino.
+                      </li>
+                      <li>
+                        <strong>Perto de mim</strong>
+                        mostra as paragens à tua volta. A localização nunca sai
+                        do teu dispositivo.
+                      </li>
+                      <li>
+                        A
+                        <strong>pesquisa</strong>
+                        encontra qualquer estação ou paragem, e as tuas
+                        <strong>paragens guardadas</strong>
+                        ficam sempre à vista.
+                      </li>
+                    </ul>
                   </div>
-                </div>
-                <div class="flex gap-4 items-start">
-                  <div
-                    class="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-xs font-bold"
-                  >
-                    2
+                </details>
+                <details>
+                  <summary>
+                    <span>
+                      Detalhes do comboio
+                      <small>
+                        O mesmo painel no mapa, nas estações e na app
+                      </small>
+                    </span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <ul>
+                      <li>
+                        As paragens que faltam e a hora em cada uma, com a
+                        <strong>próxima</strong>
+                        em destaque.
+                      </li>
+                      <li>
+                        Se o comboio
+                        <strong>não passar numa estação</strong>
+                        , ela aparece riscada e com aviso.
+                      </li>
+                      <li>
+                        <strong>Carruagens</strong>
+                        , lotação estimada e o estado do comboio, com botão para
+                        partilhar.
+                      </li>
+                      <li>Fica sempre atualizado enquanto está aberto.</li>
+                    </ul>
                   </div>
-                  <div>
-                    <h4 class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Horário Inteligente
-                    </h4>
-                    <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                      Nas definições, no menu (Canto superior direito), pode
-                      ativar o Horário Inteligente. Isto fará a app abrir
-                      automaticamente no sentido correto dependendo da hora do
-                      dia (Ex: Manhã → Lisboa / Tarde → Margem).
-                      <br />
-                      <br />
-                      Aviso: Nós não recolhemos dados sobre a sua escolha,
-                      ficando guardado apenas no seu telemóvel.
-                    </p>
+                </details>
+                <details>
+                  <summary>
+                    <span>
+                      Estações
+                      <small>As partidas de cada estação</small>
+                    </span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <ul>
+                      <li>
+                        Cada estação tem a sua página, com as partidas filtradas
+                        por destino:
+                        <strong>Lisboa, Coina ou Setúbal</strong>
+                        .
+                      </li>
+                      <li>
+                        Na próxima hora há
+                        <strong>contagem decrescente</strong>
+                        ; depois disso, a hora da partida.
+                      </li>
+                    </ul>
                   </div>
-                </div>
-                <div class="flex gap-4 items-start">
-                  <div
-                    class="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-xs font-bold"
-                  >
-                    3
+                </details>
+                <details>
+                  <summary>
+                    <span>
+                      Horários e modo offline
+                      <small>Para quando não há rede</small>
+                    </span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <ul>
+                      <li>
+                        A página
+                        <a href="/horarios">Horários</a>
+                        tem a tabela completa da Fertagus, para Lisboa e para a
+                        Margem, em dias úteis e ao fim de semana.
+                      </li>
+                      <li>
+                        A app e os horários ficam guardados no telemóvel. Sem
+                        rede, os comboios aparecem com o
+                        <strong>horário programado</strong>
+                        , a cinzento.
+                      </li>
+                    </ul>
                   </div>
-                  <div>
-                    <h4 class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Jogo Sudoku
-                    </h4>
-                    <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                      Enquanto espera pelo comboio temos disponível um jogo de
-                      sudoku na app com informações sobre o próximo comboio
-                    </p>
+                </details>
+                <details>
+                  <summary>
+                    <span>
+                      Sudoku
+                      <small>Para a espera</small>
+                    </span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <ul>
+                      <li>
+                        Enquanto esperas pelo comboio, há um
+                        <a href="/sudoku">jogo de Sudoku</a>
+                        com a informação do próximo comboio sempre à vista.
+                      </li>
+                    </ul>
                   </div>
-                </div>
+                </details>
               </div>
             </section>
 
-            <hr class="border-zinc-200 dark:border-white/10" />
+            <hr class="sb-hr" />
 
-            <section id="sec-ocupacao">
-              <h2
-                class="text-xl font-light text-zinc-900 dark:text-white mb-2 flex items-center gap-2"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  class="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="m12 14 4-4"></path>
-                  <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
-                </svg>
-                Ocupação dos Comboios
-              </h2>
-              <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1 mb-4">
-                Estimativa do número de passageiros a bordo
-              </p>
-
-              <div class="space-y-3">
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-emerald-500"
-                  ></span>
-                  <p
-                    class="text-sm font-bold text-emerald-600 dark:text-emerald-500"
-                  >
-                    Muito Baixa
-                  </p>
-                </div>
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-green-500"
-                  ></span>
-                  <p
-                    class="text-sm font-bold text-green-600 dark:text-green-500"
-                  >
-                    Baixa
-                  </p>
-                </div>
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-yellow-500"
-                  ></span>
-                  <p
-                    class="text-sm font-bold text-yellow-600 dark:text-yellow-500"
-                  >
-                    Média
-                  </p>
-                </div>
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-orange-500"
-                  ></span>
-                  <p
-                    class="text-sm font-bold text-orange-500 dark:text-orange-500"
-                  >
-                    Média Alta
-                  </p>
-                </div>
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span class="flex-shrink-0 flex items-center gap-1">
-                    <span>%</span>
-                  </span>
-                  <div>
-                    <p class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Horas de ponta
-                    </p>
-                    <p class="text-xs text-zinc-500">
-                      Nas horas de ponta mostramos a ocupação em percentagem,
-                      com cor conforme o nível.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
+            <section id="sec-legenda" class="space-y-4">
+              <h2 class="sb-h2">Legenda</h2>
               <div
-                class="mt-4 p-4 border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-900/10 text-sm text-blue-900 dark:text-blue-100 rounded-r"
+                class="sb-seg"
+                role="group"
+                aria-label="Legenda"
+                data-seg="leg"
               >
-                Esta informação é uma estimativa baseada no histórico oficial de
-                ocupação publicado pela
-                <a
-                  rel="noopener"
-                  target="_blank"
-                  href="https://www.fertagus.pt/Fertagus-pt/Viajar/Comunicados-e-Campanhas/Nova-oferta-de-comboios-duplos-e-simples-20-de-janeiro-25"
-                  class="underline hover:text-blue-700 dark:hover:text-blue-300"
-                >
-                  tabela de ocupação da Fertagus
-                </a>
-                . Não é informação em tempo real.
+                <button type="button" data-seg-btn="circ" aria-pressed="true">
+                  Em circulação
+                </button>
+                <button type="button" data-seg-btn="prog" aria-pressed="false">
+                  Programados
+                </button>
+                <button type="button" data-seg-btn="occ" aria-pressed="false">
+                  Lotação
+                </button>
               </div>
-            </section>
 
-            <hr class="border-zinc-200 dark:border-white/10" />
-
-            <section>
-              <h2
-                class="text-xl font-light text-zinc-900 dark:text-white mb-2 flex items-center gap-2"
-              >
-                <svg
-                  class="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.5"
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  ></path>
-                </svg>
-                Estados de Circulação
-              </h2>
-              <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1 mb-4">
-                Comboios em circulação ou suprimidos
-              </p>
-              <div class="space-y-3">
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)] animate-pulse"
-                  ></span>
+              <div class="sb-leg" data-seg-panel="leg:circ">
+                <div class="sb-leg-row">
+                  <span class="sb-dot" style="--c: #10b981"></span>
                   <div>
-                    <p class="text-sm font-bold text-zinc-900 dark:text-white">
-                      A Horas (Verde)
-                    </p>
-                    <p class="text-xs text-zinc-500">
+                    <p class="sb-leg-t">A horas</p>
+                    <p class="sb-leg-d">
                       O comboio circula conforme o previsto.
                     </p>
                   </div>
                 </div>
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)] animate-pulse"
-                  ></span>
+                <div class="sb-leg-row">
+                  <span class="sb-dot" style="--c: #f59e0b"></span>
                   <div>
-                    <p class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Atrasado (Amarelo)
-                    </p>
-                    <p class="text-xs text-zinc-500">
-                      Atraso estimado. O horário na lista já inclui o atraso
-                      estimado somado.
+                    <p class="sb-leg-t">Atrasado</p>
+                    <p class="sb-leg-d">
+                      Atraso estimado. As horas na lista já incluem o atraso.
                     </p>
                   </div>
                 </div>
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(245,158,11,0.4)] animate-pulse"
-                  ></span>
+                <div class="sb-leg-row">
+                  <span class="sb-dot" style="--c: #f97316"></span>
                   <div>
-                    <p class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Possível Perturbação (Laranja)
-                    </p>
-                    <p class="text-xs text-zinc-500">
-                      O comboio devia ter chegado há pelo menos 5 minutos a uma
-                      estação e ainda não chegou. Isto significa que o comboio
-                      parou.
+                    <p class="sb-leg-t">Possível perturbação</p>
+                    <p class="sb-leg-d">
+                      O comboio devia ter chegado a uma estação há pelo menos 5
+                      minutos e ainda não chegou: está provavelmente parado.
                     </p>
                   </div>
                 </div>
-                <div
-                  class="flex items-center gap-4 p-3 mb-4 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)] animate-pulse"
-                  ></span>
+                <div class="sb-leg-row">
+                  <span class="sb-dot" style="--c: #ef4444"></span>
                   <div>
-                    <p class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Suprimido (Vermelho)
-                    </p>
-                    <p class="text-xs text-zinc-500">
-                      O comboio foi cancelado e não irá circular.
+                    <p class="sb-leg-t">Suprimido</p>
+                    <p class="sb-leg-d">
+                      O comboio foi cancelado e não vai circular.
                     </p>
                   </div>
                 </div>
-                <h2
-                  class="text-xl font-light text-zinc-900 dark:text-white flex items-center gap-2 mt-6"
-                >
-                  <svg
-                    class="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+              </div>
+
+              <div class="sb-leg" data-seg-panel="leg:prog" hidden>
+                <div class="sb-leg-row">
+                  <span class="sb-dot" style="--c: #10b981"></span>
+                  <div>
+                    <p class="sb-leg-t">Programado (verde)</p>
+                    <p class="sb-leg-d">
+                      Ainda não partiu da origem, mas está confirmado (não
+                      suprimido).
+                    </p>
+                  </div>
+                </div>
+                <div class="sb-leg-row">
+                  <span class="sb-dot is-flat" style="--c: #a1a1aa"></span>
+                  <div>
+                    <p class="sb-leg-t">Horário programado (cinzento)</p>
+                    <p class="sb-leg-d">
+                      Não há dados ao vivo sobre o comboio, por isso mostra-se o
+                      horário. Não quer dizer que esteja suprimido.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="sb-leg"
+                data-seg-panel="leg:occ"
+                hidden
+                id="sec-ocupacao"
+              >
+                <div class="sb-leg-row">
+                  <span class="sb-bars" style="--c: #10b981">
+                    <i></i>
+                    <i class="off"></i>
+                    <i class="off"></i>
+                    <i class="off"></i>
+                  </span>
+                  <p class="sb-leg-t" style="color: #10b981">Muito baixa</p>
+                </div>
+                <div class="sb-leg-row">
+                  <span class="sb-bars" style="--c: #22c55e">
+                    <i></i>
+                    <i></i>
+                    <i class="off"></i>
+                    <i class="off"></i>
+                  </span>
+                  <p class="sb-leg-t" style="color: #22c55e">Baixa</p>
+                </div>
+                <div class="sb-leg-row">
+                  <span class="sb-bars" style="--c: #eab308">
+                    <i></i>
+                    <i></i>
+                    <i></i>
+                    <i class="off"></i>
+                  </span>
+                  <p class="sb-leg-t" style="color: #ca8a04">Média</p>
+                </div>
+                <div class="sb-leg-row">
+                  <span class="sb-bars" style="--c: #f97316">
+                    <i></i>
+                    <i></i>
+                    <i></i>
+                    <i></i>
+                  </span>
+                  <p class="sb-leg-t" style="color: #f97316">Média alta</p>
+                </div>
+                <div class="sb-leg-row">
+                  <span
+                    class="sb-leg-t sb-mono"
+                    style="width: 3.25rem; flex-shrink: 0"
                   >
-                    <path
+                    %
+                  </span>
+                  <div>
+                    <p class="sb-leg-t">Horas de ponta</p>
+                    <p class="sb-leg-d">
+                      Nas horas de ponta a lotação aparece em percentagem, com a
+                      cor do nível.
+                    </p>
+                  </div>
+                </div>
+                <div class="sb-note">
+                  É uma estimativa baseada no histórico oficial de ocupação
+                  publicado pela
+                  <a
+                    rel="noopener"
+                    target="_blank"
+                    href="https://www.fertagus.pt/Fertagus-pt/Viajar/Comunicados-e-Campanhas/Nova-oferta-de-comboios-duplos-e-simples-20-de-janeiro-25"
+                    class="sb-inline-link"
+                  >
+                    tabela de ocupação da Fertagus
+                  </a>
+                  . Não é informação em tempo real.
+                </div>
+              </div>
+            </section>
+
+            <hr class="sb-hr" />
+
+            <section>
+              <h2 class="sb-h2">Perguntas frequentes</h2>
+              <div class="sb-acc">
+                <details>
+                  <summary>
+                    <span>A LiveTagus é oficial?</span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
                       stroke-linecap="round"
                       stroke-linejoin="round"
-                      stroke-width="1.5"
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    ></path>
-                  </svg>
-                  Estados de Programação
-                </h2>
-                <p class="text-xs text-zinc-600 dark:text-zinc-400">
-                  Comboios que ainda não estão em circulação
-                </p>
-                <div
-                  class="flex items-center mt-4 gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)] animate-pulse"
-                  ></span>
-                  <div>
-                    <p class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Programado (Verde)
-                    </p>
-                    <p class="text-xs text-zinc-500">
-                      Ainda não partiu da origem, mas o comboio está confirmado
-                      (não suprimido).
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <p class="sb-p">
+                      Não. É um projeto independente, sem afiliação à Fertagus
+                      nem à IP. Para bilhetes, perdidos e achados ou
+                      reclamações, fala diretamente com a Fertagus.
                     </p>
                   </div>
-                </div>
-                <div
-                  class="flex items-center gap-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
-                >
-                  <span
-                    class="flex-shrink-0 w-3 h-3 rounded-full bg-zinc-400"
-                  ></span>
-                  <div>
-                    <p class="text-sm font-bold text-zinc-900 dark:text-white">
-                      Programado (Cinzento)
-                    </p>
-                    <p class="text-xs text-zinc-500">
-                      Não temos dados sobre o comboio. Não significa que esteja
-                      suprimido, apenas que não temos informação.
+                </details>
+                <details>
+                  <summary>
+                    <span>Porque é que um comboio aparece a cinzento?</span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <p class="sb-p">
+                      Porque não há dados ao vivo sobre ele nesse momento, e
+                      mostra-se o horário programado. Não significa que esteja
+                      suprimido: um comboio suprimido aparece a vermelho.
                     </p>
                   </div>
-                </div>
+                </details>
+                <details>
+                  <summary>
+                    <span>Funciona sem internet?</span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <p class="sb-p">
+                      Em parte. Os horários e a app ficam guardados depois da
+                      primeira visita, por isso continuam a abrir. O tempo real,
+                      como é óbvio, precisa de rede.
+                    </p>
+                  </div>
+                </details>
+                <details>
+                  <summary>
+                    <span>A minha localização é enviada para algum lado?</span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <p class="sb-p">
+                      Não. O Perto de mim calcula tudo no teu telemóvel. A
+                      localização só é pedida se usares essa função, e podes
+                      desligar a localização automática nas Definições.
+                    </p>
+                  </div>
+                </details>
+                <details>
+                  <summary>
+                    <span>Encontrei um erro. Como o reporto?</span>
+                    <svg
+                      class="sb-chev"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div class="sb-acc-body">
+                    <p class="sb-p">
+                      Escreve para
+                      <a
+                        href="mailto:geral@livetagus.pt"
+                        class="sb-inline-link"
+                      >
+                        geral@livetagus.pt
+                      </a>
+                      com a página, a hora e, se possível, uma captura de ecrã.
+                    </p>
+                  </div>
+                </details>
               </div>
             </section>
           </div>
 
+          <!-- ═══ DEFINIÇÕES ═══════════════════════════════════════════════ -->
+          <div
+            id="content-definicoes"
+            class="tab-content hidden animate-fade-in space-y-8"
+            role="tabpanel"
+            aria-labelledby="tab-btn-definicoes"
+          >
+            <section class="space-y-4">
+              <p class="sb-lead">
+                As
+                <strong>Definições</strong>
+                abrem por cima de qualquer página, a partir do menu. Tudo o que
+                escolhes fica guardado
+                <strong>só neste dispositivo</strong>
+                : não há contas nem sincronização.
+              </p>
+              <button
+                type="button"
+                class="sb-btn is-solid"
+                data-action="open-settings"
+              >
+                Abrir as Definições
+              </button>
+            </section>
+
+            <div class="sb-defs">
+              <div class="sb-card sb-def">
+                <p class="sb-label">Geral</p>
+                <ul>
+                  <li>
+                    <b>Tema</b>
+                    Claro, escuro ou automático.
+                  </li>
+                  <li>
+                    <b>Página de abertura</b>
+                    Onde abre a app instalada: Trajetos, Mapa ou Estações (a
+                    lista ou a da tua viagem).
+                  </li>
+                  <li>
+                    <b>Modo leve</b>
+                    Sem desfoques nem animações contínuas, para telemóveis mais
+                    lentos.
+                  </li>
+                  <li>
+                    <b>Estatísticas anónimas</b>
+                    Ligadas por omissão; podes desligá-las.
+                  </li>
+                  <li>
+                    <b>Atualizações</b>
+                    Procurar uma versão nova da app.
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  class="sb-btn"
+                  data-action="open-settings"
+                  data-tab="geral"
+                >
+                  Abrir Geral
+                </button>
+              </div>
+              <div class="sb-card sb-def">
+                <p class="sb-label">Trajetos</p>
+                <ul>
+                  <li>
+                    <b>Horário inteligente</b>
+                    As estações de manhã e à tarde, e a partir de que horas muda
+                    o sentido.
+                  </li>
+                  <li>
+                    <b>Sugerir comboios menos cheios</b>
+                    Nas estações onde os comboios para Lisboa costumam ir
+                    cheios.
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  class="sb-btn"
+                  data-action="open-settings"
+                  data-tab="trajetos"
+                >
+                  Abrir Trajetos
+                </button>
+              </div>
+              <div class="sb-card sb-def">
+                <p class="sb-label">Mapa</p>
+                <ul>
+                  <li>
+                    <b>Camadas</b>
+                    Mostrar ou esconder o Metro, o MTS e a CP.
+                  </li>
+                  <li>
+                    <b>Perto de mim</b>
+                    Localizar ao abrir o mapa, abrir a lista e o raio por
+                    omissão.
+                  </li>
+                  <li>
+                    <b>Abrir a estação onde estou</b>
+                    Perto de uma estação da Fertagus, o mapa abre logo nela.
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  class="sb-btn"
+                  data-action="open-settings"
+                  data-tab="mapa"
+                >
+                  Abrir Mapa
+                </button>
+              </div>
+            </div>
+
+            <div class="sb-card space-y-2">
+              <p class="sb-label">Repor e apagar</p>
+              <p class="sb-p">
+                <strong>Repor definições</strong>
+                volta tudo ao valor de origem, mas mantém as paragens e estações
+                guardadas, a última viagem e os tempos do Sudoku.
+                <strong>Apagar tudo</strong>
+                limpa todos os dados da LiveTagus neste dispositivo, e a app
+                recomeça como na primeira visita.
+              </p>
+            </div>
+          </div>
+
+          <!-- ═══ BASTIDORES ═══════════════════════════════════════════════ -->
           <div
             id="content-tech"
             class="tab-content hidden animate-fade-in space-y-10"
             role="tabpanel"
+            aria-labelledby="tab-btn-tech"
           >
-            <section>
-              <h2
-                class="text-2xl font-light text-zinc-900 dark:text-white mb-6"
-              >
+            <section class="space-y-5">
+              <h2 class="sb-h2" style="font-size: 1.5rem">
                 Como funciona a LiveTagus?
               </h2>
-              <p
-                class="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mb-6"
-              >
-                A LiveTagus acredita na transparência total. Aqui está o
-                percurso dos dados, desde o comboio até ao seu telemóvel:
+              <p class="sb-p">
+                O percurso dos dados, desde a linha até ao teu ecrã:
               </p>
-
-              <div
-                class="relative pl-8 space-y-8 border-l border-zinc-200 dark:border-zinc-800 ml-2"
-              >
-                <div class="relative">
-                  <span
-                    class="absolute -left-[37px] w-4 h-4 rounded-full bg-zinc-200 dark:bg-zinc-700 border-4 border-white dark:border-[#09090b]"
-                  ></span>
-                  <h4
-                    class="text-sm font-bold text-zinc-900 dark:text-white uppercase tracking-wide"
-                  >
-                    1. A Fonte
-                  </h4>
-                  <p class="text-sm text-zinc-600 dark:text-zinc-400 mt-1">
-                    Os comboios emitem sinais de chegada para os sistemas
-                    oficiais das Infraestruturas de Portugal.
+              <div class="sb-flow">
+                <div>
+                  <h4>1. A origem</h4>
+                  <p class="sb-p" style="margin-top: 0.25rem">
+                    Dados públicos de circulação ferroviária: horários,
+                    passagens pelas estações e a posição dos comboios.
                   </p>
                 </div>
-                <div class="relative">
-                  <span
-                    class="absolute -left-[37px] w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-[#09090b]"
-                  ></span>
-                  <h4
-                    class="text-sm font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide"
-                  >
-                    2. A Nossa API
-                  </h4>
-                  <p class="text-sm text-zinc-600 dark:text-zinc-400 mt-1">
-                    Um servidor seguro (alojado na Europa via Azure) consulta
-                    estes dados públicos em tempo real e calcula os atrasos.
+                <div style="--c: #3b82f6">
+                  <h4 style="color: #3b82f6">2. A API LiveTagus</h4>
+                  <p class="sb-p" style="margin-top: 0.25rem">
+                    Um servidor na Europa junta tudo, calcula os atrasos e
+                    deteta comboios suprimidos e trajetos anormais (estações
+                    onde o comboio não vai parar).
                   </p>
                 </div>
-                <div class="relative">
-                  <span
-                    class="absolute -left-[37px] w-4 h-4 rounded-full bg-emerald-500 border-4 border-white dark:border-[#09090b]"
-                  ></span>
-                  <h4
-                    class="text-sm font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide"
-                  >
-                    3. O Seu Telemóvel
-                  </h4>
-                  <p class="text-sm text-zinc-600 dark:text-zinc-400 mt-1">
-                    O site (Netlify) recebe os dados "limpos" e desenha o
-                    horário no seu ecrã instantaneamente.
+                <div style="--c: #10b981">
+                  <h4 style="color: #10b981">3. O teu telemóvel</h4>
+                  <p class="sb-p" style="margin-top: 0.25rem">
+                    O site recebe os dados já limpos, desenha-os no ecrã e
+                    guarda o essencial para continuar a funcionar sem rede.
                   </p>
                 </div>
               </div>
             </section>
 
-            <hr class="border-zinc-200 dark:border-white/10" />
+            <hr class="sb-hr" />
 
-            <section>
-              <h3
-                class="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-4"
-              >
-                Stack Tecnológica
-              </h3>
-              <div
-                class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm font-mono text-zinc-600 dark:text-zinc-400"
-              >
-                <div
-                  class="flex flex-col gap-2 p-4 border border-zinc-200 dark:border-white/10 rounded"
-                >
-                  <span class="text-xs uppercase text-zinc-400">Frontend</span>
-                  <span class="font-bold text-zinc-900 dark:text-white">
-                    Netlify CDN
-                  </span>
-                  <span>HTML5 • TailwindCSS • Vanilla JS</span>
+            <section class="space-y-4">
+              <p class="sb-label">Stack tecnológica</p>
+              <div class="sb-stack sb-mono">
+                <div class="sb-card space-y-1">
+                  <p class="sb-label">Frontend</p>
+                  <p class="font-bold text-zinc-900 dark:text-white">Netlify</p>
+                  <p class="sb-p">
+                    HTML · Tailwind CSS · JavaScript sem frameworks · MapLibre
+                    GL
+                  </p>
                 </div>
-                <div
-                  class="flex flex-col gap-2 p-4 border border-zinc-200 dark:border-white/10 rounded"
-                >
-                  <span class="text-xs uppercase text-zinc-400">
-                    Backend API
-                  </span>
-                  <span class="font-bold text-zinc-900 dark:text-white">
-                    Microsoft Azure
-                  </span>
-                  <span>Node.js • Nginx</span>
+                <div class="sb-card space-y-1">
+                  <p class="sb-label">Backend API</p>
+                  <p class="font-bold text-zinc-900 dark:text-white">
+                    Microsoft Azure · Europa
+                  </p>
+                  <p class="sb-p">Node.js · Express</p>
                 </div>
               </div>
+              <p class="sb-p">
+                O site e a API usam ligações cifradas com TLS pós-quântico.
+              </p>
+            </section>
 
-              <div class="mt-8 text-center">
+            <hr class="sb-hr" />
+
+            <section class="space-y-4">
+              <p class="sb-label">Privacidade</p>
+              <p class="sb-p">
+                As estatísticas de utilização são
+                <strong>anónimas</strong>
+                , com a Simple Analytics: sem cookies e sem dados pessoais. O
+                painel é público, para qualquer pessoa ver o mesmo que nós.
+                Podes desligá-las nas Definições, em Geral.
+              </p>
+              <div class="flex flex-wrap gap-3">
+                <a
+                  href="https://dashboard.simpleanalytics.com/livetagus.pt"
+                  target="_blank"
+                  rel="noopener"
+                  class="sb-btn"
+                  data-sb-stats
+                >
+                  Ver as estatísticas →
+                </a>
+                <a href="/privacidade" class="sb-btn">Termos e privacidade</a>
+              </div>
+            </section>
+
+            <hr class="sb-hr" />
+
+            <section class="space-y-4">
+              <p class="sb-label">Desempenho</p>
+              <p class="sb-p">
+                Com mais quatro operadores, a versão 2 gasta menos bateria e
+                menos dados do que a anterior. Os números e as decisões por trás
+                estão na
+                <a href="/v2" class="sb-inline-link">página da versão 2</a>
+                .
+              </p>
+            </section>
+
+            <section class="space-y-6 pt-2">
+              <div class="text-center">
                 <a
                   rel="noopener"
                   href="https://github.com/simonsays16/livetagus"
                   target="_blank"
-                  class="inline-flex items-center gap-2 text-sm text-zinc-900 dark:text-white border-b border-zinc-300 dark:border-zinc-700 hover:border-black dark:hover:border-white transition-colors pb-0.5"
+                  class="sb-btn is-solid"
                 >
-                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path
-                      d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"
-                    />
-                  </svg>
-                  Ver Código no GitHub
+                  Ver o código no GitHub →
                 </a>
               </div>
-              <div class="flex flex-wrap justify-center gap-4 pt-2">
-                <a
-                  href="./license"
-                  class="text-[10px] font-mono border-b border-zinc-300 dark:border-zinc-700 hover:text-black dark:hover:text-white transition-colors"
-                >
-                  LER LICENÇA MIT →
-                </a>
-                <a
-                  href="./code_of_conduct"
-                  class="text-[10px] font-mono border-b border-zinc-300 dark:border-zinc-700 hover:text-black dark:hover:text-white transition-colors"
-                >
-                  CÓDIGO DE CONDUTA →
-                </a>
+              <div class="sb-tlinks sb-mono">
+                <a href="/license">LICENÇA MIT →</a>
+                <a href="/code_of_conduct">CÓDIGO DE CONDUTA →</a>
+                <a href="/roadmap">ROADMAP →</a>
               </div>
             </section>
           </div>
@@ -930,6 +1853,6 @@
     </main>
 
     <div id="global-footer"></div>
+    <script src="/assets/js/shared/train-scrollbar.js" defer></script>
   </body>
-  <script src="/assets/js/shared/train-scrollbar.js" defer></script>
 </html>

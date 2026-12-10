@@ -89,14 +89,9 @@ async function fetchFertagusNewAPI() {
   const replacements = activeChange ? activeChange.replacements : {};
 
   try {
-    const res = await fetch(API_FERTAGUS_NEW + "?t=" + Date.now(), {
-      method: "GET",
-      headers: {
-        "x-api-key": CLIENT_API_KEY,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-    });
+    // API v2: só o sentido do separador ativo (a lista só mostra um).
+    const dirV2 = window.LTApi.DIR_V2[activeTab] || "norte";
+    const res = await window.LTApi.get(window.LTApi.PATHS.feed(dirV2));
 
     if (res.status === 503) {
       window.apiIsDown = true;
@@ -105,7 +100,19 @@ async function fetchFertagusNewAPI() {
 
     if (!res.ok) throw new Error("API Middleware Error " + res.status);
 
-    const data = await res.json();
+    const raw = await res.json();
+    // Converte para o formato da v1, que o resto deste ficheiro usa. As horas
+    // das estações saltadas vêm do horário base, como no motor.
+    const data =
+      raw && raw.err
+        ? { error: raw.err }
+        : window.LTApi.feedToV1(raw, dirV2, {
+            findTrip: (id) =>
+              [
+                ...((DB_LISBOA && DB_LISBOA.trips) || []),
+                ...((DB_MARGEM && DB_MARGEM.trips) || []),
+              ].find((x) => String(x.id) === String(id)) || null,
+          });
 
     if (data.error === "IP_DOWN") {
       window.apiIsDown = true;

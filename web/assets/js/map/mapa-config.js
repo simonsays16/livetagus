@@ -8,24 +8,17 @@
 
   const MAPA = {
     // ─── API ───────────────────────────────────────────────────────────
-    API_URL: "https://api.livetagus.pt/fertagus",
-    //API_URL: "http://localhost:3000/fertagus",
-    API_KEY: "KoKi30rVWuwkF9lqKL6j4mb0VMg3dIXWs6QDHZ3de0G8lC5qvu",
-
-    // ─── POSIÇÕES REAIS (TML via /mapa) ────────────────────────────────
-    MAP_URL: "https://api.livetagus.pt/mapa",
-    //MAP_URL: "http://localhost:3000/mapa",
+    // Endereços e chave da API v2 em /assets/js/shared/api-v2.js (LTApi):
+    // posições (vehicle-positions), viagens (trip/:id) e avisos (/v2/alerts).
 
     // ─── AVISOS / MANUTENÇÃO ───────────────────────────────────────────
-    ALERTS_URL: "https://api.livetagus.pt/avisos",
-    //ALERTS_URL: "http://localhost:3000/avisos",
     HORARIOS_URL: "./horarios",
     ALERTS_REFRESH_MS: 90_000,
 
     // ─── INTERVALOS ────────────────────────────────────────────────────
     API_REFRESH_MS: 15_000,
     POSITION_UPDATE_MS: 5_000,
-    LIVE_REFRESH_MS: 5_000, // poll das posições reais (/mapa)
+    LIVE_REFRESH_MS: 5_000, // poll das posições (v2 vehicle-positions)
     // Duração da animação do ponto. Propositadamente MAIOR que POSITION_UPDATE_MS
     // para o comboio estar sempre em movimento (nunca chega ao alvo e "para"
     // à espera do próximo). Trade-off: ligeiro atraso visual (~2 s), invisível.

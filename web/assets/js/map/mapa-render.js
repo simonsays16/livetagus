@@ -820,32 +820,40 @@
   const LADO_CIRCULACAO = "esquerda";
   const SINAL_LADO = LADO_CIRCULACAO === "esquerda" ? -1 : 1;
   const FOLGA_VIAS_PX = 0.5;
+  // Até ao zoom 16 a linha tem 4 a 5 px e o comboio desenhado 6 px: com o
+  // desvio, ficava ao lado da linha em vez de em cima dela. Aí vai no eixo;
+  // o desvio entra entre o 16 e o 17, quando as carruagens já tapam a linha.
+  const DESVIO_PONTOS = [
+    [16, 0],
+    ...LARGURA_PONTOS.filter(([z]) => z > 16).map(([z, w]) => [
+      z,
+      w / 2 + FOLGA_VIAS_PX,
+    ]),
+  ];
 
   // Desvio em píxeis a partir do eixo, por zoom. A camada usa o line-offset
   // (em píxeis, relativo ao sentido da geometria); o marcador HTML usa o
   // mesmo número por uma variável CSS.
   function desvioCarr(sinalExpr) {
     const e = ["interpolate", ["exponential", 2], ["zoom"]];
-    for (const [z, w] of LARGURA_PONTOS) {
-      e.push(z, ["*", sinalExpr, w / 2 + FOLGA_VIAS_PX]);
-    }
+    for (const [z, d] of DESVIO_PONTOS) e.push(z, ["*", sinalExpr, d]);
     return e;
   }
 
   // O mesmo em JS, para o marcador. Exponencial de base 2 entre pontos, como
   // a camada — senão o sinal e as carruagens separavam-se a meio de um zoom.
   function desvioPxEm(zoom) {
-    const P = LARGURA_PONTOS;
-    if (zoom <= P[0][0]) return P[0][1] / 2 + FOLGA_VIAS_PX;
+    const P = DESVIO_PONTOS;
+    if (zoom <= P[0][0]) return P[0][1];
     for (let i = 1; i < P.length; i++) {
-      const [z0, w0] = P[i - 1];
-      const [z1, w1] = P[i];
+      const [z0, d0] = P[i - 1];
+      const [z1, d1] = P[i];
       if (zoom <= z1) {
         const t = (Math.pow(2, zoom - z0) - 1) / (Math.pow(2, z1 - z0) - 1);
-        return (w0 + (w1 - w0) * t) / 2 + FOLGA_VIAS_PX;
+        return d0 + (d1 - d0) * t;
       }
     }
-    return P[P.length - 1][1] / 2 + FOLGA_VIAS_PX;
+    return P[P.length - 1][1];
   }
 
   let ultimoDesvio = null;
@@ -1262,12 +1270,34 @@
     return Math.round((occ / 100) * n);
   }
 
+  // O anel no mapa é mais tolerante do que o painel: um ou dois minutos de
+  // atraso não merecem alarme a esta escala, e um atraso grande tem de se
+  // ver de longe. No painel o estado continua o mesmo (dotStatus).
+  const ANEL_ATRASO_VERDE_ATE = 3; // menos do que isto: verde
+  const ANEL_ATRASO_VERMELHO = 10; // isto ou mais: vermelho
+
+  // Com a API v2 a cor vem pronta nas posições (c), com estes mesmos limites:
+  // 0 verde (< 3 min) · 1 amarelo · 2 laranja (perturbação) · 3 vermelho (≥ 10).
+  const ANEL_POR_COR = ["green", "yellow", "orange", "red"];
+
+  function estadoDoAnel(train) {
+    if (typeof train.c === "number" && ANEL_POR_COR[train.c])
+      return ANEL_POR_COR[train.c];
+    if (train.dotStatus !== "yellow") return train.dotStatus;
+    const d = Number(train.delayMin) || 0;
+    if (d < ANEL_ATRASO_VERDE_ATE) return "green";
+    if (d >= ANEL_ATRASO_VERMELHO) return "red";
+    return "yellow";
+  }
+
   function ringColor(train) {
-    return MAPA.STATUS_COLORS[train.dotStatus] || MAPA.STATUS_COLORS.gray;
+    return MAPA.STATUS_COLORS[estadoDoAnel(train)] || MAPA.STATUS_COLORS.gray;
   }
 
   function isPulsing(train) {
-    return train.dotStatus === "orange" || train.dotStatus === "red";
+    return (
+      train.dotStatus === "orange" || train.dotStatus === "red" || train.c === 2
+    );
   }
 
   function isAtRest(position) {
@@ -2217,6 +2247,7 @@
 
     if (
       entry.train.dotStatus !== train.dotStatus ||
+      estadoDoAnel(entry.train) !== estadoDoAnel(train) ||
       entry.train.occupancy !== train.occupancy ||
       entry.train.carriages !== train.carriages ||
       entry.train.isOffline !== train.isOffline

@@ -47,35 +47,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const visibleIds = [];
     for (const train of latestResult.trainsForMap || []) {
-      // A estimativa do /fertagus define SEMPRE o ciclo de vida do comboio
-      // (quando aparece e quando termina). Calculamo-la primeiro.
-      const est = window.MapaGeo.computeTrainPosition(train, now);
-
-      // FIM DE VIAGEM = decidido pelo /fertagus (todos os nós com ComboioPassou).
-      // Removemos o comboio mesmo que a TML ainda reporte a unidade parada no
-      // terminus — é isto que evita o ponto "preso" no fim da viagem.
-      if (est && est.segment === "done") continue;
-
-      // Posição REAL (TML via /mapa) tem prioridade nas COORDENADAS enquanto a
-      // viagem decorre; a estimativa é o fallback.
-      // Passamos o nº de estações já passadas no /fertagus para o cross-check
-      // que deteta GPS congelado (ver mapa-live.js).
-      const passedCount = Array.isArray(train.nodes)
-        ? train.nodes.reduce(
-            (acc, n) => acc + (n && n.ComboioPassou ? 1 : 0),
-            0,
-          )
-        : 0;
-      const live =
-        window.MapaLive && typeof window.MapaLive.getPosition === "function"
-          ? window.MapaLive.getPosition(train.id, passedCount)
-          : null;
-
       let pos;
-      if (live) {
-        // Força a posição GPS para CIMA da linha e orienta SEMPRE pela linha
+      if (train.isOffline) {
+        // MAPA OFFLINE (manutenção): só horários. A estimativa decide onde
+        // está e quando termina (todos os nós passados).
+        const est = window.MapaGeo.computeTrainPosition(train, now);
+        if (!est || est.segment === "done") continue;
+        pos = est;
+        pos.isReal = false;
+      } else {
+        // AO VIVO: o comboio está no mapa porque veio nas posições (v2), que
+        // também decidem o fim da viagem (fim). Sem posição fresca, sai.
+        const live =
+          window.MapaLive && typeof window.MapaLive.getPosition === "function"
+            ? window.MapaLive.getPosition(train.id)
+            : null;
+        if (!live) continue;
+
+        // Força a posição para CIMA da linha e orienta SEMPRE pela linha
         // (sentido de viagem) — evita coordenadas fora dos carris e setas
-        // "lixadas" nas estações por causa do ruído do GPS.
+        // "lixadas" nas estações por causa do ruído do GPS. Sem sentido
+        // conhecido, a orientação vem da API.
         const snapped =
           typeof window.MapaGeo.snapToLine === "function"
             ? window.MapaGeo.snapToLine(live.lng, live.lat, train.direction)
@@ -83,13 +75,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const lng = snapped ? snapped.lng : live.lng;
         const lat = snapped ? snapped.lat : live.lat;
-        const bearing = snapped
-          ? snapped.bearing
-          : est
-            ? est.bearing
-            : live.bearing != null
-              ? live.bearing
-              : 0;
+        let bearing = snapped ? snapped.bearing : 0;
+        if ((!train.direction || !snapped) && live.bearing != null)
+          bearing = live.bearing;
 
         // segment "moving" garante render + animação suave: o mapa-render
         // faz lerp de startPos→targetPos ao longo de POSITION_UPDATE_MS.
@@ -99,14 +87,10 @@ document.addEventListener("DOMContentLoaded", () => {
           bearing,
           segment: "moving",
           progress: 0.5,
-          isReal: true,
+          isReal: !!live.isReal,
         };
-      } else {
-        pos = est;
-        if (pos) pos.isReal = false;
       }
 
-      if (!pos) continue;
       window.MapaRender.upsertTrain(mapInstance, train, pos, zoom);
       visibleIds.push(train.id);
     }
@@ -126,13 +110,24 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ─── LOOP DE API ─────────────────────────────────────────────────────
+  // De 15 em 15 s: contexto do dia e a viagem (trip/:id) do comboio aberto
+  // no painel. Os comboios no mapa vêm das posições (liveTick).
+
+  function idAberto() {
+    return window.MapaDetails && window.MapaDetails.isOpen()
+      ? window.MapaDetails.getCurrentId()
+      : null;
+  }
 
   async function fetchAndApply() {
     if (refreshBtn) {
       refreshBtn.querySelector("i")?.classList.add("animate-spin");
     }
     try {
-      const result = await window.MapaApi.fetchLiveTrains();
+      const aberto = idAberto();
+      const result = await window.MapaApi.fetchLiveTrains({
+        watch: aberto ? [aberto] : [],
+      });
       latestResult = result || { trainsForMap: [], trainsForList: [] };
       updateAllPositions();
     } catch (e) {
@@ -146,10 +141,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // ─── LOOP DE POSIÇÕES REAIS (TML via /mapa) ──────────────────────────
-  // Atualiza o cache de localizações reais (mapa-live.js). O updateAllPositions
-  // lê esse cache de forma síncrona: havendo posição real usa-a, senão cai na
-  // estimativa. Em manutenção (modo offline forçado) não há posições reais.
+  // ─── LOOP DE POSIÇÕES (v2 vehicle-positions) ─────────────────────────
+  // Atualiza o cache de posições (mapa-live.js). Em manutenção (modo offline
+  // forçado) não há posições: o mapa vive só dos horários.
 
   async function refreshLivePositions() {
     if (!window.MapaLive) return;
@@ -161,12 +155,49 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Tick único (5 s): primeiro refresca o GPS, SÓ DEPOIS retargeta os pontos.
-  // Assim cada novo alvo da animação usa sempre dados frescos — evita ciclos
-  // "alvo igual → ponto para → salto" e mantém o movimento contínuo.
+  // Tick único (5 s): primeiro refresca as posições, SÓ DEPOIS refaz a lista
+  // de comboios (entram os novos, saem os que terminaram) e retargeta os
+  // pontos. Assim cada novo alvo da animação usa sempre dados frescos — evita
+  // ciclos "alvo igual → ponto para → salto" e mantém o movimento contínuo.
   async function liveTick() {
     await refreshLivePositions();
+    rebuildFromCache();
     updateAllPositions();
+  }
+
+  // Refaz a lista a partir das posições e viagens em memória (sem pedidos).
+  function rebuildFromCache() {
+    if (window.MapaApi.isOfflineMode && window.MapaApi.isOfflineMode()) return;
+    try {
+      latestResult = window.MapaApi.buildResult();
+    } catch (e) {
+      console.warn("[Mapa] buildResult falhou:", e.message);
+    }
+  }
+
+  // ─── VIAGEM DO COMBOIO ABERTO (trip/:id) ─────────────────────────────
+  // Ao abrir um comboio pede-se a viagem dele: percurso real se estiver a
+  // circular, estado (suprimido, atraso previsto…) se for um programado.
+  // Quando chega, o painel atualiza-se pela lista (updateAllPositions).
+  async function carregarViagem(id) {
+    if (id == null) return;
+    if (window.MapaApi.isOfflineMode && window.MapaApi.isOfflineMode()) return;
+    const entry = await window.MapaApi.loadTrip(id);
+    if (!entry) return;
+    rebuildFromCache();
+    updateAllPositions();
+  }
+
+  function ligarViagemAoPainel() {
+    const D = window.MapaDetails;
+    if (!D || typeof D.open !== "function" || D._abrirSemViagem) return;
+    const abrir = D.open;
+    D._abrirSemViagem = abrir;
+    D.open = function (train, opts) {
+      const r = abrir.call(this, train, opts);
+      if (train && train.id != null) carregarViagem(train.id);
+      return r;
+    };
   }
 
   // ─── INICIALIZAÇÃO DO MAPA ───────────────────────────────────────────
@@ -331,7 +362,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const list = latestResult.trainsForList || [];
     const train = list.find((t) => String(t.id) === trainId);
-    if (!train) return false;
+    if (!train) {
+      // Fora do horário do dia (ex.: extra): pergunta à API pela viagem.
+      abrirPorViagem(trainId, originKey, destKey);
+      return false;
+    }
     if (originKey && destKey && window.MapaRender) {
       window.MapaRender.setUserRouteFilter(originKey, destKey);
     }
@@ -342,6 +377,25 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     return true;
+  }
+
+  async function abrirPorViagem(trainId, originKey, destKey) {
+    if (!trainId) return;
+    if (window.MapaApi.isOfflineMode && window.MapaApi.isOfflineMode()) return;
+    const entry = await window.MapaApi.loadTrip(trainId);
+    if (!entry || !entry.raw) return;
+    rebuildFromCache();
+    updateAllPositions();
+    const train = (latestResult.trainsForList || []).find(
+      (t) => String(t.id) === String(trainId),
+    );
+    if (!train || !window.MapaDetails) return;
+    // Entretanto o utilizador pode ter aberto outra coisa.
+    if (window.MapaDetails.isOpen()) return;
+    if (originKey && destKey && window.MapaRender) {
+      window.MapaRender.setUserRouteFilter(originKey, destKey);
+    }
+    window.MapaDetails.open(train);
   }
 
   async function boot() {
@@ -376,6 +430,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Regista a fonte de comboios usada pelo modal da estação
     window.MapaStation.setTrainsSource(getCurrentTrainsForList);
 
+    // Abrir um comboio (marcador, estação, link) pede a viagem dele.
+    ligarViagemAoPainel();
+
     try {
       await initMap();
       await loadStaticData();
@@ -389,7 +446,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // ─── AVISOS + MANUTENÇÃO ─────────────────────────────────────────
       // Inicializa ANTES do primeiro fetch ao vivo: se houver manutenção,
-      // o /fertagus fica bloqueado e o mapa nunca o contacta.
+      // a API ao vivo fica bloqueada e o mapa nunca a contacta.
       let maintenanceActive = false;
       if (window.MapaAlerts) {
         const alertsState = await window.MapaAlerts.init({
@@ -409,7 +466,8 @@ document.addEventListener("DOMContentLoaded", () => {
           // Fim da manutenção → retoma o modo ao vivo.
           onExitOffline: () => {
             window.MapaApi.setOfflineMode(false);
-            fetchAndApply();
+            // As posições não se pediram durante a manutenção.
+            refreshLivePositions().finally(fetchAndApply);
             startLoops();
           },
         });
@@ -418,7 +476,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Primeiro fetch (saltado em manutenção — só após "Mapa Offline")
       if (!maintenanceActive) {
-        await refreshLivePositions(); // NOVO: posições reais TML antes do 1º paint
+        await refreshLivePositions(); // posições antes do 1º paint
         await fetchAndApply();
 
         // ─── VERIFICAR URL HASH (Autofocus de Comboios) ───

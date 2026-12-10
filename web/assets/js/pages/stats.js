@@ -8,7 +8,8 @@
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
 
-const API_STATS = "https://api.livetagus.pt/stats";
+// Estatísticas: /v2/fertagus/stats (o mesmo payload do antigo /stats), via
+// window.LTApi (shared/api-v2.js).
 const REFRESH_INTERVAL_MS = 60 * 1000; // 60 segundos
 
 /**
@@ -349,9 +350,8 @@ function startCountdown() {
 
 async function loadStats() {
   try {
-    const res = await fetch(API_STATS + "?t=" + Date.now(), {
-      cache: "no-store",
-    });
+    if (!window.LTApi) throw new Error("LTApi em falta");
+    const res = await window.LTApi.get(window.LTApi.PATHS.stats);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 

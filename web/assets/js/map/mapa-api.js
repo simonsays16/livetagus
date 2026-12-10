@@ -1,7 +1,13 @@
 /*
  * mapa-api.js
- * Integração com a API livetagus (4.10) e fallback offline com base
- * nos JSONs de horários.
+ * Comboios do mapa a partir da API v2 da LiveTagus e fallback offline com
+ * base nos JSONs de horários.
+ *
+ * O mapa já não pede o feed geral. Quem está no mapa vem das posições
+ * (mapa-live.js, vehicle-positions, de 5 em 5 s); o resto de cada comboio
+ * (horas, estações, atraso) vem do horário base e, quando alguém abre o
+ * comboio, da viagem (trip/:id), guardada em cache e refrescada enquanto o
+ * painel estiver aberto. Os objetos devolvidos têm a mesma forma de antes.
  */
 
 (function () {
@@ -13,7 +19,7 @@
   let holidays = null;
   let changesCache = null;
 
-  // Modo offline forçado: enquanto ativo, NUNCA se contacta o /fertagus.
+  // Modo offline forçado: enquanto ativo, NUNCA se contacta a API ao vivo.
   // Usado durante a manutenção (a API ao vivo alucina nesse período).
   let forcedOffline = false;
   function setOfflineMode(v) {
@@ -124,6 +130,29 @@
     return /ROMA/.test(firstName) ? "margem" : "lisboa";
   }
 
+  // Paragens de uma viagem do horário base, pela ordem do sentido.
+  function tripStops(trip, direction, now) {
+    const order =
+      direction === "margem"
+        ? MAPA.STATION_ORDER.slice().reverse()
+        : MAPA.STATION_ORDER.slice();
+    const stops = [];
+    for (const key of order) {
+      const timeStr = trip[key];
+      if (!timeStr) continue;
+      const station = MAPA.STATION_BY_KEY[key];
+      if (!station) continue;
+      const d = window.MapaGeo.parseTimeHHMMSS(timeStr + ":00", now);
+      if (!d) continue;
+      stops.push({
+        station,
+        timeStr: timeStr + ":00",
+        ts: d.getTime(),
+      });
+    }
+    return stops;
+  }
+
   // ─── OFFLINE: SYNTHESIZE TRAINS ──────────────────────────────────────
   function buildOfflineTrains(opts = {}) {
     const allForToday = !!opts.allForToday;
@@ -133,16 +162,8 @@
     const isSpecialDay = isWeekendOrHoliday(now);
 
     const sources = [
-      {
-        data: schedLisboa,
-        direction: "lisboa",
-        order: MAPA.STATION_ORDER.slice(),
-      },
-      {
-        data: schedMargem,
-        direction: "margem",
-        order: MAPA.STATION_ORDER.slice().reverse(),
-      },
+      { data: schedLisboa, direction: "lisboa" },
+      { data: schedMargem, direction: "margem" },
     ];
 
     for (const src of sources) {
@@ -152,20 +173,7 @@
         if (hType === 0 && isSpecialDay) continue;
         if (hType === 2 && !isSpecialDay) continue;
 
-        const stops = [];
-        for (const key of src.order) {
-          const timeStr = trip[key];
-          if (!timeStr) continue;
-          const station = MAPA.STATION_BY_KEY[key];
-          if (!station) continue;
-          const d = window.MapaGeo.parseTimeHHMMSS(timeStr + ":00", now);
-          if (!d) continue;
-          stops.push({
-            station,
-            timeStr: timeStr + ":00",
-            ts: d.getTime(),
-          });
-        }
+        const stops = tripStops(trip, src.direction, now);
         if (stops.length < 2) continue;
 
         if (!allForToday) {
@@ -318,120 +326,290 @@
     return null;
   }
 
-  // ─── PUBLIC: FETCH LIVE TRAINS ───────────────────────────────────────
-  async function fetchLiveTrains() {
-    await loadOfflineData();
-
-    // ── MODO OFFLINE FORÇADO (manutenção) ──────────────────────────────
-    // Não há qualquer pedido ao /fertagus. O mapa funciona só com os
-    // horários (posições estimadas a partir da tabela).
-    if (forcedOffline) {
-      return {
-        trainsForMap: buildOfflineTrains({ allForToday: false }),
-        trainsForList: buildOfflineTrains({ allForToday: true }),
-        futureTrains: {},
-        apiDown: false,
-        offline: true,
-        error: null,
-      };
+  // Viagem do horário base + sentido (lisboa/margem), ou null.
+  function findDbTripDir(id) {
+    const sources = [
+      { data: schedLisboa, direction: "lisboa" },
+      { data: schedMargem, direction: "margem" },
+    ];
+    for (const src of sources) {
+      if (!src.data || !src.data.trips) continue;
+      const match = src.data.trips.find((t) => String(t.id) === String(id));
+      if (match) return { trip: match, direction: src.direction };
     }
+    return null;
+  }
 
-    const activeChange = await getActiveChange();
-    const isSpecialDay = isWeekendOrHoliday(new Date());
+  // ─── VIAGENS (trip/:id) ──────────────────────────────────────────────
+  // Cache por comboio: { raw (v2), v1 (forma da v1), ts }. raw null = a API
+  // não conhece o comboio (404). Pede-se quando alguém abre um comboio e,
+  // depois, de 15 em 15 s enquanto o painel estiver aberto (mapa.js).
+  const TRIPS = new Map();
+  const TRIP_PEDIDOS = new Map(); // id -> Promise (um pedido de cada vez)
+  // Uma viagem guardada há mais do que isto já não descreve onde o comboio
+  // vai: no mapa passa a valer o horário base + a posição.
+  const TRIP_FRESCA_MS = 45 * 1000;
+  // Comboios no mapa sem horário base (extras): a viagem pede-se sozinha,
+  // no máximo uma vez neste intervalo.
+  const TRIP_EXTRA_MS = 60 * 1000;
+  const TRIP_TENTADO = new Map(); // id -> ts do último pedido automático
 
+  async function pedirViagem(id) {
+    const A = window.LTApi;
+    if (!A) return null;
     try {
-      const res = await fetch(MAPA.API_URL + "?t=" + Date.now(), {
-        method: "GET",
-        headers: {
-          "x-api-key": MAPA.API_KEY,
-          Accept: "application/json",
-        },
-        cache: "no-store",
-      });
-
-      if (res.status === 503) {
-        return emptyResult({ apiDown: true, error: "API_DOWN_503" });
+      await loadOfflineData();
+      const res = await A.get(A.PATHS.trip(id));
+      if (res.status === 404) {
+        const entry = { raw: null, v1: null, ts: Date.now() };
+        TRIPS.set(id, entry);
+        return entry;
       }
       if (!res.ok) throw new Error("HTTP " + res.status);
-
-      const data = await res.json();
-      if (data && data.error === "IP_DOWN") {
-        return emptyResult({ apiDown: true, error: "IP_DOWN" });
-      }
-
-      const futureTrains = data.futureTrains || {};
-      const extrasMap = data.extratrains || {};
-
-      // Comboios ativos = top-level com id-comboio (excluindo auxiliares)
-      const activeApi = Object.values(data).filter(
-        (v) =>
-          v &&
-          typeof v === "object" &&
-          v["id-comboio"] &&
-          Array.isArray(v.NodesPassagemComboio),
-      );
-      const extrasApi = Object.values(extrasMap).filter(
-        (v) =>
-          v &&
-          typeof v === "object" &&
-          v["id-comboio"] &&
-          Array.isArray(v.NodesPassagemComboio),
-      );
-
-      const activeProcessed = activeApi
-        .map((t) => processApiTrain(t, activeChange, isSpecialDay, false))
-        .filter(Boolean);
-      const extrasProcessed = extrasApi
-        .map((t) => processApiTrain(t, activeChange, isSpecialDay, true))
-        .filter(Boolean);
-
-      // Extras já promovidos aparecem em activeApi — deduplicar
-      const activeIds = new Set(activeProcessed.map((t) => t.id));
-      const extrasDedup = extrasProcessed.filter((t) => !activeIds.has(t.id));
-
-      const allTrains = [...activeProcessed, ...extrasDedup];
-
-      // Mapa: apenas Live:true, sem suprimidos
-      const trainsForMap = allTrains.filter(
-        (t) => t.isLive === true && !t.isSuppressed,
-      );
-
-      // Listagens: ativos + extras + horário offline (dedupe por id)
-      const offlineAll = buildOfflineTrains({ allForToday: true });
-      const seen = new Set();
-      const trainsForList = [];
-      for (const t of [...allTrains, ...offlineAll]) {
-        if (seen.has(t.id)) continue;
-        seen.add(t.id);
-        trainsForList.push(t);
-      }
-
-      return {
-        trainsForMap,
-        trainsForList,
-        futureTrains,
-        apiDown: false,
-        error: null,
-      };
+      const raw = await res.json();
+      if (!raw || typeof raw !== "object" || raw.err) return null;
+      const v1 = A.tripToV1(raw, { findTrip: findDbTrip });
+      const entry = { raw, v1, ts: Date.now() };
+      TRIPS.set(id, entry);
+      return entry;
     } catch (e) {
-      console.warn("[MapaApi] fetch falhou:", e.message);
-      return emptyResult({ apiDown: false, error: e.message });
+      console.warn("[MapaApi] trip/" + id + " falhou:", e.message);
+      return null; // fica a cache anterior, se houver
     }
   }
 
-  function emptyResult(meta) {
+  // Pede (ou junta-se ao pedido em curso) a viagem de um comboio.
+  // Devolve a entrada da cache, ou null se falhou.
+  function loadTrip(id) {
+    const key = String(id);
+    if (forcedOffline) return Promise.resolve(null);
+    if (TRIP_PEDIDOS.has(key)) return TRIP_PEDIDOS.get(key);
+    const p = pedirViagem(key).finally(() => TRIP_PEDIDOS.delete(key));
+    TRIP_PEDIDOS.set(key, p);
+    return p;
+  }
+
+  function tripFresca(entry) {
+    return !!entry && Date.now() - entry.ts <= TRIP_FRESCA_MS;
+  }
+
+  // ─── COMBOIOS DO MAPA (posições) ─────────────────────────────────────
+  // Contexto do dia, atualizado a cada fetchLiveTrains (15 s).
+  let ctxChange = null;
+  let ctxSpecialDay = false;
+
+  // Cor do anel (c) → estado do painel enquanto a viagem não chega.
+  const DOT_POR_COR = ["green", "yellow", "orange", "yellow"];
+
+  // Comboio em viagem a partir do horário base: as estações já passadas vêm
+  // da posição (s = estação a que vai chegar / onde está parado). Serve até
+  // haver viagem (trip/:id) — o painel pede-a ao abrir.
+  function trainFromSchedule(id, pos) {
+    const found = findDbTripDir(id);
+    if (!found) return null;
+    const now = new Date();
+    const nowTs = now.getTime();
+    const stops = tripStops(found.trip, found.direction, now);
+    if (stops.length < 2) return null;
+
+    const k =
+      pos && pos.s != null
+        ? stops.findIndex((s) => String(s.station.apiId) === String(pos.s))
+        : -1;
+    const nodes = stops.map((s, i) => {
+      const passou = k >= 0 ? i < k : nowTs >= s.ts;
+      return {
+        ComboioPassou: passou,
+        HoraProgramada: s.timeStr,
+        HoraReal: passou ? s.timeStr : "HH:MM:SS",
+        AtrasoReal: 0,
+        HoraPrevista: s.timeStr,
+        EstacaoID: s.station.apiId,
+        NomeEstacao: s.station.apiName,
+      };
+    });
+
+    const c = pos ? pos.c : null;
+    const suppressed = !!(
+      ctxChange &&
+      ctxChange.suppressed &&
+      ctxChange.suppressed.map(String).includes(String(id))
+    );
     return {
-      trainsForMap: [],
+      id: String(id),
+      numero: String(id),
+      origem: stops[0].station.name,
+      destino: stops[stops.length - 1].station.name,
+      operador: "FERTAGUS",
+      nodes,
+      dotStatus: suppressed ? "red" : DOT_POR_COR[c] || "green",
+      statusText: suppressed
+        ? "Suprimido"
+        : c === 2
+          ? "Possível Perturbação"
+          : "A Horas",
+      delayMin: 0,
+      isLive: true,
+      isSuppressed: suppressed,
+      isOffline: false,
+      isExtra: false,
+      carriages: ctxSpecialDay ? 4 : found.trip.carruagens || 4,
+      occupancy: ctxSpecialDay ? null : found.trip.ocupacao,
+      direction: found.direction,
+      situacao: "",
+    };
+  }
+
+  // Comboio a partir da viagem em cache (só se trouxer o percurso).
+  function trainFromTrip(entry) {
+    if (!entry || !entry.raw || !entry.v1) return null;
+    if (!entry.v1.NodesPassagemComboio.length) return null; // programado
+    return processApiTrain(
+      entry.v1,
+      ctxChange,
+      ctxSpecialDay,
+      entry.raw.ex === 1,
+    );
+  }
+
+  // Comboios a desenhar: um por posição (sem fim de viagem), como antes sem
+  // os suprimidos. Viagem fresca → percurso real; senão horário base +
+  // posição; sem horário base (extra) → viagem, mesmo antiga, pedida sozinha.
+  function buildMapTrains() {
+    const out = [];
+    const live = window.MapaLive ? window.MapaLive.list() : [];
+    const now = Date.now();
+    for (const pos of live) {
+      const id = String(pos.id);
+      const entry = TRIPS.get(id);
+      let train = null;
+      if (tripFresca(entry)) train = trainFromTrip(entry);
+      if (!train) train = trainFromSchedule(id, pos);
+      if (!train) {
+        train = trainFromTrip(entry);
+        if (
+          !tripFresca(entry) &&
+          now - (TRIP_TENTADO.get(id) || 0) > TRIP_EXTRA_MS
+        ) {
+          TRIP_TENTADO.set(id, now);
+          loadTrip(id);
+        }
+      }
+      // Sem nada sobre o percurso ainda (como o /fertagus sem nós): fica de
+      // fora até a viagem chegar.
+      if (!train || train.isSuppressed) continue;
+      train.isLive = true; // está a circular: tem posição
+      train.c = pos.c;
+      out.push(train);
+    }
+    return out;
+  }
+
+  // Estado de um programado (trip/:id sem percurso) aplicado ao comboio do
+  // horário: suprimido, perturbação, atraso previsto, estações saltadas.
+  // Realizado e sem informação ficam como horário.
+  function withScheduledState(t, entry) {
+    const raw = entry && entry.raw;
+    if (!raw || Array.isArray(raw.st)) return t;
+    const e = raw.e;
+    if (e !== 0 && e !== 2 && e !== 3) return t;
+    const atraso = e === 0 ? Math.floor((Number(raw.a) || 0) / 60) : 0;
+    const saltadas = new Set(
+      (entry.v1._skippedStations || []).map((s) => s.key),
+    );
+    const nodes = saltadas.size
+      ? t.nodes.map((n) => {
+          const st = MAPA.resolveStationByApiId(n.EstacaoID);
+          return st && saltadas.has(st.key)
+            ? Object.assign({}, n, { NaoPassa: true })
+            : n;
+        })
+      : t.nodes;
+    return Object.assign({}, t, {
+      nodes,
+      dotStatus:
+        e === 3 ? "red" : e === 2 ? "orange" : atraso > 0 ? "yellow" : "green",
+      statusText: entry.v1.SituacaoComboio,
+      situacao: entry.v1.SituacaoComboio,
+      delayMin: atraso,
+      isSuppressed: e === 3,
+      isPerturbacao: e === 2,
+      isOffline: false,
+    });
+  }
+
+  // Resultado com a forma de sempre, a partir do que já está em memória
+  // (posições + viagens). Síncrono: o mapa.js chama-o a cada posição nova.
+  function buildResult() {
+    if (forcedOffline) return offlineResult();
+    const trainsForMap = buildMapTrains();
+
+    // Listagens: comboios do mapa + viagens frescas com percurso (ex.: ao vivo
+    // sem posição) + horário do dia com o estado dos programados que já se
+    // pediram (dedupe por id, por esta ordem).
+    const fromTrips = [];
+    for (const entry of TRIPS.values()) {
+      if (!tripFresca(entry)) continue;
+      const t = trainFromTrip(entry);
+      if (t) fromTrips.push(t);
+    }
+    const offlineAll = buildOfflineTrains({ allForToday: true }).map((t) =>
+      withScheduledState(t, TRIPS.get(t.id)),
+    );
+    const seen = new Set();
+    const trainsForList = [];
+    for (const t of [...trainsForMap, ...fromTrips, ...offlineAll]) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      trainsForList.push(t);
+    }
+
+    return {
+      trainsForMap,
+      trainsForList,
+      futureTrains: {},
+      apiDown: !!(window.MapaLive && window.MapaLive.isOffline()),
+      error: null,
+    };
+  }
+
+  function offlineResult() {
+    return {
+      trainsForMap: buildOfflineTrains({ allForToday: false }),
       trainsForList: buildOfflineTrains({ allForToday: true }),
       futureTrains: {},
-      apiDown: !!meta.apiDown,
-      error: meta.error || null,
+      apiDown: false,
+      offline: true,
+      error: null,
     };
+  }
+
+  // ─── PUBLIC: FETCH LIVE TRAINS ───────────────────────────────────────
+  // opts.watch: ids cujas viagens se refrescam agora (o comboio aberto).
+  async function fetchLiveTrains(opts) {
+    await loadOfflineData();
+
+    // ── MODO OFFLINE FORÇADO (manutenção) ──────────────────────────────
+    // Não há qualquer pedido à API ao vivo. O mapa funciona só com os
+    // horários (posições estimadas a partir da tabela).
+    if (forcedOffline) return offlineResult();
+
+    ctxChange = await getActiveChange();
+    ctxSpecialDay = isWeekendOrHoliday(new Date());
+
+    const watch = (opts && Array.isArray(opts.watch) ? opts.watch : []).filter(
+      (id) => id != null && id !== "",
+    );
+    if (watch.length) await Promise.all(watch.map((id) => loadTrip(id)));
+
+    return buildResult();
   }
 
   // ─── EXPORT ──────────────────────────────────────────────────────────
   window.MapaApi = {
     fetchLiveTrains,
+    buildResult,
+    loadTrip,
     loadOfflineData,
     buildOfflineTrains,
     isWeekendOrHoliday,

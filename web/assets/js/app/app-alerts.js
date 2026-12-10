@@ -7,7 +7,7 @@
 const AlertsManager = {
   fetch: async () => {
     try {
-      const res = await fetch(API_ALERTS + "?t=" + Date.now());
+      const res = await window.LTApi.get(window.LTApi.PATHS.alerts);
       if (!res.ok) return { alerts: [], mode: null };
       const data = await res.json();
 
