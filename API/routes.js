@@ -15,6 +15,8 @@ const crypto = require("crypto");
 // registerRoutes() so pode ser chamado DEPOIS do vault carregar.
 const config = require("./config.js");
 const { GPS_AUTONOMOUS_MODE } = config; // constante pura: seguro destruturar
+// [V2] Campos extra do vehicle-positions (cor, Vehicle Stop Status, real).
+const V2 = require("./src/output/v2-output.js");
 
 /** Comparacao em tempo constante: o !== sai no primeiro byte diferente. */
 const keyMatches = (recebida, esperada) => {
@@ -484,6 +486,9 @@ module.exports = function registerRoutes(app, ctx) {
           bearing: dec.gtfs_realtime.position.bearing,
           // Velocidade em metros por segundo (standard GTFS)
           // speed: dec.gtfs_realtime.position.speed, (NOT PROD READY)
+          // [V2] c (cor do anel), vs (Vehicle Stop Status), s (estação do vs),
+          // r (1 = localização real). Só acrescenta: lat/lng/bearing iguais.
+          ...V2.positionExtras(train, dec),
         };
       }
     }
@@ -519,4 +524,7 @@ module.exports = function registerRoutes(app, ctx) {
       },
     }),
   );
+
+  // [V2] O routes-v2.js usa o mesmo protectRoute (mesma API_KEY).
+  return { protectRoute };
 };
