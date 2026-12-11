@@ -116,15 +116,17 @@ function _abnormalHtml(t) {
  * Gera o innerHTML completo de um cartão.
  * Cada campo dinâmico tem data-field para permitir _patchCard sem re-render.
  */
+// Botões do cartão: só ícone (o nome vai no aria-label e no title).
+const CARD_BTN =
+  "inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors";
+const SVG_MAPA = `<svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>`;
+const SVG_INFO = `<svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`;
+
 function _cardInnerHTML(t) {
   const { cls: dotCls, style: dotStyle } = _dotInfo(t);
   const timeCls = t.isSuppressed ? "line-through text-zinc-500 opacity-70" : "";
   const arrHideCls = t.isSuppressed ? "opacity-0" : "";
   const colorText = "text-blue-500 dark:text-blue-400";
-  const isAlert = ["yellow", "orange", "red"].includes(t.dotStatus);
-  const containerCls = isAlert
-    ? "flex flex-col items-end gap-2.5"
-    : "flex flex-row items-center gap-3";
 
   return `
     <div class="flex justify-between items-start mb-2">
@@ -147,25 +149,30 @@ function _cardInnerHTML(t) {
       </div>
     </div>
     <div class="flex items-start justify-between gap-2 mb-1">
-      <div class="flex items-center gap-2 mt-1">
+      <div class="flex items-center gap-2 mt-2">
         <div data-field="dot" class="w-1.5 h-1.5 rounded-full ${dotCls}" ${dotStyle}></div>
         <span data-field="status" class="text-[0.65rem] uppercase tracking-wide font-medium ${_statusCls(t)}">${t.status}</span>
       </div>
       
-      <div data-field="btn-container" class="${containerCls}">
+      <div data-field="btn-container" class="flex flex-row items-center gap-2">
         <a
           data-field="map-btn"
           data-action="open-map"
           href="/mapa#${t.id}&${fertagusOrigin}&${fertagusDest}"
-          class="${t.isLive ? "block" : "hidden"} text-[10px] font-bold text-blue-500 dark:text-blue-400 hover:text-blue-600 dark:hover:text-blue-300 transition-colors py-1">
-          Ver no Mapa
+          aria-label="Ver no mapa"
+          title="Ver no mapa"
+          class="${t.isLive ? "" : "hidden"} ${CARD_BTN} text-blue-500 dark:text-blue-400 bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-300">
+          ${SVG_MAPA}
         </a>
 
         <button
+          type="button"
           data-action="open-details"
           data-train-id="${t.id}"
-          class="text-[10px] font-medium text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300 underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-2 transition-colors py-1">
-          Ver Detalhes
+          aria-label="Ver detalhes"
+          title="Ver detalhes"
+          class="${CARD_BTN} text-zinc-500 dark:text-zinc-400 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 hover:text-zinc-800 dark:hover:text-zinc-200">
+          ${SVG_INFO}
         </button>
       </div>
     </div>
@@ -266,19 +273,10 @@ function _patchCard(el, t, isPassed) {
   if (arrWrap)
     arrWrap.className = `flex items-baseline mt-1 ${t.isSuppressed ? "opacity-0" : ""}`;
 
-  const btnContainer = el.querySelector("[data-field='btn-container']");
-  if (btnContainer) {
-    const isAlert = ["yellow", "orange", "red"].includes(t.dotStatus);
-    btnContainer.className = isAlert
-      ? "flex flex-col items-end gap-2.5"
-      : "flex flex-row items-center gap-3";
-  }
-
   const mapBtn = el.querySelector("[data-field='map-btn']");
   if (mapBtn) {
     if (t.isLive) {
       mapBtn.classList.remove("hidden");
-      mapBtn.classList.add("block");
       mapBtn.href = `/mapa#${t.id}&${fertagusOrigin}&${fertagusDest}`;
     } else {
       mapBtn.classList.add("hidden");

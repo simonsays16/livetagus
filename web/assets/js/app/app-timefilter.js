@@ -80,6 +80,22 @@
     return d;
   }
 
+  /**
+   * "Partir" hoje a uma hora a ±1 min da atual é o mesmo que "Partir Agora":
+   * nesse caso a app fica em tempo real em vez de mostrar o horário.
+   * (Em "Chegar" não: chegar agora são comboios que já partiram.)
+   */
+  const AGORA_MARGEM_MS = 60 * 1000;
+  function coincideComAgora(mode, time, dateStr) {
+    if (mode === "arr") return false;
+    const hoje = todayYMD();
+    if ((dateStr || hoje) !== hoje) return false;
+    const alvo = timeOnDate(time, hoje);
+    // Ao minuto: às 08:20:45, 08:19, 08:20 e 08:21 contam como agora.
+    const agora = Math.floor(Date.now() / 60000) * 60000;
+    return !!alvo && Math.abs(alvo.getTime() - agora) <= AGORA_MARGEM_MS;
+  }
+
   function isOtherDay() {
     return state.active && state.dateStr && state.dateStr !== todayYMD();
   }
@@ -323,7 +339,7 @@
     rerender();
   }
 
-  function reset() {
+  function reset(evento = "app_time_filter_reset") {
     state.active = false;
     state.mode = "dep";
     state.time = nowHM();
@@ -331,8 +347,8 @@
     clearHash();
     refreshButtonLabel();
     closePanel();
-    if (typeof window.sa_event === "function")
-      window.sa_event("app_time_filter_reset");
+    if (evento && typeof window.sa_event === "function")
+      window.sa_event(evento);
     rerender();
   }
 
@@ -390,6 +406,10 @@
       if (v < todayYMD()) v = todayYMD();
       if (v > maxYMD()) v = maxYMD();
       state.dateStr = v;
+    }
+    if (coincideComAgora(state.mode, state.time, state.dateStr)) {
+      reset("app_time_filter_agora");
+      return;
     }
     apply();
   });
@@ -454,7 +474,14 @@
       if (d < todayYMD()) d = todayYMD();
       if (d > maxYMD()) d = maxYMD();
       state.dateStr = d;
-      state.active = true;
+      // Link para "partir agora" (±1 min): fica em tempo real.
+      if (coincideComAgora(state.mode, state.time, state.dateStr)) {
+        state.active = false;
+        state.mode = "dep";
+        clearHash();
+      } else {
+        state.active = true;
+      }
       changed = true;
     }
 

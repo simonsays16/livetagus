@@ -1,5 +1,5 @@
 // --- BEGIN VERSIONS ---
-const GLOBAL_VERSION = "livetagus-v.rc112.10122026";
+const GLOBAL_VERSION = "livetagus-v.rc56.11122026";
 const ASSETS_VERSIONS = {
   "./index.html": "v.rc2.10122026",
   "./assets/js/pages/index.js": "v.rc6.25112026",
@@ -9,19 +9,19 @@ const ASSETS_VERSIONS = {
   "./assets/js/app/app-alerts.js": "v.rc1.10122026",
   "./assets/js/app/app-config.js": "v.rc1.10122026",
   "./assets/js/app/app-occupancy.js": "v.rc4.10122026",
-  "./assets/js/app/app-timefilter.js": "v.rc4.25112026",
+  "./assets/js/app/app-timefilter.js": "v.rc1.11122026",
   "./assets/js/shared/planear-searchbar.js": "v.rc2.23102026",
   "./assets/js/app/app-init.js": "v.rc4.25112026",
   "./assets/js/app/app-settings.js": "v.rc4.10122026",
   "./assets/js/app/app-trains.js": "v.rc9.10122026",
-  "./assets/js/app/app-ui.js": "v.rc4.10122026",
-  "./assets/js/shared/detalhes-comboio.js": "v.rc3.10122026",
+  "./assets/js/app/app-ui.js": "v.rc2.11122026",
+  "./assets/js/shared/detalhes-comboio.js": "v.rc1.11122026",
   "./assets/js/shared/api-v2.js": "v.rc1.10122026",
   "./assets/js/shared/lucide-icons.js": "v.rc1.25062026",
   "./sudoku.html": "v.rc4.10122026",
   "./assets/js/pages/sudoku.js": "v.rc2.10122026",
   "./assets/js/pages/sudoku-train.js": "v.rc2.10122026",
-  "./horarios.html": "v.rc2.10122026",
+  "./horarios.html": "v.rc1.11122026",
   "./assets/js/pages/horarios.js": "v.rc1.10122026",
   "./privacidade.html": "v.rc1.10122026",
   "./assets/js/shared/tabs.js": "v.rc1.24052026",

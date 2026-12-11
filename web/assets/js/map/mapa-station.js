@@ -110,8 +110,9 @@
     const linha = header.querySelector("[data-lts-linha]");
     if (linha) {
       const n = alvos.length;
-      // cruz (3.5rem) + botões de 26px com 4px entre eles + folga
-      linha.style.paddingRight = n ? `${56 + n * 26 + (n - 1) * 4 + 8}px` : "";
+      // cruz (3.5rem) + botões de 30px com 5px entre eles + folga (em ecrãs
+      // com menos de 360px os botões são de 26px: sobra um pouco mais)
+      linha.style.paddingRight = n ? `${56 + n * 30 + (n - 1) * 5 + 8}px` : "";
     }
     if (!alvos.length) return;
     header.insertAdjacentHTML("afterbegin", ligacoesHtml(alvos, station));
@@ -192,17 +193,17 @@
     if (document.getElementById("lts-lig-styles")) return;
     const el = document.createElement("style");
     el.id = "lts-lig-styles";
-    // Os mesmos botões do percurso (.dp-lig do detalhes-comboio.js), à direita
-    // da linha "FERTAGUS" (mesma altura e centro dessa linha). Alinhados com a
-    // cruz, que é mais baixa, tocariam no nome da estação em ecrãs estreitos.
+    // Os mesmos botões do percurso (.dp-lig do detalhes-comboio.js), à
+    // esquerda da cruz e centrados com ela (mesmo top e altura de 40px).
     el.textContent = `
-    .lts-ligs{position:absolute;right:3.5rem;top:.75rem;height:20px;display:flex;align-items:center;gap:4px;z-index:1}
+    .lts-ligs{position:absolute;right:3.5rem;top:.75rem;height:40px;display:flex;align-items:center;gap:5px;z-index:1}
     @media (min-width:768px){.lts-ligs{top:1.25rem}}
-    .lts-lig{width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+    .lts-lig{width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;
       border-radius:999px;border:1px solid rgba(0,0,0,.55);background:#fff;cursor:pointer;
       transition:transform .12s ease,box-shadow .16s ease}
     html.dark .lts-lig{border-color:rgba(255,255,255,.4)}
-    .lts-lig img{width:15px;height:15px;object-fit:contain;display:block}
+    .lts-lig img{width:18px;height:18px;object-fit:contain;display:block}
+    @media (max-width:359.98px){.lts-ligs{gap:4px}.lts-lig{width:26px;height:26px}.lts-lig img{width:15px;height:15px}}
     .lts-lig:hover{box-shadow:0 2px 8px rgba(0,0,0,.16)}
     .lts-lig:active{transform:scale(.9)}
     .lts-lig:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px}
@@ -243,10 +244,6 @@
               Partidas ao vivo ou previstas no horário. Os dados podem variar em função da Fertagus/Infraestruturas de Portugal.
             </p>
           </div>
-          <a href="/estacao/${escapeHtml(String(station.name).toLowerCase())}?tab=ligacoes"
-            class="w-[calc(100%-1rem)] mx-auto mb-6 py-4 flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-[0.25em] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors rounded-md">
-            Ver Ligações na Estação
-          </a>
         </div>
       </div>`;
   }

@@ -59,18 +59,13 @@
         -webkit-tap-highlight-color: transparent;
       }
 
-      /* ─── HEADER (sticky) ─────────────────────────────────────────── */
+      /* ─── HEADER ──────────────────────────────────────────────────── */
+      /* O nome grande sai com o scroll; quando fica escondido pelo menu,
+         aparece a barra compacta (.stn-mini), colada ao menu. */
       .stn-header {
-        position: sticky;
-        top: 71px;
-        z-index: 30;
-        background: rgba(255, 255, 255, 0.92);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
         border-bottom: 1px solid rgb(244, 244, 245);
       }
       html.dark .stn-header {
-        background: rgba(9, 9, 11, 0.92);
         border-bottom-color: rgb(24, 24, 27);
       }
 
@@ -87,15 +82,122 @@
         line-height: 0.92;
       }
 
+      /* ─── ESCOLHER ESTAÇÃO (select nativo por cima do nome) ────────── */
+      .stn-pick-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.18em;
+        max-width: 100%;
+        border-radius: 8px;
+      }
+      .stn-pick-wrap:has(.stn-pick:focus-visible) {
+        outline: 2px solid currentColor;
+        outline-offset: 4px;
+      }
+      .stn-pick-txt {
+        min-width: 0;
+      }
+      .stn-mini .stn-pick-chev {
+        width: 0.7em;
+        height: 0.7em;
+      }
+      .stn-mini .stn-pick-txt {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .stn-pick-chev {
+        flex: none;
+        width: 0.5em;
+        height: 0.5em;
+        color: rgb(161, 161, 170);
+        transition: color 0.2s ease;
+      }
+      html.dark .stn-pick-chev {
+        color: rgb(113, 113, 122);
+      }
+      .stn-pick-wrap:hover .stn-pick-chev {
+        color: rgb(82, 82, 91);
+      }
+      html.dark .stn-pick-wrap:hover .stn-pick-chev {
+        color: rgb(212, 212, 216);
+      }
+      /* Invisível mas por cima de tudo: abre o seletor do sistema (roda no
+         iOS, lista no Android, menu no Windows). 16px evita o zoom do iOS. */
+      .stn-pick {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        font-size: 16px;
+        cursor: pointer;
+        -webkit-appearance: none;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: inherit;
+      }
+
+      /* ─── BARRA COMPACTA (com scroll) ─────────────────────────────── */
+      /* Colada ao menu: o top é a altura real do menu, medida em JS
+         (--lt-nav-h), porque muda com a safe area do iOS. */
+      .stn-mini {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(var(--lt-nav-h, 72px) - 1px);
+        z-index: 35; /* abaixo do menu aberto (40) e do cabeçalho (50) */
+        /* O mesmo vidro do menu (menu.js): branco/preto a 80%, ou a 60% com
+           desfoque de 12px onde há backdrop-filter. */
+        background: rgba(255, 255, 255, 0.8);
+        border-bottom: 1px solid rgba(228, 228, 231, 0.5);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-6px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease,
+          visibility 0s linear 0.2s;
+      }
+      html.dark .stn-mini {
+        background: rgba(9, 9, 11, 0.8);
+        border-bottom-color: rgba(255, 255, 255, 0.05);
+      }
+      @supports (
+        (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+      ) {
+        .stn-mini {
+          background: rgba(255, 255, 255, 0.6);
+          -webkit-backdrop-filter: blur(12px);
+          backdrop-filter: blur(12px);
+        }
+        html.dark .stn-mini {
+          background: rgba(9, 9, 11, 0.6);
+        }
+      }
+      .stn-mini.on {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease,
+          visibility 0s;
+      }
+      .stn-mini-name {
+        font-size: 1.125rem;
+        font-weight: 300;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+      }
+
       /* ─── TABS ─────────────────────────────────────────────────────── */
       .stn-tabs {
-        position: sticky;
-        top: 72px;
-        z-index: 25;
+        position: relative;
         margin-bottom: 16px;
         background: rgba(255, 255, 255, 0.96);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
         border-bottom: 1px solid rgb(244, 244, 245);
       }
       html.dark .stn-tabs {
@@ -1013,6 +1115,7 @@
         .dep-row,
         .back-link svg,
         .stn-tab,
+        .stn-mini,
         .chevron,
         .aviso-rail,
         .tm-sheet,
@@ -1026,6 +1129,11 @@
     class="bg-white dark:bg-[#09090b] text-zinc-900 dark:text-white min-h-screen flex flex-col antialiased"
   >
     <div class="pt-safe-ios" id="global-nav"></div>
+
+    <!-- BARRA COMPACTA (aparece quando o nome grande fica debaixo do menu) -->
+    <div id="stn-mini" class="stn-mini px-6 md:px-10" aria-hidden="true">
+      <div class="max-w-3xl mx-auto py-2.5"></div>
+    </div>
 
     <main id="page-main" class="flex-grow flex flex-col">
       <!-- BACK LINK -->

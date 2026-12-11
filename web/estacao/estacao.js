@@ -201,18 +201,126 @@
   }
 
   // ═══ RENDER: HEADER ═══════════════════════════════════════════════════
+  // O nome da estação é também o seletor: um <select> nativo invisível por
+  // cima do nome abre o seletor do sistema. O mesmo na barra compacta.
+  const SVG_CHEV = `<svg class="stn-pick-chev" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+
+  // Estações pela ordem do menu (Lisboa → Setúbal, por zona).
+  function stationOptionsHtml() {
+    const E = window.LTEstacoes;
+    const atual = state.station.key;
+    const opt = (s) =>
+      `<option value="${escapeHtml(s.key)}"${s.key === atual ? " selected" : ""}>${escapeHtml(s.name)}</option>`;
+    if (!E || !Array.isArray(E.LISTA)) return STATIONS.map(opt).join("");
+    return Object.keys(E.ZONAS)
+      .sort((a, b) => E.ZONAS[a].index - E.ZONAS[b].index)
+      .map((z) => {
+        const lista = E.LISTA.filter((s) => s.zone === z);
+        return `<optgroup label="${escapeHtml(E.ZONAS[z].label)}">${lista.map(opt).join("")}</optgroup>`;
+      })
+      .join("");
+  }
+
+  function pickerHtml(txtClass) {
+    return `<span class="stn-pick-wrap">
+        <span class="stn-pick-txt ${txtClass}">${escapeHtml(state.station.name)}</span>${SVG_CHEV}
+        <select class="stn-pick" aria-label="Mudar de estação (atual: ${escapeHtml(state.station.name)})">${stationOptionsHtml()}</select>
+      </span>`;
+  }
+
+  function slugEstacao(s) {
+    const E = window.LTEstacoes;
+    return E && typeof E.slug === "function"
+      ? E.slug(s.name)
+      : normalize(s.name);
+  }
+
+  function ligarSeletores(root) {
+    root.querySelectorAll(".stn-pick").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const nova = STATIONS.find((s) => s.key === sel.value);
+        if (!nova || nova.key === state.station.key) return;
+        const tab = state.activeTab === "ligacoes" ? "?tab=ligacoes" : "";
+        window.location.assign(`/estacao/${slugEstacao(nova)}${tab}`);
+      });
+    });
+  }
+
   function renderHeader() {
     const el = document.getElementById("stn-header");
     if (!el || !state.station) return;
-    const station = state.station;
     el.innerHTML = `
       <div class="max-w-3xl mx-auto fade-in">
-        <!--<p class="text-[10px] font-bold uppercase tracking-[0.3em] text-zinc-400 dark:text-zinc-500 mb-3">
-          Estação Fertagus
-        </p>-->
-        <h1 class="text-4xl md:text-6xl">${escapeHtml(station.name)}</h1>
+        <h1 class="text-4xl md:text-6xl">${pickerHtml("")}</h1>
         <div class="w-10 h-[2px] bg-zinc-900 dark:bg-white mt-4"></div>
       </div>`;
+    ligarSeletores(el);
+
+    const mini = document.querySelector("#stn-mini > div");
+    if (mini) {
+      mini.innerHTML = `<p class="stn-mini-name">${pickerHtml("")}</p>`;
+      ligarSeletores(mini);
+    }
+    ligarBarraCompacta();
+  }
+
+  // ═══ BARRA COMPACTA ═══════════════════════════════════════════════════
+  // --lt-nav-h = altura real do menu fixo (inclui a safe area do iOS, que no
+  // Safari é 0 e na app instalada não). A barra cola-se a esse valor.
+  // Aparece quando o nome grande já está escondido debaixo do menu.
+  let barraLigada = false;
+  function ligarBarraCompacta() {
+    if (barraLigada) return;
+    const mini = document.getElementById("stn-mini");
+    const titulo = document.querySelector("#stn-header h1");
+    if (!mini || !titulo) return;
+    barraLigada = true;
+
+    let navH = 72; // até se medir (o mesmo valor do CSS)
+    const medirNav = () => {
+      const nav = document.querySelector("#global-nav header");
+      const h = nav ? nav.getBoundingClientRect().height : 0;
+      if (h > 0 && h !== navH) {
+        navH = h;
+        document.documentElement.style.setProperty("--lt-nav-h", h + "px");
+      }
+    };
+
+    let pedido = 0;
+    const atualizar = () => {
+      pedido = 0;
+      medirNav();
+      const h1 = document.querySelector("#stn-header h1");
+      const on = !!h1 && h1.getBoundingClientRect().bottom <= navH;
+      if (on === mini.classList.contains("on")) return;
+      mini.classList.toggle("on", on);
+      mini.setAttribute("aria-hidden", on ? "false" : "true");
+    };
+    const agendar = () => {
+      if (!pedido) pedido = requestAnimationFrame(atualizar);
+    };
+
+    // O menu.js pode voltar a desenhar o cabeçalho (outro elemento): segue-se
+    // sempre o atual.
+    const ro =
+      "ResizeObserver" in window ? new ResizeObserver(() => agendar()) : null;
+    const observarNav = () => {
+      const nav = document.querySelector("#global-nav header");
+      if (!ro || !nav) return;
+      ro.disconnect();
+      ro.observe(nav);
+    };
+    observarNav();
+    const contentor = document.getElementById("global-nav");
+    if (contentor && "MutationObserver" in window) {
+      new MutationObserver(() => {
+        observarNav();
+        agendar();
+      }).observe(contentor, { childList: true });
+    }
+    window.addEventListener("scroll", agendar, { passive: true });
+    window.addEventListener("resize", agendar);
+    atualizar();
   }
 
   // ═══ RENDER: TABS ═════════════════════════════════════════════════════
@@ -928,16 +1036,18 @@
   } else {
     boot();
   }
+
+  // Voltar/avançar entre separadores. Estava fora deste bloco e não via o
+  // state nem as funções (dava erro).
+  window.addEventListener("popstate", () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get("tab");
+    const novaTab = tabParam === "ligacoes" ? "ligacoes" : "fertagus";
+
+    if (state.activeTab !== novaTab) {
+      state.activeTab = novaTab;
+      renderTabs();
+      renderContent();
+    }
+  });
 })();
-
-window.addEventListener("popstate", () => {
-  const urlParams = new URLSearchParams(window.location.search);
-  const tabParam = urlParams.get("tab");
-  const novaTab = tabParam === "ligacoes" ? "ligacoes" : "fertagus";
-
-  if (state.activeTab !== novaTab) {
-    state.activeTab = novaTab;
-    renderTabs();
-    renderContent();
-  }
-});

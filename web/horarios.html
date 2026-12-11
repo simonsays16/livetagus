@@ -59,7 +59,10 @@
         height: 70vh;
         max-height: 800px;
         overflow: auto;
-        overscroll-behavior: contain;
+        /* Na vertical, no fim da tabela o scroll continua para a página;
+           na horizontal fica na tabela (não ativa o gesto de voltar). */
+        overscroll-behavior-x: contain;
+        overscroll-behavior-y: auto;
         border: 1px solid #e4e4e7;
         border-radius: 0.5rem;
         background-color: #ffffff;

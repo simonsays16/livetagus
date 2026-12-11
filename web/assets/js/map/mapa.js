@@ -560,9 +560,15 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    refreshLivePositions();
-    fetchAndApply();
+    retomar();
+  }
+
+  // Ao voltar à página: primeiro as posições (e o mapa com elas), só depois
+  // o resto. Antes os dois pedidos iam em paralelo e a lista refazia-se com
+  // as posições antigas: os comboios sumiam até ao tick seguinte (5 s).
+  function retomar() {
     startLoops();
+    liveTick().finally(fetchAndApply);
   }
 
   function onHidden() {
@@ -576,16 +582,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted) {
-      fetchAndApply();
-      startLoops();
-    }
+    if (e.persisted) retomar();
   });
   window.addEventListener("focus", () => {
-    if (!apiIntervalId || !posIntervalId) {
-      fetchAndApply();
-      startLoops();
-    }
+    if (!apiIntervalId || !posIntervalId) retomar();
   });
   boot();
 });

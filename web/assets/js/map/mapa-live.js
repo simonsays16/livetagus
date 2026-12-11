@@ -27,7 +27,7 @@
   // id-comboio (string) -> { lat, lng, bearing, c, vs, s, r, fim, ts }
   const LIVE = new Map();
   let isDown = false;
-  let refreshing = false; // evita polls sobrepostos
+  let refreshing = null; // poll em curso (quem chega a meio espera por ele)
 
   // Se o endpoint deixar de responder, as últimas posições valem durante este
   // tempo e depois os comboios saem do mapa (antes, com o /fertagus a decidir
@@ -84,14 +84,13 @@
 
   // ─── POLL ────────────────────────────────────────────────────────────
 
-  async function refresh() {
-    if (refreshing) return; // não empilha polls
-    refreshing = true;
-    try {
-      await doRefresh();
-    } finally {
-      refreshing = false;
+  function refresh() {
+    if (!refreshing) {
+      refreshing = doRefresh().finally(() => {
+        refreshing = null;
+      });
     }
+    return refreshing; // não empilha polls
   }
 
   async function doRefresh() {

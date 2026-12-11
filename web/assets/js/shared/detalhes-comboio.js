@@ -426,6 +426,11 @@
   // estação, os operadores com ligação, já com os códigos dos logótipos.
   const LIGACOES_JSON = "/data/json/ligacoes_atualizado.json";
   const LIG_TIPO_OP = { metro: "ml", mts: "mts", cp: "cp", cm: "cm" };
+  // Ordem das ligações em todos os painéis: a do mapa (MTS, Metro, CP,
+  // Carris Metropolitana). O ficheiro de ligações traz cada estação por
+  // outra ordem, por isso sem isto a app, a estação e os horários diferiam.
+  const LIG_ORDEM = { mts: 0, ml: 1, cp: 2, cm: 3 };
+  const ordemLig = (op) => (op in LIG_ORDEM ? LIG_ORDEM[op] : 9);
   let ligMapa = null;
   let ligPromessa = null;
 
@@ -648,7 +653,9 @@
       const na = !!lig.unavailable;
       return alvos
         .filter((a) => LIG_LOGO[a.op])
-        .map((a) => {
+        .map((a, k) => ({ a, k }))
+        .sort((x, y) => ordemLig(x.a.op) - ordemLig(y.a.op) || x.k - y.k)
+        .map(({ a }) => {
           const l = LIG_LOGO[a.op];
           return `<button type="button" class="dp-lig${na ? " is-na" : ""}" data-dp-lig="1"
           data-op="${a.op}" data-name="${escapeHtml(a.name || "")}"
