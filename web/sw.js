@@ -1,5 +1,5 @@
 // --- BEGIN VERSIONS ---
-const GLOBAL_VERSION = "livetagus-v.rc56.11122026";
+const GLOBAL_VERSION = "livetagus-v.rc53.11122026";
 const ASSETS_VERSIONS = {
   "./index.html": "v.rc2.10122026",
   "./assets/js/pages/index.js": "v.rc6.25112026",
@@ -31,7 +31,7 @@ const ASSETS_VERSIONS = {
   "./assets/fonts/inter-normal-variavel-v20-latin.woff2": "v.rc1.30092026",
   "./assets/fonts/jetbrains-mono-normal-variavel-v24-latin.woff2":
     "v.rc1.30092026",
-  "./assets/js/shared/menu.js": "v.rc10.10122026",
+  "./assets/js/shared/menu.js": "v.rc6.11122026",
   "./assets/js/settings/definicoes.js": "v.rc9.10122026",
   "./assets/js/settings/arranque.js": "v.rc6.10122026",
   "./assets/js/shared/offline.js": "v.rc1.24052026",
