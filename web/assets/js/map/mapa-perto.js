@@ -615,35 +615,28 @@
     } catch (_) {}
   }
 
-  function patchMapaRender() {
-    if (!window.MapaRender) return false;
-    if (window.MapaRender._pertoPatched) return true;
-    const orig = window.MapaRender.setMap;
-    window.MapaRender.setMap = function (m) {
-      if (orig) orig.call(this, m);
-      map = m;
-      // Qualquer gesto do utilizador cancela o enquadramento automático que
-      // ainda esteja para vir: a posição pode demorar segundos a chegar, e a
-      // essa altura ele já pode estar a olhar para outro sítio.
-      map.on("movestart", (e) => {
-        if (e && e.originalEvent) userMovedMap = true;
-      });
-      if (position) {
-        if (map.isStyleLoaded()) pushMe();
-        else map.once("styledata", pushMe);
-      }
-      map.on("styledata", () => {
-        if (position) pushMe();
-      });
-      // Auto: se o utilizador ligou, a posição é obtida ao abrir o mapa. Com
-      // as regras do arranque, abre a lista (ou só aproxima o mapa, se nas
-      // Definições a lista estiver desligada — lt_near_open = "0").
-      if (autoOn() && introDone()) {
-        setTimeout(() => locate({ silent: true, arranque: true }), 800);
-      }
-    };
-    window.MapaRender._pertoPatched = true;
-    return true;
+  // O mapa existe (MapaRender.quandoMapa).
+  function aoTerMapa(m) {
+    map = m;
+    // Qualquer gesto do utilizador cancela o enquadramento automático que
+    // ainda esteja para vir: a posição pode demorar segundos a chegar, e a
+    // essa altura ele já pode estar a olhar para outro sítio.
+    map.on("movestart", (e) => {
+      if (e && e.originalEvent) userMovedMap = true;
+    });
+    if (position) {
+      if (map.isStyleLoaded()) pushMe();
+      else map.once("styledata", pushMe);
+    }
+    map.on("styledata", () => {
+      if (position) pushMe();
+    });
+    // Auto: se o utilizador ligou, a posição é obtida ao abrir o mapa. Com
+    // as regras do arranque, abre a lista (ou só aproxima o mapa, se nas
+    // Definições a lista estiver desligada — lt_near_open = "0").
+    if (autoOn() && introDone()) {
+      setTimeout(() => locate({ silent: true, arranque: true }), 800);
+    }
   }
 
   // ═══ GEOLOCALIZAÇÃO ════════════════════════════════════════════════════
@@ -1209,20 +1202,23 @@
       if (g > 0 && g < 40) gap = g;
     }
     let top = trig ? r.bottom + gap : r.bottom + 12;
-    for (const id of STACK) {
-      const el = document.getElementById(id);
-      if (!el) continue;
-      el.style.top = Math.round(top) + "px";
-      top += (el.offsetHeight || 42) + gap;
-    }
-    // O menu das camadas alinha por baixo do seu próprio botão.
+    // Primeiro todas as leituras (alturas), depois todas as escritas: ler o
+    // offsetHeight logo a seguir a mudar um top obrigava o browser a refazer
+    // o layout a cada botão.
+    const pilha = STACK.map((id) => document.getElementById(id))
+      .filter(Boolean)
+      .map((el) => ({ el, h: el.offsetHeight || 42 }));
     const eye = document.getElementById("btn-mapview");
     const menu = document.getElementById("mapview-menu");
+    const eyeH = eye ? eye.offsetHeight || 42 : 0;
+    for (const b of pilha) {
+      b.el.style.top = Math.round(top) + "px";
+      top += b.h + gap;
+    }
+    // O menu das camadas alinha por baixo do seu próprio botão.
     if (eye && menu) {
       menu.style.top =
-        Math.round(
-          parseFloat(eye.style.top || 0) + (eye.offsetHeight || 42) + 6,
-        ) + "px";
+        Math.round(parseFloat(eye.style.top || 0) + eyeH + 6) + "px";
     }
   }
 
@@ -1273,11 +1269,7 @@
     injectStyles();
     injectButton();
     loadRange();
-    if (!patchMapaRender()) {
-      const t = setInterval(() => {
-        if (patchMapaRender()) clearInterval(t);
-      }, 20);
-    }
+    window.MapaRender.quandoMapa(aoTerMapa);
   }
 
   if (document.readyState === "loading")

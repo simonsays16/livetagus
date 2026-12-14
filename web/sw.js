@@ -1,5 +1,5 @@
 // --- BEGIN VERSIONS ---
-const GLOBAL_VERSION = "livetagus-v.rc53.11122026";
+const GLOBAL_VERSION = "livetagus-v.rc45.14122026";
 const ASSETS_VERSIONS = {
   "./index.html": "v.rc2.10122026",
   "./assets/js/pages/index.js": "v.rc6.25112026",
@@ -45,6 +45,30 @@ const ASSETS_VERSIONS = {
   "./data/json/fertagus_sentido_lisboa.json": "v.rc4.23102026",
   "./data/json/fertagus_sentido_margem.json": "v.rc2.23102026",
   "./data/json/feriados.json": "v.rc3.23102026",
+  "./mapa.html": "v.rc2.14122026",
+  "./assets/js/map/turf-lite.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-config.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-geo.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-api.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-render.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-icones.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-tema.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-linha.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-selecao.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-live.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-details.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-station.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-share.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-alerts.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-info.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-search.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-perto.js": "v.rc1.14122026",
+  "./assets/js/map/mapa.js": "v.rc1.14122026",
+  "./assets/js/shared/partidas.js": "v.rc1.14122026",
+  "./data/geojson/fertagus_line.geojson": "v.rc1.14122026",
+  "./data/json/stops_ft.json": "v.rc1.14122026",
+  "./data/map/claro.json": "v.rc1.14122026",
+  "./data/map/escuro.json": "v.rc1.14122026",
 };
 // --- END VERSIONS ---
 

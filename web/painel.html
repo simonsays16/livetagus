@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="/assets/img/favicon-96x96.png" type="image/png" />
+    <title>Próximas partidas | LiveTagus</title>
+    <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+    <!--
+      Painel de próximas partidas para ecrãs 16:9 (horizontal ou vertical),
+      por exemplo em cafés perto das estações. A estação vem do endereço:
+      /painel#corroios, /painel#foros-de-amora, /painel#roma-areeiro …
+      Sem menu, título nem avisos; fundo branco, sem modo escuro.
+      Tudo é medido em vmin para escalar de 720p a 4K sem mexer no layout.
+    -->
+    <style>
+      :root {
+        --ink: #111111;
+        --mute: #8a8a8a;
+        --soft: #b5b5b5;
+        --line: #e9e9e9;
+        --ok: #1f7a4d;
+        --late: #b45309;
+        --warn: #c2410c;
+        --bad: #b91c1c;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        background: #fff;
+        color: var(--ink);
+        overflow: hidden;
+      }
+      body {
+        font-family: "Inter", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+        cursor: default;
+        user-select: none;
+      }
+      body.pn-idle {
+        cursor: none;
+      }
+
+      /* ─── ESTRUTURA ─────────────────────────────────────────────── */
+      .pn {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 40fr 60fr;
+        grid-template-rows: minmax(0, 1fr) auto;
+        column-gap: 7vmin;
+        padding: 7vmin 7vmin 4.2vmin;
+      }
+      .pn-hero {
+        grid-column: 1;
+        grid-row: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      .pn-h {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+        min-height: 0;
+      }
+      .pn-top {
+        min-width: 0;
+      }
+      /* Dois sentidos, um por cima do outro. A linha fica fora da caixa,
+         para o fundo do embarque não a apanhar. */
+      .pn-h + .pn-h {
+        position: relative;
+        margin-top: 8.8vmin;
+      }
+      .pn-h + .pn-h::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -4.4vmin;
+        border-top: 1px solid var(--line);
+      }
+      .pn-list {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid var(--line);
+        padding-left: 7vmin;
+      }
+      .pn-foot {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 3.2vmin;
+      }
+
+      /* Algarismos de largura fixa só nos números (no resto, o hífen de
+         "Roma-Areeiro" ficava largo). */
+      .pn-time,
+      .pn-num,
+      .pn-in,
+      .pn-clock {
+        font-feature-settings: "tnum" 1;
+      }
+
+      /* ─── ETIQUETAS ─────────────────────────────────────────────── */
+      .pn-label {
+        font-size: 1.3vmin;
+        font-weight: 500;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+        color: var(--mute);
+        white-space: nowrap;
+      }
+
+      /* ─── PRÓXIMO COMBOIO ───────────────────────────────────────── */
+      .pn-dest {
+        margin-top: 2.6vmin;
+        font-size: 7.4vmin;
+        font-weight: 300;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pn-count {
+        display: flex;
+        align-items: baseline;
+        gap: 1.6vmin;
+        line-height: 0.8;
+      }
+      .pn-num {
+        font-size: 31vmin;
+        font-weight: 200;
+        letter-spacing: -0.055em;
+      }
+      .pn-num-hora {
+        font-size: 19vmin;
+        letter-spacing: -0.04em;
+      }
+      .pn-unit {
+        font-size: 5vmin;
+        font-weight: 300;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+      }
+      .pn-now {
+        font-size: 17vmin;
+        font-weight: 200;
+        letter-spacing: -0.045em;
+        line-height: 0.9;
+      }
+      .pn-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1.2vmin 3.4vmin;
+        font-size: 2.5vmin;
+        font-weight: 400;
+      }
+      .pn-meta .pn-time {
+        font-weight: 500;
+      }
+      .pn-sep {
+        width: 1px;
+        height: 2.4vmin;
+        background: var(--line);
+      }
+      .pn-empty {
+        margin-top: 2.2vmin;
+        font-size: 5vmin;
+        font-weight: 300;
+        letter-spacing: -0.02em;
+        color: var(--mute);
+        line-height: 1.15;
+      }
+      .pn-fade {
+        animation: pn-in 0.6s ease both;
+      }
+      @keyframes pn-in {
+        from {
+          opacity: 0;
+          transform: translateY(1vmin);
+        }
+      }
+
+      /* Com dois sentidos cada um tem metade da altura. */
+      .pn-hero:not(.pn-one) .pn-dest {
+        margin-top: 2vmin;
+        font-size: 5.4vmin;
+      }
+      .pn-hero:not(.pn-one) .pn-num {
+        font-size: 21vmin;
+      }
+      .pn-hero:not(.pn-one) .pn-num-hora {
+        font-size: 13vmin;
+      }
+      .pn-hero:not(.pn-one) .pn-unit {
+        font-size: 3.8vmin;
+      }
+      .pn-hero:not(.pn-one) .pn-now {
+        font-size: 12vmin;
+      }
+      .pn-hero:not(.pn-one) .pn-meta {
+        font-size: 2.15vmin;
+        gap: 1vmin 2.8vmin;
+      }
+      .pn-hero:not(.pn-one) .pn-sep {
+        height: 2vmin;
+      }
+      .pn-hero:not(.pn-one) .pn-empty {
+        font-size: 3.6vmin;
+      }
+
+      /* ─── ESTADO E CARRUAGENS (partilhado) ──────────────────────── */
+      .pn-st {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.9vmin;
+        white-space: nowrap;
+        color: var(--mute);
+      }
+      .pn-st.ok {
+        color: var(--ink);
+      }
+      .pn-st.late {
+        color: var(--late);
+      }
+      .pn-st.warn {
+        color: var(--warn);
+      }
+      .pn-st.bad {
+        color: var(--bad);
+      }
+      .pn-dot {
+        width: 0.8vmin;
+        height: 0.8vmin;
+        border-radius: 50%;
+        background: var(--ok);
+        flex: none;
+      }
+      .pn-cars {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.32vmin;
+      }
+      .pn-cars i {
+        display: block;
+        width: 0.85vmin;
+        height: 1.7vmin;
+        background: var(--ink);
+      }
+      .pn-cars-txt {
+        display: inline-flex;
+        align-items: center;
+        gap: 1.2vmin;
+        white-space: nowrap;
+      }
+      .pn-old {
+        color: var(--soft);
+        text-decoration: line-through;
+        text-decoration-thickness: 1px;
+        font-weight: 400;
+      }
+      .pn-strike {
+        text-decoration: line-through;
+        text-decoration-thickness: 1px;
+        color: var(--soft);
+      }
+
+      /* ─── LISTA ─────────────────────────────────────────────────── */
+      .pn-row,
+      .pn-head {
+        display: grid;
+        grid-template-columns: 11vmin minmax(0, 1fr) 13vmin 17vmin 11vmin;
+        column-gap: 2.4vmin;
+        align-items: center;
+      }
+      .pn-head {
+        padding-bottom: 2vmin;
+        border-bottom: 1px solid var(--ink);
+      }
+      .pn-rows {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        /* folga para o halo do embarque, que o overflow cortava */
+        margin: 0 -1.6vmin;
+        padding: 0 1.6vmin;
+      }
+      .pn-row {
+        height: 8.1vmin;
+        border-bottom: 1px solid var(--line);
+        font-size: 2.85vmin;
+        font-weight: 400;
+      }
+      .pn-row[hidden] {
+        display: none;
+      }
+      .pn-row .pn-time {
+        font-weight: 500;
+        display: flex;
+        flex-direction: column;
+        line-height: 1.05;
+      }
+      .pn-row .pn-time .pn-old {
+        font-size: 1.6vmin;
+        margin-top: 0.4vmin;
+      }
+      .pn-row .pn-d {
+        font-weight: 300;
+        font-size: 3.2vmin;
+        letter-spacing: -0.015em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pn-row .pn-st {
+        font-size: 1.85vmin;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      /* Na horizontal o estado tem coluna própria; na vertical vai por baixo
+         do destino (pn-dw), para o destino ter espaço. */
+      .pn-dw {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .pn-dw .pn-st {
+        display: none;
+      }
+      .pn-row .pn-in,
+      .pn-head .pn-in {
+        text-align: right;
+        white-space: nowrap;
+      }
+      .pn-row .pn-in small {
+        font-size: 1.7vmin;
+        font-weight: 400;
+        color: var(--mute);
+        margin-left: 0.5vmin;
+      }
+      .pn-row.sup .pn-d,
+      .pn-row.sup .pn-time > span:first-child {
+        color: var(--soft);
+        text-decoration: line-through;
+        text-decoration-thickness: 1px;
+      }
+
+      /* ─── EMBARQUE ──────────────────────────────────────────────── */
+      /* Comboio parado na estação: o bloco pisca devagar entre branco e preto,
+         com tudo em negativo. O halo (box-shadow) dá margem ao fundo sem mexer
+         no layout; nas linhas só para os lados, para não tapar as vizinhas. */
+      .pn-h.pn-board {
+        animation: pn-board-h 2.4s ease-in-out infinite;
+      }
+      .pn-h.pn-board.pn-fade {
+        animation:
+          pn-in 0.6s ease both,
+          pn-board-h 2.4s ease-in-out infinite;
+      }
+      .pn-row.pn-board {
+        animation: pn-board-r 2.4s ease-in-out infinite;
+      }
+      .pn-board * {
+        color: inherit !important;
+      }
+      .pn-board .pn-cars i,
+      .pn-board .pn-dot,
+      .pn-board .pn-sep {
+        background: currentColor;
+      }
+      .pn-board .pn-sep {
+        opacity: 0.35;
+      }
+      @keyframes pn-board-h {
+        0%,
+        100% {
+          background-color: #fff;
+          color: var(--ink);
+          box-shadow: 0 0 0 2.6vmin #fff;
+        }
+        40%,
+        60% {
+          background-color: var(--ink);
+          color: #fff;
+          box-shadow: 0 0 0 2.6vmin var(--ink);
+        }
+      }
+      @keyframes pn-board-r {
+        0%,
+        100% {
+          background-color: #fff;
+          color: var(--ink);
+          box-shadow:
+            -1.6vmin 0 0 #fff,
+            1.6vmin 0 0 #fff;
+        }
+        40%,
+        60% {
+          background-color: var(--ink);
+          color: #fff;
+          box-shadow:
+            -1.6vmin 0 0 var(--ink),
+            1.6vmin 0 0 var(--ink);
+        }
+      }
+
+      /* ─── RODAPÉ ────────────────────────────────────────────────── */
+      .pn-clock {
+        font-size: 2.2vmin;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+      }
+      .pn-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 1.3vmin;
+        color: var(--mute);
+        font-size: 1.3vmin;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .pn-brand img {
+        height: 2.6vmin;
+        width: auto;
+        display: block;
+      }
+      .pn-brand b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      /* ─── SEM ESTAÇÃO ───────────────────────────────────────────── */
+      .pn-setup {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 2vmin;
+        text-align: center;
+        padding: 8vmin;
+      }
+      .pn-setup p {
+        font-size: 2.4vmin;
+        font-weight: 300;
+        color: var(--mute);
+      }
+      .pn-setup code {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        color: var(--ink);
+      }
+      body.pn-nostation .pn {
+        display: none;
+      }
+      body.pn-nostation .pn-setup {
+        display: flex;
+      }
+
+      /* ─── VERTICAL (9:16) ───────────────────────────────────────── */
+      @media (orientation: portrait) {
+        .pn {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr) auto;
+          row-gap: 6vmin;
+          padding: 9vmin 7vmin 5vmin;
+        }
+        .pn-hero {
+          grid-column: 1;
+          grid-row: 1;
+          padding-bottom: 6vmin;
+          border-bottom: 1px solid var(--line);
+        }
+        .pn-h {
+          gap: 5vmin;
+        }
+        /* Dois sentidos: cada um numa faixa, destino à esquerda e minutos à
+           direita, com a hora, o estado e as carruagens por baixo. */
+        .pn-hero:not(.pn-one) .pn-h {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: end;
+          gap: 3vmin 4vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-meta {
+          grid-column: 1 / -1;
+        }
+        .pn-hero:not(.pn-one) .pn-count {
+          justify-content: flex-end;
+        }
+        .pn-h + .pn-h {
+          margin-top: 10vmin;
+        }
+        .pn-h + .pn-h::before {
+          top: -5vmin;
+        }
+        .pn-list {
+          grid-column: 1;
+          grid-row: 2;
+          border-left: 0;
+          padding-left: 0;
+        }
+        .pn-foot {
+          grid-row: 3;
+          padding-top: 0;
+        }
+        .pn-label {
+          font-size: 1.9vmin;
+        }
+        .pn-dest {
+          font-size: 10vmin;
+        }
+        .pn-num {
+          font-size: 44vmin;
+        }
+        .pn-num-hora {
+          font-size: 27vmin;
+        }
+        .pn-unit {
+          font-size: 7vmin;
+        }
+        .pn-now {
+          font-size: 24vmin;
+        }
+        .pn-meta {
+          font-size: 3.6vmin;
+          gap: 1.6vmin 4.4vmin;
+        }
+        .pn-sep {
+          height: 3.4vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-dest {
+          font-size: 7.6vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-num {
+          font-size: 27vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-num-hora {
+          font-size: 17vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-unit {
+          font-size: 5vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-now {
+          font-size: 16vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-meta {
+          font-size: 3vmin;
+          gap: 1.4vmin 3.6vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-sep {
+          height: 2.8vmin;
+        }
+        .pn-hero:not(.pn-one) .pn-empty {
+          font-size: 5vmin;
+        }
+        .pn-dot {
+          width: 1.2vmin;
+          height: 1.2vmin;
+        }
+        .pn-cars i {
+          width: 1.2vmin;
+          height: 2.4vmin;
+        }
+        .pn-row,
+        .pn-head {
+          grid-template-columns: 15vmin minmax(0, 1fr) 17vmin 15vmin;
+          column-gap: 3.4vmin;
+        }
+        .pn-row > .pn-st,
+        .pn-head > .pn-c-st {
+          display: none;
+        }
+        .pn-dw .pn-st {
+          display: inline-flex;
+          margin-top: 0.9vmin;
+        }
+        .pn-head {
+          padding-bottom: 2.6vmin;
+        }
+        .pn-row {
+          height: 10.6vmin;
+          font-size: 3.9vmin;
+        }
+        .pn-row .pn-d {
+          font-size: 4.3vmin;
+        }
+        .pn-row .pn-st {
+          font-size: 2.2vmin;
+        }
+        .pn-row .pn-time .pn-old,
+        .pn-row .pn-in small {
+          font-size: 2.2vmin;
+        }
+        .pn-clock {
+          font-size: 3vmin;
+        }
+        .pn-brand {
+          font-size: 1.8vmin;
+        }
+        .pn-brand img {
+          height: 3.6vmin;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .pn-fade,
+        .pn-h.pn-board,
+        .pn-h.pn-board.pn-fade,
+        .pn-row.pn-board {
+          animation: none;
+        }
+        /* Sem piscar: fica em negativo enquanto embarca. */
+        .pn-board {
+          background-color: var(--ink);
+          color: #fff;
+        }
+        .pn-h.pn-board {
+          box-shadow: 0 0 0 2.6vmin var(--ink);
+        }
+        .pn-row.pn-board {
+          box-shadow:
+            -1.6vmin 0 0 var(--ink),
+            1.6vmin 0 0 var(--ink);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="pn" aria-live="polite">
+      <section class="pn-hero" data-pn-hero></section>
+      <section class="pn-list">
+        <div class="pn-head">
+          <span class="pn-label">Hora</span>
+          <span class="pn-label">Destino</span>
+          <span class="pn-label">Carruagens</span>
+          <span class="pn-label pn-c-st">Estado</span>
+          <span class="pn-label pn-in">Parte em</span>
+        </div>
+        <div class="pn-rows" data-pn-rows></div>
+      </section>
+      <footer class="pn-foot">
+        <span class="pn-brand" data-pn-brand>Powered by LiveTagus</span>
+        <span class="pn-clock" data-pn-clock></span>
+      </footer>
+    </main>
+
+    <div class="pn-setup">
+      <p>Escolhe a estação no endereço do painel, por exemplo</p>
+      <p><code>livetagus.pt/painel#corroios</code></p>
+    </div>
+
+    <script src="/assets/js/shared/api-v2.js" defer></script>
+    <script src="/assets/js/shared/partidas.js" defer></script>
+    <script src="/assets/js/pages/painel.js" defer></script>
+  </body>
+</html>

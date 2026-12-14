@@ -409,26 +409,9 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════
-  //  INTERCEÇÃO DO MAPA → desenhar ML
+  //  QUANDO HOUVER MAPA → desenhar ML
   // ═══════════════════════════════════════════════════════════════════
-  function patchMapaRender() {
-    if (!window.MapaRender) return false;
-    if (window.MapaRender._mlPatched) return true;
-    const originalSetMap = window.MapaRender.setMap;
-    window.MapaRender.setMap = function (map) {
-      // .call(this, …) preserva o receptor: há vários módulos a envolver este
-      // método em cadeia (MTS, Metro, selecção, guardadas).
-      if (originalSetMap) originalSetMap.call(this, map);
-      initML(map);
-    };
-    window.MapaRender._mlPatched = true;
-    return true;
-  }
-  if (!patchMapaRender()) {
-    const timer = setInterval(() => {
-      if (patchMapaRender()) clearInterval(timer);
-    }, 20);
-  }
+  window.MapaRender.quandoMapa(initML);
 
   const ML_LAYERS = [
     "ml-lines-casing",

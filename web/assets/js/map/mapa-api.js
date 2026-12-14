@@ -91,7 +91,20 @@
   }
 
   // ─── LOAD DATA OFFLINE ───────────────────────────────────────────────
-  async function loadOfflineData() {
+  // Um pedido de cada vez: o mapa.js pede os horários logo no arranque e o
+  // primeiro fetchLiveTrains volta a pedi-los antes de terem chegado. Sem
+  // isto, iam dois pedidos de cada ficheiro.
+  let offlineEmCurso = null;
+  function loadOfflineData() {
+    if (!offlineEmCurso) {
+      offlineEmCurso = carregarOffline().finally(() => {
+        offlineEmCurso = null;
+      });
+    }
+    return offlineEmCurso;
+  }
+
+  async function carregarOffline() {
     const tasks = [];
     if (!schedLisboa) {
       tasks.push(

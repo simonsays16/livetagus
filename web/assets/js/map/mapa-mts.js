@@ -46,25 +46,8 @@
     }, 20);
   }
 
-  // ─── Intercetar o mapa → desenhar MTS ───────────────────────────────
-  function patchMapaRender() {
-    if (!window.MapaRender) return false;
-    if (window.MapaRender._mtsPatched) return true;
-    const orig = window.MapaRender.setMap;
-    window.MapaRender.setMap = function (map) {
-      // .call(this, …) preserva o receptor: há vários módulos a envolver este
-      // método em cadeia (MTS, Metro, selecção, guardadas).
-      if (orig) orig.call(this, map);
-      initMTS(map);
-    };
-    window.MapaRender._mtsPatched = true;
-    return true;
-  }
-  if (!patchMapaRender()) {
-    const t = setInterval(() => {
-      if (patchMapaRender()) clearInterval(t);
-    }, 20);
-  }
+  // ─── Quando houver mapa → desenhar MTS ─────────────────────────────
+  window.MapaRender.quandoMapa(initMTS);
 
   const MTS_LAYERS = [
     "mts-lines-casing",

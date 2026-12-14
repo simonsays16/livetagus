@@ -421,22 +421,7 @@
     openStop(stop);
   }
 
-  function patchMapaRender() {
-    if (!window.MapaRender) return false;
-    if (window.MapaRender._savedPatched) return true;
-    const orig = window.MapaRender.setMap;
-    window.MapaRender.setMap = function (m) {
-      if (orig) orig.call(this, m);
-      init(m);
-    };
-    window.MapaRender._savedPatched = true;
-    return true;
-  }
-  if (!patchMapaRender()) {
-    const t = setInterval(() => {
-      if (patchMapaRender()) clearInterval(t);
-    }, 20);
-  }
+  window.MapaRender.quandoMapa(init);
 
   // As paragens Carris verificadas chegam de forma assíncrona (mapa-cm.js faz
   // fetch das ligações), por isso vale a pena tentar outra vez pouco depois.

@@ -1062,12 +1062,6 @@
     return out.slice(0, MAX_RESULTS);
   }
 
-  function sortDefault(a, b) {
-    const op = OP_ORDER[a.op] - OP_ORDER[b.op];
-    if (op !== 0) return op;
-    return norm(a.name).localeCompare(norm(b.name));
-  }
-
   // ═══ RENDER DOS RESULTADOS ════════════════════════════════════════════════════
   function pillsHtml(pills) {
     if (!pills || !pills.length) return "";

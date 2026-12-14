@@ -425,6 +425,183 @@
     return closestPt;
   }
 
+  // ─── Extras do LiveTagus: a mesma conta, sem a refazer a cada pedido ─────
+  // O mapa-geo.js põe cada comboio em cima da linha de 5 em 5 s, e o
+  // nearestPointOnLine percorria a linha toda: em cada um dos ~1500 troços,
+  // duas distâncias, um ponto mais próximo e cópias de coordenadas. Era a
+  // maior fatia do JavaScript do mapa com ele já aberto.
+  //
+  // O índice guarda, uma vez por linha, o comprimento e a caixa de cada troço
+  // e as distâncias acumuladas (as mesmas somas, pela mesma ordem). Na
+  // pesquisa, cada troço tem um mínimo barato para a distância ao ponto; só
+  // se faz a conta verdadeira aos troços cujo mínimo não passa da distância
+  // de um troço já medido. Os troços saltados não podiam ganhar, e os outros
+  // são medidos pela ordem original com o mesmo "<": o resultado é o mesmo
+  // do nearestPointOnLine, ao bit (o teste compara-os). O along usa as
+  // mesmas somas, com pesquisa binária em vez de as refazer.
+  const MARGEM_CAIXA = 1e-7; // graus (~1 cm): erros de arredondamento na esfera
+  function indexarLinha(line, options = {}) {
+    const coords = getGeom(line).coordinates;
+    const n = coords.length;
+    const segs = Math.max(n - 1, 0);
+    const seg = new Float64Array(segs);
+    const cum = new Float64Array(Math.max(n, 1));
+    const caixa = new Float64Array(segs * 4);
+    let total = 0;
+    for (let i = 0; i < segs; i++) {
+      const a = coords[i];
+      const b = coords[i + 1];
+      seg[i] = distance(a, b, options);
+      cum[i] = total;
+      total += seg[i];
+      caixa[i * 4] = Math.min(a[0], b[0]) - MARGEM_CAIXA;
+      caixa[i * 4 + 1] = Math.max(a[0], b[0]) + MARGEM_CAIXA;
+      caixa[i * 4 + 2] = Math.min(a[1], b[1]) - MARGEM_CAIXA;
+      caixa[i * 4 + 3] = Math.max(a[1], b[1]) + MARGEM_CAIXA;
+    }
+    if (n > 0) cum[n - 1] = total;
+    return {
+      line,
+      coords,
+      seg,
+      cum,
+      caixa,
+      units: options.units,
+      minimos: new Float64Array(segs),
+    };
+  }
+
+  // Mínimo para a distância (nas unidades do índice) do ponto a qualquer
+  // ponto do troço: distância à caixa do troço, com o cosseno da latitude
+  // mais alta envolvida (encurta as longitudes) e 0,1% de folga.
+  function minimoAoTroco(idx, i, px, py) {
+    const c = idx.caixa;
+    const x0 = c[i * 4];
+    const x1 = c[i * 4 + 1];
+    const y0 = c[i * 4 + 2];
+    const y1 = c[i * 4 + 3];
+    const dx = px < x0 ? x0 - px : px > x1 ? px - x1 : 0;
+    const dy = py < y0 ? y0 - py : py > y1 ? py - y1 : 0;
+    if (dx === 0 && dy === 0) return 0;
+    const latMax = Math.max(Math.abs(py), Math.abs(y0), Math.abs(y1));
+    const cosMin = latMax >= 90 ? 0 : Math.cos((latMax * Math.PI) / 180);
+    const graus = Math.sqrt(dy * dy + dx * cosMin * dx * cosMin);
+    return radiansToLength(((graus * Math.PI) / 180) * 0.999, idx.units);
+  }
+
+  function nearestPointOnLineIndexado(idx, inputPoint) {
+    const options = { units: idx.units };
+    const inputPos = getCoord(inputPoint);
+    let closestPt = point([Infinity, Infinity], {
+      lineStringIndex: -1,
+      segmentIndex: -1,
+      totalDistance: -1,
+      lineDistance: -1,
+      segmentDistance: -1,
+      pointDistance: Infinity,
+      multiFeatureIndex: -1,
+      index: -1,
+      location: -1,
+      dist: Infinity,
+    });
+    const coords = idx.coords;
+    const segs = idx.seg.length;
+    if (!segs) return closestPt;
+
+    // Um troço já medido de verdade dá o teto: o de menor mínimo.
+    const minimos = idx.minimos;
+    let melhor = 0;
+    for (let i = 0; i < segs; i++) {
+      minimos[i] = minimoAoTroco(idx, i, inputPos[0], inputPos[1]);
+      if (minimos[i] < minimos[melhor]) melhor = i;
+    }
+    // Muito longe da linha (mais de ~60 km) a aproximação do mínimo perde
+    // precisão: aí faz-se a conta toda, como antes.
+    if (minimos[melhor] > radiansToLength(0.01, idx.units))
+      return nearestPointOnLine(idx.line, inputPoint, options);
+    const teto = distance(
+      inputPoint,
+      nearestPointOnSegment(
+        getCoord(coords[melhor]),
+        getCoord(coords[melhor + 1]),
+        inputPos,
+      )[0],
+      options,
+    );
+    // O ponto pode coincidir com um vértice: aí o original não chama o
+    // nearestPointOnSegment, e a distância é 0. O teto nunca a esconde (≥ 0).
+
+    for (let i = 0; i < segs; i++) {
+      if (minimos[i] > teto) continue;
+      const startPos = getCoord(coords[i]);
+      const stopPos = getCoord(coords[i + 1]);
+      let intersectPos;
+      let wasEnd;
+      if (stopPos[0] === inputPos[0] && stopPos[1] === inputPos[1]) {
+        [intersectPos, wasEnd] = [stopPos, true];
+      } else if (startPos[0] === inputPos[0] && startPos[1] === inputPos[1]) {
+        [intersectPos, wasEnd] = [startPos, false];
+      } else {
+        [intersectPos, wasEnd] = nearestPointOnSegment(
+          startPos,
+          stopPos,
+          inputPos,
+        );
+      }
+      const pointDistance = distance(inputPoint, intersectPos, options);
+      if (pointDistance < closestPt.properties.pointDistance) {
+        const segmentDistance = distance(startPos, intersectPos, options);
+        closestPt = point(intersectPos, {
+          lineStringIndex: 0,
+          segmentIndex: wasEnd ? i + 1 : i,
+          totalDistance: idx.cum[i] + segmentDistance,
+          lineDistance: idx.cum[i] + segmentDistance,
+          segmentDistance,
+          pointDistance,
+          multiFeatureIndex: -1,
+          index: -1,
+          location: -1,
+          dist: Infinity,
+        });
+        const p = closestPt.properties;
+        closestPt.properties = Object.assign({}, p, {
+          multiFeatureIndex: p.lineStringIndex,
+          index: p.segmentIndex,
+          location: p.totalDistance,
+          dist: p.pointDistance,
+        });
+      }
+    }
+    return closestPt;
+  }
+
+  // O along com as distâncias do índice (as mesmas que ele somaria).
+  function alongIndexado(idx, distanceV) {
+    if (Number.isNaN(distanceV))
+      return along(idx.line, distanceV, { units: idx.units });
+    const coords = idx.coords;
+    const cum = idx.cum;
+    const n = coords.length;
+    // O primeiro i com cum[i] >= distanceV (cum nunca desce).
+    let lo = 0;
+    let hi = n; // n = não há
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] >= distanceV) hi = mid;
+      else lo = mid + 1;
+    }
+    const i = lo;
+    if (i >= n - 1) {
+      // No último ponto (ou para lá dele) o original pára e devolve-o,
+      // excepto se ainda faltar andar até ele.
+      if (i >= n || distanceV >= cum[n - 1]) return point(coords[n - 1]);
+    }
+    const overshot = distanceV - cum[i];
+    if (!overshot) return point(coords[i]);
+    const direction = bearing(coords[i], coords[i - 1]) - 180;
+    return destination(coords[i], overshot, direction, { units: idx.units });
+  }
+
   const impl = {
     point,
     lineString,
@@ -442,6 +619,9 @@
     radiansToLength,
     getCoord,
     getCoords,
+    _indexarLinha: indexarLinha,
+    _nearestPointOnLineIndexado: nearestPointOnLineIndexado,
+    _alongIndexado: alongIndexado,
     __lite: true,
   };
 

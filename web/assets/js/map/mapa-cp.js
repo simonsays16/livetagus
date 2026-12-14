@@ -794,22 +794,7 @@
     if (!window.MapaView) depoisDaFertagus(() => ensureLoaded());
   }
 
-  function patchMapaRender() {
-    if (!window.MapaRender) return false;
-    if (window.MapaRender._cpPatched) return true;
-    const orig = window.MapaRender.setMap;
-    window.MapaRender.setMap = function (m) {
-      if (orig) orig.call(this, m);
-      init(m);
-    };
-    window.MapaRender._cpPatched = true;
-    return true;
-  }
-  if (!patchMapaRender()) {
-    const t = setInterval(() => {
-      if (patchMapaRender()) clearInterval(t);
-    }, 20);
-  }
+  window.MapaRender.quandoMapa(init);
 
   window.MapaCP = {
     ensureLoaded,

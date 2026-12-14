@@ -3,11 +3,14 @@
  * Sistema de avisos da página do mapa ao vivo (Fertagus · LiveTagus).
  *
  * Liga o endpoint /v2/alerts (LTApi, api-v2.js) ao mapa:
- *   • Botão flutuante por cima da legenda:
- *       - laranja + ícone de aviso  → existe ≥1 aviso (tipo "aviso")
- *       - preto/branco + ícone "i"  → só existem informações
+ *   • Botão flutuante no canto inferior esquerdo, com o número de ativos:
+ *       - laranja + ícone de aviso  → existe ≥1 aviso (tipo "aviso"); o
+ *                                     número é o dos avisos
+ *       - vidro + megafone          → só existem informações; o número é o
+ *                                     das informações
  *       - escondido                 → não há nada
- *   • Popup central (scroll + setas ↑/↓) com todos os avisos/informações.
+ *   • Painel com todos os avisos/informações: o mesmo #details-panel dos
+ *     outros painéis do mapa (mapa-info.js).
  *   • Modo de Manutenção: enquanto a API marcar manutenção, o mapa fica
  *     PROIBIDO de pedir à API ao vivo (alucina nesse período). Mostra
  *     um popup bloqueante com o texto da manutenção e dois botões:
@@ -26,11 +29,10 @@
   const SVG = {
     warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
     info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
-    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
-    chevronUp:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>',
-    chevronDown:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+    // No botão, só com informações: um "i" ficava igual ao da legenda e
+    // créditos, no canto oposto.
+    megaphone:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg>',
     external:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>',
     serverCrash:
@@ -42,8 +44,6 @@
   let state = { alerts: [], mode: null, maintenance: false };
   let pollId = null;
   let bound = false;
-  let escHandler = null;
-  let keyNavHandler = null;
 
   // ─── HELPERS ─────────────────────────────────────────────────────────
   function el(tag, cls, html) {
@@ -132,23 +132,23 @@
 
     const avisos = state.alerts.filter((a) => a.tipo === "aviso").length;
     const hasAviso = avisos > 0;
+    const n = hasAviso ? avisos : total;
 
     btn.classList.remove("lt-hidden");
     btn.removeAttribute("aria-hidden");
     btn.classList.toggle("lt-state-aviso", hasAviso);
     btn.setAttribute(
       "aria-label",
-      hasAviso ? "Ver avisos importantes" : "Ver informações",
+      hasAviso
+        ? `Ver avisos (${n} ${n === 1 ? "aviso" : "avisos"})`
+        : `Ver informações (${n} ${n === 1 ? "informação" : "informações"})`,
     );
 
-    const badge =
-      hasAviso && avisos > 0
-        ? `<span class="lt-alert-badge">${avisos}</span>`
-        : "";
-    btn.innerHTML = (hasAviso ? SVG.warn : SVG.info) + badge;
+    const badge = `<span class="lt-alert-badge${hasAviso ? "" : " lt-alert-badge--info"}" aria-hidden="true">${n}</span>`;
+    btn.innerHTML = (hasAviso ? SVG.warn : SVG.megaphone) + badge;
   }
 
-  // ─── POPUP DE AVISOS ─────────────────────────────────────────────────
+  // ─── ITEM DE AVISO (usado pelo painel, mapa-info.js) ─────────────────
   function buildItem(alert) {
     const isAviso = alert.tipo === "aviso";
     const item = el(
@@ -195,114 +195,13 @@
     return item;
   }
 
-  function closeModal() {
-    const backdrop = document.getElementById("lt-alerts-backdrop");
-    if (!backdrop) return;
-    backdrop.classList.remove("lt-open");
-    if (escHandler) {
-      document.removeEventListener("keydown", escHandler);
-      escHandler = null;
-    }
-    if (keyNavHandler) {
-      document.removeEventListener("keydown", keyNavHandler);
-      keyNavHandler = null;
-    }
-    setTimeout(() => backdrop.remove(), 260);
-  }
-
+  // O painel é o #details-panel partilhado (mapa-info.js).
   function openModal() {
-    if (state.alerts.length === 0) return;
-    if (document.getElementById("lt-alerts-backdrop")) return;
-
-    const hasAviso = state.alerts.some((a) => a.tipo === "aviso");
-
-    const backdrop = el("div", "lt-modal-backdrop");
-    backdrop.id = "lt-alerts-backdrop";
-
-    const modal = el("div", "lt-modal");
-    modal.setAttribute("role", "dialog");
-    modal.setAttribute("aria-modal", "true");
-    modal.setAttribute("aria-label", hasAviso ? "Avisos" : "Informações");
-
-    // Header
-    const head = el("div", "lt-modal-head");
-    head.appendChild(
-      el(
-        "span",
-        "lt-modal-head-icon " + (hasAviso ? "lt-tone-aviso" : "lt-tone-info"),
-        hasAviso ? SVG.warn : SVG.info,
-      ),
-    );
-    const titleTxt = hasAviso ? "Avisos" : "Informações";
-    head.appendChild(el("span", "lt-modal-title", titleTxt));
-    const closeBtn = el("button", "lt-modal-close", SVG.x);
-    closeBtn.setAttribute("aria-label", "Fechar");
-    closeBtn.addEventListener("click", closeModal);
-    head.appendChild(closeBtn);
-
-    // Body
-    const body = el("div", "lt-modal-body");
-    body.setAttribute("data-lt-scroll", "");
-    state.alerts.forEach((a) => body.appendChild(buildItem(a)));
-
-    // Footer (setas ↑/↓ — só visível quando há overflow)
-    const foot = el("div", "lt-modal-foot");
-    const upBtn = el("button", "lt-nav-btn", SVG.chevronUp);
-    upBtn.setAttribute("aria-label", "Para cima");
-    const downBtn = el("button", "lt-nav-btn", SVG.chevronDown);
-    downBtn.setAttribute("aria-label", "Para baixo");
-    foot.appendChild(upBtn);
-    foot.appendChild(downBtn);
-
-    modal.appendChild(head);
-    modal.appendChild(body);
-    modal.appendChild(foot);
-    backdrop.appendChild(modal);
-    document.body.appendChild(backdrop);
-
-    // Scroll helpers
-    const step = () => Math.max(120, Math.round(body.clientHeight * 0.8));
-    const syncNav = () => {
-      const scrollable = body.scrollHeight - body.clientHeight > 2;
-      modal.classList.toggle("lt-scrollable", scrollable);
-      upBtn.disabled = body.scrollTop <= 1;
-      downBtn.disabled =
-        body.scrollTop >= body.scrollHeight - body.clientHeight - 1;
-    };
-    upBtn.addEventListener("click", () =>
-      body.scrollBy({ top: -step(), behavior: "smooth" }),
-    );
-    downBtn.addEventListener("click", () =>
-      body.scrollBy({ top: step(), behavior: "smooth" }),
-    );
-    body.addEventListener("scroll", syncNav, { passive: true });
-
-    // Fechar: backdrop + Esc
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) closeModal();
-    });
-    escHandler = (e) => {
-      if (e.key === "Escape") closeModal();
-    };
-    document.addEventListener("keydown", escHandler);
-
-    // Navegação por teclado ↑/↓
-    keyNavHandler = (e) => {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        body.scrollBy({ top: step(), behavior: "smooth" });
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        body.scrollBy({ top: -step(), behavior: "smooth" });
-      }
-    };
-    document.addEventListener("keydown", keyNavHandler);
-
-    // Animar entrada
-    requestAnimationFrame(() => {
-      backdrop.classList.add("lt-open");
-      syncNav();
-    });
+    if (window.MapaInfo) window.MapaInfo.openAvisos();
+  }
+  function closeModal() {
+    if (window.MapaInfo && window.MapaInfo.isOpen("avisos"))
+      window.MapaInfo.close();
   }
 
   // ─── POPUP DE MANUTENÇÃO ─────────────────────────────────────────────
@@ -366,6 +265,7 @@
     state.maintenance = isMaintenanceActive(mode);
 
     renderButton();
+    if (window.MapaInfo) window.MapaInfo.refreshAvisos();
 
     if (state.maintenance && !wasMaint) {
       // Entra em manutenção → bloqueia a API ao vivo e mostra popup.
@@ -438,6 +338,7 @@
     closeModal,
     isMaintenance: () => state.maintenance,
     getAlerts: () => state.alerts.slice(),
+    _buildItem: buildItem,
     _parseDatePT: parseDatePT,
     _isMaintenanceActive: isMaintenanceActive,
   };

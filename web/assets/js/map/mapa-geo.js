@@ -136,9 +136,15 @@
       let best = null;
       lineFeatures.forEach((feature, idx) => {
         try {
-          const np = turf.nearestPointOnLine(feature, pt, {
-            units: "kilometers",
-          });
+          // O índice da linha (o mesmo que o snapToLine usa depois) dá o
+          // mesmo resultado do nearestPointOnLine sem percorrer a linha toda
+          // por cada estação: era o passo mais pesado a desenhar a linha.
+          const ind = indiceDe(feature);
+          const np = ind
+            ? turf._nearestPointOnLineIndexado(ind, pt)
+            : turf.nearestPointOnLine(feature, pt, {
+                units: "kilometers",
+              });
           const dist = np.properties.dist;
           if (!best || dist < best.distFromPoint) {
             best = {
@@ -272,6 +278,29 @@
     };
   }
 
+  // Índices das linhas para o turf-lite (comprimentos e caixas dos troços,
+  // calculados uma vez) e as últimas respostas: um comboio parado manda a
+  // mesma posição de 5 em 5 s. Os dois esvaziam-se quando a geometria muda.
+  const indicesLinha = new WeakMap(); // feature → índice do turf-lite
+  const SNAP_CACHE_MAX = 300;
+  let snapCache = new Map(); // "lng,lat,sentido" → { lng, lat, bearing }
+  let snapLinhas = null; // as lineFeatures a que a cache diz respeito
+
+  // null = faz-se a conta toda (turf completo carregado, ou o índice falhou).
+  function indiceDe(feature) {
+    if (typeof turf._indexarLinha !== "function") return null;
+    let idx = indicesLinha.get(feature);
+    if (idx === undefined) {
+      try {
+        idx = turf._indexarLinha(feature, { units: "kilometers" });
+      } catch (_) {
+        idx = null;
+      }
+      indicesLinha.set(feature, idx);
+    }
+    return idx;
+  }
+
   /**
    * Projeta uma coordenada GPS para o ponto mais próximo SOBRE a linha e
    * devolve o rumo da própria linha nesse ponto, orientado pela direção de
@@ -284,13 +313,32 @@
     if (typeof turf === "undefined") return null;
     if (typeof lng !== "number" || typeof lat !== "number") return null;
 
+    if (snapLinhas !== lineFeatures) {
+      snapLinhas = lineFeatures;
+      snapCache = new Map();
+    }
+    const chave = lng + "," + lat + "," + direction;
+    const guardado = snapCache.get(chave);
+    if (guardado) return Object.assign({}, guardado);
+    const res = snapToLineCalc(lng, lat, direction);
+    if (res) {
+      if (snapCache.size >= SNAP_CACHE_MAX) snapCache.clear();
+      snapCache.set(chave, Object.assign({}, res));
+    }
+    return res;
+  }
+
+  function snapToLineCalc(lng, lat, direction) {
     const pt = turf.point([lng, lat]);
     let best = null;
     lineFeatures.forEach((feature, idx) => {
       try {
-        const np = turf.nearestPointOnLine(feature, pt, {
-          units: "kilometers",
-        });
+        const ind = indiceDe(feature);
+        const np = ind
+          ? turf._nearestPointOnLineIndexado(ind, pt)
+          : turf.nearestPointOnLine(feature, pt, {
+              units: "kilometers",
+            });
         if (!best || np.properties.dist < best.dist) {
           best = {
             idx,
@@ -307,7 +355,11 @@
     let bearing = 0;
     try {
       const feature = lineFeatures[best.idx];
-      const featLen = turf.length(feature, { units: "kilometers" });
+      const ind = indiceDe(feature);
+      // O comprimento é a última soma do índice (a mesma do turf.length).
+      const featLen = ind
+        ? ind.cum[ind.cum.length - 1]
+        : turf.length(feature, { units: "kilometers" });
       const step = 0.02; // ~20 m de cada lado para a tangente
 
       let kmA = best.locationKm - step;
@@ -321,8 +373,12 @@
         kmA = Math.max(0, featLen - 2 * step);
       }
 
-      const pA = turf.along(feature, kmA, { units: "kilometers" });
-      const pB = turf.along(feature, kmB, { units: "kilometers" });
+      const pA = ind
+        ? turf._alongIndexado(ind, kmA)
+        : turf.along(feature, kmA, { units: "kilometers" });
+      const pB = ind
+        ? turf._alongIndexado(ind, kmB)
+        : turf.along(feature, kmB, { units: "kilometers" });
       // Tangente no sentido de km CRESCENTE.
       const tangentInc = turf.bearing(pA, pB);
 

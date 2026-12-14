@@ -1546,6 +1546,7 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
     },
     // utilitários expostos para testes/integração
     _fetchStationModel: fetchStationModel,
+    _fetchMaintenance: fetchMaintenance,
     _buildOfflineForStation: buildOfflineForStation,
     _depFromEndpoint: depFromEndpoint,
     _parseTimeHHMMSS: parseTimeHHMMSS,

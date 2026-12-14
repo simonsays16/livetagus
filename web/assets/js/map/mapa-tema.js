@@ -278,22 +278,7 @@
     observarTema();
   }
 
-  function patchMapaRender() {
-    if (!window.MapaRender) return false;
-    if (window.MapaRender._temaPatched) return true;
-    const orig = window.MapaRender.setMap;
-    window.MapaRender.setMap = function (m) {
-      if (orig) orig.call(this, m);
-      init(m);
-    };
-    window.MapaRender._temaPatched = true;
-    return true;
-  }
-  if (!patchMapaRender()) {
-    const t = setInterval(() => {
-      if (patchMapaRender()) clearInterval(t);
-    }, 20);
-  }
+  window.MapaRender.quandoMapa(init);
 
   window.MapaTema = {
     isDark,

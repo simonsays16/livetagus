@@ -2315,6 +2315,26 @@
     return markers;
   }
 
+  // ─── QUEM PRECISA DO MAPA ────────────────────────────────────────────
+  // Os módulos que desenham por cima (Metro, MTS, CP, guardadas, perto de
+  // mim, tema) registam-se aqui, em vez de cada um envolver o setMap com um
+  // setInterval à espera do MapaRender. Correm pela ordem de registo, logo a
+  // seguir ao setMap; quem se registar depois de o mapa existir corre já.
+  // Um que falhe não impede os outros nem o arranque do mapa.
+  const aEsperaDoMapa = [];
+  function correrComMapa(fn) {
+    try {
+      fn(mainMap);
+    } catch (e) {
+      console.error("[MapaRender] quandoMapa:", e);
+    }
+  }
+  function quandoMapa(fn) {
+    if (typeof fn !== "function") return;
+    if (mainMap) correrComMapa(fn);
+    else aEsperaDoMapa.push(fn);
+  }
+
   // ─── INTERAÇÃO MANUAL DO USER COM O MAPA ─────────────────────────────
   function setMap(mapInstance) {
     mainMap = mapInstance;
@@ -2358,6 +2378,7 @@
     mainMap.on("wheel", detachIfUser);
     mainMap.on("rotatestart", detachIfUser);
     mainMap.on("pitchstart", detachIfUser);
+    aEsperaDoMapa.splice(0).forEach(correrComMapa);
   }
 
   function isFollowModeActive(trainId) {
@@ -2413,6 +2434,7 @@
   // ─── EXPORT ──────────────────────────────────────────────────────────
   window.MapaRender = {
     setMap,
+    quandoMapa,
     // Focus
     toggleFollowMode,
     isFollowModeActive,

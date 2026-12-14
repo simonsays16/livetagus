@@ -6,6 +6,15 @@
 (function () {
   "use strict";
 
+  // Os workers do MapLibre (que preparam os tiles e o GeoJSON) demoram a
+  // arrancar. O prewarm cria-os já, enquanto os outros scripts do mapa
+  // carregam, em vez de só no new Map() do mapa.js. O mapa usa os mesmos.
+  if (window.maplibregl && typeof window.maplibregl.prewarm === "function") {
+    try {
+      window.maplibregl.prewarm();
+    } catch (_) {}
+  }
+
   const MAPA = {
     // ─── API ───────────────────────────────────────────────────────────
     // Endereços e chave da API v2 em /assets/js/shared/api-v2.js (LTApi):

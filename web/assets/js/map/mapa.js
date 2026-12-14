@@ -10,9 +10,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const mapEl = document.getElementById("map");
   const loadingEl = document.getElementById("map-loading");
   const refreshBtn = document.getElementById("btn-refresh");
-  const legendToggle = document.getElementById("btn-legend");
-  const legendCard = document.getElementById("legend-card");
-  const legendClose = document.getElementById("legend-close");
 
   // ─── iOS DETECTION ───────────────────────────────────────────────────
   const isIOS =
@@ -25,6 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ─── ESTADO ──────────────────────────────────────────────────────────
   let mapInstance = null;
+  let mapaPronto = null; // Promise: o estilo do mapa está carregado
   let latestResult = { trainsForMap: [], trainsForList: [] };
   let apiIntervalId = null;
   let posIntervalId = null;
@@ -246,8 +244,20 @@ document.addEventListener("DOMContentLoaded", () => {
       window.MapaRender.onZoomChange(mapInstance.getZoom());
     });
 
+    // Para desenhar a Fertagus basta o ESTILO estar carregado. O "load"
+    // espera também por todos os tiles do fundo e pela primeira pintura
+    // completa: no beta eram ~1,6 s em que a linha nem sequer era pedida.
+    // O fundo acaba de carregar por baixo; as camadas próprias passam para o
+    // plano B (raster) pelo transformStyle do mapa-tema.js, se for preciso.
     return new Promise((resolve) => {
-      mapInstance.on("load", resolve);
+      let feito = false;
+      const pronto = () => {
+        if (feito) return;
+        feito = true;
+        resolve();
+      };
+      mapInstance.once("style.load", pronto);
+      mapInstance.once("load", pronto);
     });
   }
 
@@ -256,6 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // comecem visíveis e continuem a um toque de distância (o "(i)"). Por isso
   // o balão abre ao carregar e fecha à primeira interação com o mapa ou ao
   // fim de 5 s. O texto vem do #lt-atribuicao do mapa.html.
+  // Tocar no "i" abre o painel da legenda e créditos (mapa-info.js).
   class InfoControl {
     onAdd(map) {
       this._map = map;
@@ -265,7 +276,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "lt-info-btn";
-      btn.setAttribute("aria-label", "Créditos do mapa e fontes dos dados");
+      btn.setAttribute("aria-label", "Legenda e créditos do mapa");
       btn.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
 
@@ -296,8 +307,9 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        clearTimeout(this._t);
-        abrir(!box.classList.contains("is-open"));
+        this._fechar();
+        if (window.MapaInfo) window.MapaInfo.openLegenda();
+        else abrir(true); // sem o painel, fica pelo menos o balão
       });
       map.on("movestart", this._fechar);
       map.on("click", this._fechar);
@@ -320,8 +332,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ─── CARREGAR LINHA E ESTAÇÕES ───────────────────────────────────────
 
-  async function loadStaticData() {
-    const [lineRes, stopsRes] = await Promise.all([
+  // Pedidos à parte do desenho: arrancam logo no boot, ao mesmo tempo que o
+  // MapLibre prepara o mapa (e o mapa.html já os pré-carrega).
+  function pedirDadosEstaticos() {
+    return Promise.all([
       fetch(MAPA.LINE_JSON)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
@@ -329,7 +343,9 @@ document.addEventListener("DOMContentLoaded", () => {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ]);
+  }
 
+  function desenharDadosEstaticos([lineRes, stopsRes]) {
     if (lineRes) {
       window.MapaGeo.initLineGeometry(lineRes);
       window.MapaRender.drawLine(mapInstance, lineRes);
@@ -434,8 +450,26 @@ document.addEventListener("DOMContentLoaded", () => {
     ligarViagemAoPainel();
 
     try {
-      await initMap();
-      await loadStaticData();
+      // ─── ARRANQUE EM PARALELO ────────────────────────────────────────
+      // Antes era tudo em fila: estilo → tiles do fundo ("load") → linha →
+      // avisos → posições → horários, cada passo à espera da rede do
+      // anterior. Agora tudo o que não precisa do mapa é pedido já, enquanto
+      // o MapLibre carrega o estilo, e os comboios não esperam pelos avisos.
+      // Se os avisos disserem manutenção, o mapa bloqueia quando chegarem
+      // (onEnterOffline): pode ver-se um instante de comboios antes disso,
+      // e compensa face às poucas vezes em que há manutenção.
+      const dadosEstaticos = pedirDadosEstaticos();
+      const horarios = window.MapaApi.loadOfflineData().catch(() => {});
+      const posicoes = refreshLivePositions();
+      if (window.MapaAlerts) {
+        iniciarAvisos().catch((e) =>
+          console.warn("[Mapa] avisos:", e && e.message),
+        );
+      }
+
+      mapaPronto = initMap();
+      await mapaPronto;
+      desenharDadosEstaticos(await dadosEstaticos);
 
       if (window.MapaCM) window.MapaCM.init(mapInstance);
 
@@ -444,39 +478,15 @@ document.addEventListener("DOMContentLoaded", () => {
         window.MapaDetails.open(train);
       });
 
-      // ─── AVISOS + MANUTENÇÃO ─────────────────────────────────────────
-      // Inicializa ANTES do primeiro fetch ao vivo: se houver manutenção,
-      // a API ao vivo fica bloqueada e o mapa nunca a contacta.
-      let maintenanceActive = false;
-      if (window.MapaAlerts) {
-        const alertsState = await window.MapaAlerts.init({
-          // Manutenção detetada → bloqueia a API e limpa o mapa.
-          onEnterOffline: () => {
-            window.MapaApi.setOfflineMode(true);
-            stopLoops();
-            window.MapaRender.removeAllTrains();
-            latestResult = { trainsForMap: [], trainsForList: [] };
-          },
-          // Botão "Mapa Offline" → revela o mapa offline (horários).
-          onForceOffline: () => {
-            window.MapaApi.setOfflineMode(true);
-            fetchAndApply();
-            startLoops();
-          },
-          // Fim da manutenção → retoma o modo ao vivo.
-          onExitOffline: () => {
-            window.MapaApi.setOfflineMode(false);
-            // As posições não se pediram durante a manutenção.
-            refreshLivePositions().finally(fetchAndApply);
-            startLoops();
-          },
-        });
-        maintenanceActive = !!(alertsState && alertsState.maintenance);
-      }
+      // Os avisos podem ter chegado entretanto com manutenção: nesse caso o
+      // onEnterOffline já bloqueou a API ao vivo e não se desenha nada (o
+      // "Mapa Offline" trata disso). Senão, desenham-se os comboios.
+      const emManutencao = () =>
+        !!(window.MapaAlerts && window.MapaAlerts.isMaintenance());
 
-      // Primeiro fetch (saltado em manutenção — só após "Mapa Offline")
-      if (!maintenanceActive) {
-        await refreshLivePositions(); // posições antes do 1º paint
+      await posicoes; // posições antes do 1º paint
+      await horarios;
+      if (!emManutencao()) {
         await fetchAndApply();
 
         // ─── VERIFICAR URL HASH (Autofocus de Comboios) ───
@@ -490,7 +500,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       // Loops (só arrancam fora de manutenção)
-      if (!maintenanceActive) startLoops();
+      if (!emManutencao()) startLoops();
 
       if (window.lucide) window.lucide.createIcons();
     } catch (e) {
@@ -500,6 +510,38 @@ document.addEventListener("DOMContentLoaded", () => {
           '<p class="text-xs uppercase text-zinc-500 tracking-widest">Erro a carregar o mapa.</p>';
       }
     }
+  }
+
+  // Avisos e manutenção (mapa-alerts.js). Os callbacks só mexem no mapa
+  // através do MapaRender/loops, que já existem antes de o mapa existir.
+  function iniciarAvisos() {
+    return window.MapaAlerts.init({
+      // Manutenção detetada → bloqueia a API e limpa o mapa.
+      onEnterOffline: () => {
+        window.MapaApi.setOfflineMode(true);
+        stopLoops();
+        window.MapaRender.removeAllTrains();
+        latestResult = { trainsForMap: [], trainsForList: [] };
+      },
+      // Botão "Mapa Offline" → revela o mapa offline (horários). Os
+      // avisos chegam agora antes do mapa: espera por ele.
+      onForceOffline: () => {
+        window.MapaApi.setOfflineMode(true);
+        Promise.resolve(mapaPronto).then(() => {
+          fetchAndApply();
+          startLoops();
+        });
+      },
+      // Fim da manutenção → retoma o modo ao vivo.
+      onExitOffline: () => {
+        window.MapaApi.setOfflineMode(false);
+        // As posições não se pediram durante a manutenção.
+        Promise.resolve(mapaPronto).then(() => {
+          refreshLivePositions().finally(fetchAndApply);
+          startLoops();
+        });
+      },
+    });
   }
 
   // ─── GESTÃO DE LOOPS ─────────────────────────────────────────────────
@@ -529,16 +571,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (refreshBtn) {
     refreshBtn.addEventListener("click", () => fetchAndApply());
-  }
-  if (legendToggle && legendCard) {
-    legendToggle.addEventListener("click", () => {
-      legendCard.classList.toggle("hidden");
-    });
-  }
-  if (legendClose && legendCard) {
-    legendClose.addEventListener("click", () => {
-      legendCard.classList.add("hidden");
-    });
   }
 
   // ─── HASH CHANGE: permite navegar/partilhar links em runtime ────────

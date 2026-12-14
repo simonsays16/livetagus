@@ -46,6 +46,56 @@
     />
     <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 
+    <!-- Arranque do mapa: ligações e dados pedidos logo com o HTML, em vez
+         de esperarem pelos scripts (DOMContentLoaded) e pelo MapLibre.
+         As ligações cruzadas (API, tiles) ficam abertas para os primeiros
+         pedidos. Os dados têm de ter o MESMO endereço que o mapa pede
+         (mapa-config.js) e o crossorigin, para o fetch() aproveitar o
+         pré-carregamento em vez de pedir outra vez. -->
+    <link rel="preconnect" href="https://api.livetagus.pt" crossorigin />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <link
+      rel="preload"
+      href="/data/geojson/fertagus_line.geojson"
+      as="fetch"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/data/json/stops_ft.json"
+      as="fetch"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/data/json/fertagus_sentido_lisboa.json"
+      as="fetch"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/data/json/fertagus_sentido_margem.json"
+      as="fetch"
+      crossorigin
+    />
+    <!-- O estilo do fundo depende do tema; o media acerta no tema do sistema,
+         que é o que se usa por omissão (com outro escolhido nas Definições,
+         o mapa pede o certo como antes). -->
+    <link
+      rel="preload"
+      href="/data/map/escuro.json"
+      as="fetch"
+      crossorigin
+      media="(prefers-color-scheme: dark)"
+    />
+    <link
+      rel="preload"
+      href="/data/map/claro.json"
+      as="fetch"
+      crossorigin
+      media="(prefers-color-scheme: light)"
+    />
+
     <!-- Fonts -->
     <link
       rel="preload"
@@ -430,6 +480,11 @@
         #details-panel[data-state="station"] {
           height: 80dvh;
         }
+        /* Legenda e avisos (mapa-info.js): a altura do conteúdo, até 80% */
+        #details-panel[data-state="info"] {
+          height: auto;
+          max-height: 80dvh;
+        }
         #details-panel[data-state="closed"] {
           height: max(
             clamp(250px, 36dvh, 310px),
@@ -461,7 +516,8 @@
         }
         #details-panel[data-state="mini"],
         #details-panel[data-state="expanded"],
-        #details-panel[data-state="station"] {
+        #details-panel[data-state="station"],
+        #details-panel[data-state="info"] {
           /* Em desktop não há diferença de altura — o conteúdo decide */
           height: auto;
         }
@@ -767,29 +823,25 @@
          Estilos próprios (.lt-*) para não dependerem do build do Tailwind.
          ════════════════════════════════════════════════════════════════ */
 
-      /* Legenda elevada para não colidir com o botão de avisos */
-      #legend-card {
-        bottom: 8.5rem;
-      }
-
-      /* ── Botão flutuante de avisos (por cima da legenda) ───────────── */
+      /* ── Botão flutuante de avisos (canto inferior esquerdo) ──────── */
       .lt-alert-btn {
         position: absolute;
         left: 1rem;
-        bottom: 5rem;
+        bottom: 2rem;
         z-index: 10;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 42px;
-        height: 42px;
+        /* Redondo e com o vidro do zoom e do "i" do outro canto. */
+        width: 40px;
+        height: 40px;
         padding: 0;
-        border: 1px solid rgb(228 228 231);
-        background: rgba(255, 255, 255, 0.9);
-        -webkit-backdrop-filter: blur(4px);
-        backdrop-filter: blur(4px);
-        border-radius: 0.125rem;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        border: 1px solid rgba(228, 228, 231, 0.6);
+        background: rgba(255, 255, 255, 0.82);
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
+        border-radius: 9999px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
         color: rgb(63 63 70);
         cursor: pointer;
         transition:
@@ -800,9 +852,9 @@
           transform 0.15s ease;
       }
       html.dark .lt-alert-btn {
-        border-color: rgb(39 39 42);
-        background: rgba(9, 9, 11, 0.9);
-        color: rgb(212 212 216);
+        border-color: rgba(255, 255, 255, 0.08);
+        background: rgba(9, 9, 11, 0.8);
+        color: rgb(228 228 231);
       }
       .lt-alert-btn:hover {
         box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
@@ -859,133 +911,12 @@
       html.dark .lt-alert-badge {
         box-shadow: 0 0 0 2px #09090b;
       }
-
-      /* ── Popup de avisos ───────────────────────────────────────────── */
-      .lt-modal-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 60;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 1rem;
-        padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-        background: rgba(0, 0, 0, 0.45);
-        -webkit-backdrop-filter: blur(2px);
-        backdrop-filter: blur(2px);
-        opacity: 0;
-        transition: opacity 0.25s ease;
-      }
-      .lt-modal-backdrop.lt-open {
-        opacity: 1;
-      }
-      .lt-modal {
-        width: 100%;
-        max-width: 25rem;
-        max-height: min(80vh, 560px);
-        display: flex;
-        flex-direction: column;
-        background: #fff;
-        border: 1px solid rgb(228 228 231);
-        border-radius: 1rem;
-        box-shadow: 0 20px 60px -12px rgba(0, 0, 0, 0.4);
-        overflow: hidden;
-        opacity: 0;
-        transform: translateY(12px) scale(0.98);
-        transition:
-          transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1),
-          opacity 0.25s ease;
-      }
-      html.dark .lt-modal {
-        background: #09090b;
-        border-color: rgb(39 39 42);
-        box-shadow: 0 20px 60px -12px rgba(0, 0, 0, 0.7);
-      }
-      .lt-modal-backdrop.lt-open .lt-modal {
-        opacity: 1;
-        transform: none;
-      }
-      .lt-modal-head {
-        display: flex;
-        align-items: center;
-        gap: 0.625rem;
-        padding: 1rem 1.125rem;
-        border-bottom: 1px solid rgb(244 244 245);
-      }
-      html.dark .lt-modal-head {
-        border-color: rgb(24 24 27);
-      }
-      .lt-modal-head-icon {
-        display: inline-flex;
-      }
-      .lt-modal-head-icon svg {
-        width: 1.05rem;
-        height: 1.05rem;
-      }
-      .lt-tone-aviso {
-        color: #f59e0b;
-      }
-      .lt-tone-info {
-        color: #3b82f6;
-      }
-      .lt-modal-title {
-        font-size: 0.6875rem;
-        font-weight: 700;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-        color: #18181b;
-      }
-      html.dark .lt-modal-title {
-        color: #fff;
-      }
-      .lt-modal-close {
-        margin-left: auto;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 1.75rem;
-        height: 1.75rem;
-        border: 0;
-        border-radius: 999px;
-        background: transparent;
-        color: #a1a1aa;
-        cursor: pointer;
-        transition:
-          background 0.15s ease,
-          color 0.15s ease;
-      }
-      .lt-modal-close svg {
-        width: 0.85rem;
-        height: 0.85rem;
-      }
-      .lt-modal-close:hover {
-        background: rgba(0, 0, 0, 0.05);
-        color: #18181b;
-      }
-      html.dark .lt-modal-close:hover {
-        background: rgba(255, 255, 255, 0.06);
-        color: #fff;
-      }
-      .lt-modal-body {
-        position: relative;
-        flex: 1;
-        overflow-y: auto;
-        padding: 0.875rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.625rem;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(161, 161, 170, 0.25) transparent;
-        overscroll-behavior: contain;
-      }
-      .lt-modal-body::-webkit-scrollbar {
-        width: 4px;
-      }
-      .lt-modal-body::-webkit-scrollbar-thumb {
-        background: rgba(161, 161, 170, 0.25);
-        border-radius: 2px;
+      /* Só informações: número em azul (o tom das informações), não vermelho */
+      .lt-alert-badge--info {
+        background: #3b82f6;
       }
 
+      /* ── Itens do painel de avisos (mapa-info.js) ────────────────── */
       .lt-item {
         display: flex;
         gap: 0.75rem;
@@ -1100,55 +1031,6 @@
       }
       .lt-item--aviso .lt-item-action:hover {
         background: #d97706;
-      }
-
-      .lt-modal-foot {
-        display: none;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        padding: 0.5rem;
-        border-top: 1px solid rgb(244 244 245);
-      }
-      html.dark .lt-modal-foot {
-        border-color: rgb(24 24 27);
-      }
-      .lt-modal.lt-scrollable .lt-modal-foot {
-        display: flex;
-      }
-      .lt-nav-btn {
-        width: 2rem;
-        height: 2rem;
-        border-radius: 999px;
-        border: 1px solid rgb(228 228 231);
-        background: #fff;
-        color: #52525b;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition:
-          background 0.15s ease,
-          opacity 0.15s ease;
-      }
-      .lt-nav-btn svg {
-        width: 0.95rem;
-        height: 0.95rem;
-      }
-      .lt-nav-btn:hover {
-        background: rgba(0, 0, 0, 0.04);
-      }
-      html.dark .lt-nav-btn {
-        border-color: rgb(39 39 42);
-        background: rgba(24, 24, 27, 0.6);
-        color: #a1a1aa;
-      }
-      html.dark .lt-nav-btn:hover {
-        background: rgba(255, 255, 255, 0.05);
-      }
-      .lt-nav-btn:disabled {
-        opacity: 0.35;
-        cursor: default;
       }
 
       /* ── Overlay de manutenção ─────────────────────────────────────── */
@@ -1267,8 +1149,6 @@
         .lt-alert-btn.lt-state-aviso {
           animation: none !important;
         }
-        .lt-modal,
-        .lt-modal-backdrop,
         .lt-maint {
           transition: none !important;
         }
@@ -1301,7 +1181,7 @@
         right: calc(100% + 8px);
         bottom: 0;
         width: max-content;
-        /* Deixa livres os botões da esquerda (avisos e legenda, até ~66px):
+        /* Deixa livre o botão de avisos, à esquerda (até ~58px):
            com 100vw − 6rem, abaixo dos ~393px o balão passava por cima deles. */
         max-width: min(17rem, calc(100vw - 7.75rem));
         padding: 7px 10px;
@@ -1602,18 +1482,15 @@
         padding-right: max(0.75rem, env(safe-area-inset-right, 0px)) !important;
       }
 
-      /* Canto inferior esquerdo: legenda, avisos por cima, cartão por cima. */
-      #btn-legend {
-        bottom: var(--lt-gap-bottom) !important;
-        left: max(1rem, env(safe-area-inset-left, 0px)) !important;
-      }
+      /* Canto inferior esquerdo: avisos, alinhado em baixo com o "i". */
       #btn-alerts {
-        bottom: calc(var(--lt-gap-bottom) + 48px) !important;
-        left: max(1rem, env(safe-area-inset-left, 0px)) !important;
+        bottom: var(--lt-gap-bottom) !important;
+        left: max(0.75rem, env(safe-area-inset-left, 0px)) !important;
       }
-      #legend-card {
-        bottom: calc(var(--lt-gap-bottom) + 104px) !important;
-        max-width: calc(100vw - 2rem);
+      @media (min-width: 768px) {
+        #btn-alerts {
+          bottom: 2rem !important;
+        }
       }
 
       /* Canto inferior direito: zoom e "i", com o mesmo vidro e a mesma
@@ -1674,15 +1551,17 @@
       html.dark .maplibregl-ctrl-group .maplibregl-ctrl-icon {
         filter: invert(1);
       }
+      /* Na mesma coluna e com a mesma largura do zoom (40px + 1px de borda
+         de cada lado). */
       .maplibregl-ctrl-bottom-right .lt-info {
-        margin-right: calc(0.75rem + 5px);
+        margin-right: 0.75rem;
       }
       .lt-info-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 32px;
-        height: 32px;
+        width: 42px;
+        height: 42px;
         padding: 0;
         border-radius: 9999px;
         color: #3f3f46;
@@ -1745,131 +1624,16 @@
           contributors · Dados Fertagus · Infraestruturas de Portugal
         </div>
 
-        <!-- ─── BOTÃO DE AVISOS (por cima da legenda) ───────────────── -->
+        <!-- ─── BOTÃO DE AVISOS (canto inferior esquerdo) ───────────── -->
         <!-- Estado controlado por mapa-alerts.js:
-             laranja+aviso · preto/branco+"i" · escondido se não houver nada -->
+             laranja+aviso · preto/branco+"i" · escondido se não houver nada.
+             Abre o painel de avisos (mapa-info.js). -->
         <button
           id="btn-alerts"
           class="lt-alert-btn lt-hidden"
           aria-hidden="true"
           aria-label="Avisos"
         ></button>
-
-        <!-- ─── LEGENDA (canto inferior-esquerdo) ──────────────────── -->
-        <button
-          id="btn-legend"
-          class="absolute bottom-8 left-4 z-10 p-3 border border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-[#09090b]/90 backdrop-blur-sm rounded-sm shadow-sm hover:bg-white dark:hover:bg-[#09090b] transition-colors"
-          aria-label="Mostrar legenda"
-        >
-          <i
-            data-lucide="circle-question-mark"
-            class="w-4 h-4 text-zinc-700 dark:text-zinc-300"
-          ></i>
-        </button>
-
-        <div
-          id="legend-card"
-          class="hidden absolute bottom-20 left-4 z-10 w-64 p-5 border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur rounded-sm shadow-lg"
-        >
-          <div class="flex items-center justify-between mb-4">
-            <span
-              class="text-[9px] font-bold uppercase tracking-[0.3em] text-zinc-900 dark:text-white"
-            >
-              Legenda
-            </span>
-            <button
-              id="legend-close"
-              aria-label="Fechar"
-              class="text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-            >
-              <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-          <div class="space-y-3">
-            <div class="flex items-center gap-3">
-              <span
-                class="w-2 h-2 rounded-full bg-emerald-500"
-                style="box-shadow: 0 0 6px #10b981"
-              ></span>
-              <span
-                class="text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400"
-              >
-                A horas · até 2 min
-              </span>
-            </div>
-            <div class="flex items-center gap-3">
-              <span
-                class="w-2 h-2 rounded-full bg-amber-500"
-                style="box-shadow: 0 0 6px #f59e0b"
-              ></span>
-              <span
-                class="text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400"
-              >
-                Atraso de 3 a 9 min
-              </span>
-            </div>
-            <div class="flex items-center gap-3">
-              <span
-                class="w-2 h-2 rounded-full bg-red-500"
-                style="box-shadow: 0 0 6px #ef4444"
-              ></span>
-              <span
-                class="text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400"
-              >
-                Atraso de 10 min ou mais
-              </span>
-            </div>
-            <div class="flex items-center gap-3">
-              <span
-                class="w-2 h-2 rounded-full bg-orange-500 animate-pulse"
-                style="box-shadow: 0 0 6px #f97316"
-              ></span>
-              <span
-                class="text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400"
-              >
-                Possível perturbação
-              </span>
-            </div>
-            <div class="flex items-center gap-3">
-              <span
-                class="w-2 h-2 rounded-full bg-red-500 animate-pulse"
-                style="box-shadow: 0 0 6px #ef4444"
-              ></span>
-              <span
-                class="text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400"
-              >
-                Suprimido (a piscar)
-              </span>
-            </div>
-            <div class="flex items-center gap-3">
-              <svg
-                class="w-3 h-3"
-                style="margin: 0 -2px"
-                viewBox="0 0 24 24"
-                fill="#3b82f6"
-                stroke="white"
-                stroke-width="2"
-                stroke-linejoin="round"
-              >
-                <polygon points="6,3 21,12 6,21" />
-              </svg>
-              <span
-                class="text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400"
-              >
-                Direção de movimento
-              </span>
-            </div>
-          </div>
-          <div class="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-900">
-            <p
-              class="text-[9px] leading-relaxed text-zinc-500 dark:text-zinc-500 font-light"
-            >
-              A posição é estimada com base nos horários e dados em tempo real.
-              Toque no comboio para ver o atraso exato. Aproxime o zoom para ver
-              as carruagens, com a cor da lotação.
-            </p>
-          </div>
-        </div>
 
         <!-- ─── LOADING OVERLAY ────────────────────────────────────── -->
         <div
@@ -1939,6 +1703,7 @@
     <script src="/assets/js/map/mapa-station.js" defer></script>
     <script src="/assets/js/map/mapa-share.js" defer></script>
     <script src="/assets/js/map/mapa-alerts.js" defer></script>
+    <script src="/assets/js/map/mapa-info.js" defer></script>
     <script src="/assets/js/map/mapa-cm.js" defer></script>
     <script src="/assets/js/shared/paragens-guardadas.js" defer></script>
     <script src="/assets/js/map/mapa-guardadas.js" defer></script>
