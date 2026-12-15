@@ -627,7 +627,6 @@
     const dest = train && train.destino;
     let nome = num ? `Comboio ${num}` : "Comboio";
     if (dest) nome += ` para ${dest}`;
-    if (train && train.isSuppressed) nome += ", suprimido";
     return nome;
   }
 
@@ -1294,10 +1293,10 @@
     return MAPA.STATUS_COLORS[estadoDoAnel(train)] || MAPA.STATUS_COLORS.gray;
   }
 
+  // Pisca só a possível perturbação. Os suprimidos nunca chegam ao mapa
+  // (buildMapTrains, mapa-api.js), por isso não há "vermelho a piscar".
   function isPulsing(train) {
-    return (
-      train.dotStatus === "orange" || train.dotStatus === "red" || train.c === 2
-    );
+    return train.dotStatus === "orange" || train.c === 2;
   }
 
   function isAtRest(position) {

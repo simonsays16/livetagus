@@ -153,6 +153,18 @@
       .hero .hero-k + .hero-t {
         margin-top: 28px;
       }
+      /* título do index um pouco maior do que o .hero-t do swiss.css
+         (clamp(3.4rem, 13vw, 11.5rem)), ~+10% */
+      .hero .hero-t {
+        font-size: clamp(3.75rem, 14.3vw, 12.75rem);
+      }
+      /* telemóvel: o maior que deixa "Fertagus em" (5,5em) numa linha,
+         descontada a margem e a scrollbar-comboio (56px) */
+      @media (max-width: 767.98px) {
+        .hero .hero-t {
+          font-size: min(15.5vw, calc((100vw - 56px) / 5.5));
+        }
+      }
       /* com espaço ao lado de "Fertagus", a contagem sai do fluxo e fica à
          altura da primeira linha do título */
       @media (min-width: 640px) {
@@ -173,6 +185,60 @@
       }
       .hero .hero-k span:last-child {
         color: var(--fg);
+      }
+      /* abertura (régua → botões). Telemóvel e tablet: coluna que ocupa o
+         ecrã até aos botões, com o planeador logo a seguir, fora do ecrã.
+         --abre-top: distância do topo da página à régua (index.js).
+         Computador: display: contents, os filhos ficam na grelha. */
+      :where(.hero-abre) > * {
+        grid-column: 1 / -1;
+        min-width: 0;
+      }
+      /* Telemóvel: os botões ficam no fundo do primeiro ecrã e o vídeo da
+         ponte vem a seguir. Sem planeador no topo: o de baixo chega. */
+      @media (max-width: 899.98px) {
+        .hero {
+          padding-bottom: 40px;
+        }
+        .hero-abre {
+          display: flex;
+          flex-direction: column;
+          min-height: calc(100svh - var(--abre-top, 112px) - 24px);
+        }
+        .hero-abre .hero-cta {
+          margin-top: auto;
+          padding-top: 40px;
+        }
+        .hero-sb {
+          display: none;
+        }
+      }
+      /* Computador: a abertura ocupa o ecrã todo, com o conteúdo ao centro
+         (entre o menu e o fundo); o vídeo da ponte começa logo abaixo do
+         fundo do ecrã. --hero-top: onde começa o .hero (index.js; a barra
+         de avisos empurra-o). Se não couber, cresce. */
+      @media (min-width: 900px) {
+        .hero-abre {
+          display: contents;
+        }
+        .hero {
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          min-height: calc(100svh - var(--hero-top, 0px));
+          padding-bottom: 64px;
+        }
+        .hero > .sw {
+          width: 100%;
+        }
+        .lt-av:not([hidden]) + .hero {
+          padding-bottom: 48px;
+        }
+        /* em ecrãs baixos o título encolhe para a abertura caber (index.js
+           põe --hero-fs; nunca abaixo de 96px nem acima do normal) */
+        .hero .hero-t {
+          font-size: var(--hero-fs, clamp(3.75rem, 14.3vw, 12.75rem));
+        }
       }
       /* mini planeador no topo: o mesmo componente, só estações */
       .hero-sb {
@@ -537,65 +603,70 @@
       <!-- ===================== TOPO ===================== -->
       <section class="hero" data-estacao="Início">
         <div class="sw g">
-          <p class="hero-k">
-            <span class="live">
-              <i aria-hidden="true"></i>
-              <span data-hm-count>Em direto</span>
-            </span>
-          </p>
-          <h1 class="hero-t">
-            Fertagus
-            <br />
-            <span>em tempo real</span>
-          </h1>
-          <p class="hero-lead">
-            Com a
-            <b>LiveTagus</b>
-            podes seguir cada comboio da Fertagus no mapa, em tempo real, com
-            <b>estimativas de atraso</b>
-            .
-          </p>
+          <!-- abertura: da régua até aos botões ocupa o ecrã do telemóvel
+               (index.js mede --abre-top); no computador é display: contents
+               e os filhos entram na grelha como antes -->
+          <div class="hero-abre">
+            <p class="hero-k">
+              <span class="live">
+                <i aria-hidden="true"></i>
+                <span data-hm-count>Em direto</span>
+              </span>
+            </p>
+            <h1 class="hero-t">
+              Fertagus em
+              <br />
+              <span>tempo real</span>
+            </h1>
+            <p class="hero-lead">
+              Com a
+              <b>LiveTagus</b>
+              podes seguir cada comboio da Fertagus no mapa, em tempo real, com
+              <b>estimativas de atraso</b>
+              .
+            </p>
+            <div class="hero-cta">
+              <!-- Botão contextual (instalar / tempo real) — controlado pelo index.js -->
+              <button id="main-btn" class="btn hidden" type="button">
+                <span id="main-btn-text">Instalar WebApp</span>
+              </button>
+              <a class="btn ghost" href="/mapa">
+                Abrir mapa
+                <span class="seta" aria-hidden="true">→</span>
+              </a>
+            </div>
+            <div id="installing-msg" class="install hidden">
+              <p class="install-row">
+                <svg
+                  class="spin"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path d="M12 6v6l4 2"></path>
+                </svg>
+                A preparar instalação…
+              </p>
+              <p>
+                A aplicação vai aparecer no menu principal do telemóvel. Abre-a
+                por lá.
+              </p>
+            </div>
+            <div id="installed-msg" class="install hidden">
+              <p class="install-row">
+                <span class="ok" aria-hidden="true">✓</span>
+                Aplicação instalada. Acede pelo menu principal.
+              </p>
+            </div>
+          </div>
           <!-- mini planeador (planear-searchbar.js, data-compact): só
                De/Para; a data e a hora ficam no planeador de baixo -->
           <div class="hero-sb">
             <span class="it-k">Planear viagem</span>
             <div data-lt-searchbar data-compact="true"></div>
-          </div>
-          <div class="hero-cta">
-            <!-- Botão contextual (instalar / tempo real) — controlado pelo index.js -->
-            <button id="main-btn" class="btn hidden" type="button">
-              <span id="main-btn-text">Instalar WebApp</span>
-            </button>
-            <a class="btn ghost" href="/mapa">
-              Abrir mapa
-              <span class="seta" aria-hidden="true">→</span>
-            </a>
-          </div>
-          <div id="installing-msg" class="install hidden">
-            <p class="install-row">
-              <svg
-                class="spin"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10"></circle>
-                <path d="M12 6v6l4 2"></path>
-              </svg>
-              A preparar instalação…
-            </p>
-            <p>
-              A aplicação vai aparecer no menu principal do telemóvel. Abre-a
-              por lá.
-            </p>
-          </div>
-          <div id="installed-msg" class="install hidden">
-            <p class="install-row">
-              <span class="ok" aria-hidden="true">✓</span>
-              Aplicação instalada. Acede pelo menu principal.
-            </p>
           </div>
         </div>
       </section>

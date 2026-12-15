@@ -13,7 +13,7 @@
  *   contorno translúcido, círculos brancos, nomes em maiúsculas).
  * - Comboios com o marcador do mapa: disco, frente, seta pelo bearing e anel
  *   com a cor do atraso que vem nas posições (c): 0 verde · 1 amarelo ·
- *   2 laranja (perturbação) · 3 vermelho. Laranja e vermelho pulsam.
+ *   2 laranja (perturbação) · 3 vermelho. Só o laranja pulsa.
  * - Sem zoom/pan: tocar no mapa leva a /mapa.
  *
  * Também preenche [data-hm-count] com o número de comboios a circular. Se
@@ -243,7 +243,7 @@
     if (c === entry.c) return;
     entry.c = c;
     entry.el.style.setProperty("--ring", CFG.cores[c] || CFG.cinza);
-    entry.el.classList.toggle("pulse", c === 2 || c === 3);
+    entry.el.classList.toggle("pulse", c === 2); // só a possível perturbação
   }
 
   function glide(entry, target) {

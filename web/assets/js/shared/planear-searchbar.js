@@ -302,6 +302,11 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
       const alt = STATIONS.find((s) => s.key !== state.org);
       state.dst = alt ? alt.key : "roma_areeiro";
     }
+    // Hora e dia "livres": seguem o relógio até a pessoa os mudar. Assim a
+    // pesquisa usa a hora a que se carrega no botão, não a de abrir a página.
+    // Vindos do URL ou de data-* já não são livres.
+    let horaLivre = !(root.dataset.time || url.get("time"));
+    let diaLivre = !(root.dataset.date || url.get("date"));
 
     // ── HTML base ──
     root.classList.add("lt-sb");
@@ -474,6 +479,28 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
       timeInput.value = state.timeStr;
     }
 
+    // Acerta a hora/dia livres pelo relógio (só mexe no ecrã se mudou).
+    function seguirRelogio() {
+      if (horaLivre) {
+        const h = nowHM();
+        if (h !== state.timeStr) {
+          state.timeStr = h;
+          refreshTime();
+        }
+      }
+      if (diaLivre) {
+        const d = todayYMD();
+        if (d !== state.dateStr) {
+          state.dateStr = d;
+          refreshDayBadge();
+        }
+      }
+    }
+    setInterval(seguirRelogio, 15000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") seguirRelogio();
+    });
+
     // ── Emissão / Navegação ──
     let emitTimer = null;
     function detail(scroll) {
@@ -487,6 +514,7 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
       };
     }
     function emit(scroll) {
+      seguirRelogio(); // hora do momento em que se pesquisa
       const ev = new CustomEvent("lt:search", {
         detail: detail(scroll),
         cancelable: true,
@@ -541,11 +569,13 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
     });
 
     dayPrev.addEventListener("click", () => {
+      diaLivre = false;
       state.dateStr = shiftDay(state.dateStr, -1);
       refreshDayBadge();
       liveEmit();
     });
     dayNext.addEventListener("click", () => {
+      diaLivre = false;
       state.dateStr = shiftDay(state.dateStr, 1);
       refreshDayBadge();
       liveEmit();
@@ -560,6 +590,7 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
     if (HAS_PICKER) dayInput.addEventListener("click", openDay);
     dayInput.addEventListener("change", () => {
       if (dayInput.value) {
+        diaLivre = false;
         state.dateStr = clampYMD(dayInput.value);
         refreshDayBadge();
         liveEmit();
@@ -577,11 +608,13 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
       liveEmit();
     });
     $("time-minus").addEventListener("click", () => {
+      horaLivre = false;
       state.timeStr = shiftTime(state.timeStr, -10);
       refreshTime();
       liveEmit();
     });
     $("time-plus").addEventListener("click", () => {
+      horaLivre = false;
       state.timeStr = shiftTime(state.timeStr, 10);
       refreshTime();
       liveEmit();
@@ -594,6 +627,7 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
     if (HAS_PICKER) timeInput.addEventListener("click", openTime);
     timeInput.addEventListener("change", () => {
       if (timeInput.value) {
+        horaLivre = false;
         state.timeStr = timeInput.value;
         refreshTime();
         liveEmit();
@@ -603,6 +637,8 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
     const resetBtn = $("reset");
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
+        horaLivre = true; // "Agora": volta a seguir o relógio
+        diaLivre = true;
         state.dateStr = todayYMD();
         state.timeStr = nowHM();
         state.mode = "dep";

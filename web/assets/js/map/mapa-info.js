@@ -93,7 +93,6 @@
     { cor: "#f59e0b", txt: "Atraso de 3 a 9 min" },
     { cor: "#ef4444", txt: "Atraso de 10 min ou mais" },
     { cor: "#f97316", txt: "Possível perturbação", pisca: true },
-    { cor: "#ef4444", txt: "Suprimido (a piscar)", pisca: true },
   ];
   const SETA =
     '<svg viewBox="0 0 24 24" fill="#3b82f6" stroke="white" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><polygon points="6,3 21,12 6,21"/></svg>';

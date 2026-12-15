@@ -608,7 +608,7 @@
       <div class="flex flex-col">
         <span class="text-[11px] text-zinc-500 font-medium leading-none">${count} carruagens${occupancyPart}</span>
         <div class="mt-2 flex gap-[2px]">${blocks.join("")}</div>
-        ${occ != null ? `<span class="dp-note" style="margin-top:6px">Estimada, não em tempo real</span>` : ""}
+        ${occ != null ? `<span class="dp-note" style="margin-top:6px">Ocupação Estimada</span>` : ""}
       </div>`;
     }
 
