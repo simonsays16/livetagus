@@ -14,6 +14,12 @@
  *   scroll, como uma scrollbar normal. Só o comboio capta toques; o resto da
  *   página continua a fazer scroll normalmente.
  * - A seta inverte conforme a direção do scroll (baixo / cima / fundo).
+ * - ESTAÇÕES: cada elemento com data-estacao="Nome" vira uma paragem na
+ *   linha, no ponto onde o comboio fica quando essa secção chega ao topo.
+ *   Toque/clique leva lá; no computador o nome aparece ao passar por cima.
+ *   As já passadas ficam cheias, as que faltam ficam vazias.
+ * - Põe html.ltts-on (o swiss.css afasta o texto do comboio no telemóvel)
+ *   e começa abaixo da barra de avisos (avisos-linha.js), se houver.
  * ========================================================================== */
 (function () {
   "use strict";
@@ -36,6 +42,8 @@
     zIndex: 30,
     triggerSel: "#menu-trigger",
     footerSel: "#global-footer",
+    avisosSel: ".lt-av-bar", // barra fixa de avisos (avisos-linha.js)
+    stationSel: "[data-estacao]",
   };
 
   const doc = document.documentElement;
@@ -58,10 +66,12 @@
         --ltts-brand:${CFG.brand}; --ltts-glow:${CFG.glow};
         --ltts-bg:#fff; --ltts-halo:rgba(255,255,255,.85);
         --ltts-tie:rgba(9,9,11,.13); --ltts-line:rgba(9,9,11,.20);
+        --ltts-st:rgba(9,9,11,.55); --ltts-fg:#0a0a0a;
       }
       html.dark #ltts-root{
         --ltts-bg:#09090b; --ltts-halo:rgba(9,9,11,.85);
         --ltts-tie:rgba(255,255,255,.13); --ltts-line:rgba(255,255,255,.20);
+        --ltts-st:rgba(255,255,255,.55); --ltts-fg:#fafafa;
       }
       #ltts-root.is-ready{ opacity:1; }
 
@@ -115,8 +125,31 @@
       }
       .ltts-arrow svg{ width:100%; height:100%; display:block; }
 
+      /* estações (data-estacao) */
+      .ltts-st{
+        position:absolute; left:50%; top:0; z-index:0;
+        width:var(--st-size); height:var(--st-size); margin:0; padding:0;
+        border:2px solid var(--ltts-st); border-radius:50%;
+        background:var(--ltts-bg); cursor:pointer; pointer-events:auto;
+        font:inherit; color:inherit; -webkit-tap-highlight-color:transparent;
+        transition:background-color .15s, border-color .15s;
+      }
+      .ltts-st.is-past{ background:var(--ltts-brand); border-color:var(--ltts-brand); }
+      .ltts-st::before{ content:""; position:absolute; inset:-10px; border-radius:50%; }
+      .ltts-st-n{
+        position:absolute; right:calc(100% + 12px); top:50%;
+        transform:translate(4px,-50%); opacity:0; pointer-events:none;
+        padding:4px 8px; white-space:nowrap;
+        font-family:"Inter",sans-serif; font-size:14px; font-weight:600; line-height:1.2;
+        background:var(--ltts-bg); color:var(--ltts-fg); border:1px solid var(--ltts-line);
+        transition:opacity .15s, transform .15s;
+      }
+      .ltts-st:hover .ltts-st-n, .ltts-st:focus-visible .ltts-st-n{ opacity:1; transform:translate(0,-50%); }
+      .ltts-st:focus-visible{ outline:2px solid var(--ltts-brand); outline-offset:3px; }
+      .ltts-train{ z-index:1; }
+
       @media (prefers-reduced-motion: reduce){
-        #ltts-root, .ltts-arrow { transition:none; }
+        #ltts-root, .ltts-arrow, .ltts-st, .ltts-st-n { transition:none; }
       }
     `;
     document.head.appendChild(s);
@@ -253,9 +286,59 @@
     handle.addEventListener("pointercancel", end);
   }
 
+  /* ----------------------------- ESTAÇÕES --------------------------------- */
+  const reduceMotion = () =>
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Um botão por secção marcada. O alvo (scroll) é calculado em measure().
+  function buildStations() {
+    stations = [];
+    document.querySelectorAll(CFG.stationSel).forEach((el) => {
+      const nome = (el.getAttribute("data-estacao") || "").trim();
+      if (!nome) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ltts-st";
+      b.tabIndex = -1; // as secções já se alcançam pelo teclado
+      b.setAttribute("aria-label", "Ir para: " + nome);
+      const n = document.createElement("span");
+      n.className = "ltts-st-n";
+      n.textContent = nome;
+      b.appendChild(n);
+      const st = { el, b, alvo: 0, off: false };
+      b.addEventListener("click", () => {
+        window.scrollTo({
+          top: st.alvo,
+          behavior: reduceMotion() ? "auto" : "smooth",
+        });
+      });
+      root.appendChild(b);
+      stations.push(st);
+    });
+  }
+
+  // Onde a página tem de estar para a secção ficar logo abaixo do menu.
+  function measure() {
+    const max = Math.max(0, doc.scrollHeight - window.innerHeight);
+    const y = window.scrollY || doc.scrollTop || 0;
+    const topo = baseTop - CFG.gapTop;
+    stations.forEach((st) => {
+      // secção escondida (p.ex. noutro separador): a estação sai da linha
+      const r = st.el.getBoundingClientRect();
+      st.off = st.el.offsetParent === null || r.height === 0;
+      st.b.hidden = st.off;
+      // scroll-margin-top da secção: folga para barras fixas da página
+      const sm = parseFloat(getComputedStyle(st.el).scrollMarginTop) || 0;
+      const t = r.top + y - topo - sm;
+      st.alvo = Math.min(max, Math.max(0, Math.round(t)));
+    });
+  }
+
   /* ------------------------------ ESTADO ---------------------------------- */
   let root,
     train,
+    stations = [],
     mode = null, // 'desktop' | 'mobile'
     builtRailW = 0,
     baseTop = 0,
@@ -277,7 +360,18 @@
       ? header.getBoundingClientRect().bottom
       : trigger.getBoundingClientRect().bottom;
     if (lr.width === 0 && hb === 0) return null;
-    return { centerX: lr.left + lr.width / 2, headerBottom: hb };
+    return { centerX: lr.left + lr.width / 2, headerBottom: topo(hb) };
+  }
+
+  // Fundo do menu ou, se houver, da barra de avisos (fixa, encolhe no scroll).
+  function topo(hb) {
+    const av = document.querySelector(CFG.avisosSel);
+    // fixa: offsetParent é sempre null, por isso vê-se pelas caixas
+    if (av && av.getClientRects().length) {
+      const b = av.getBoundingClientRect().bottom;
+      if (b > hb) return b;
+    }
+    return hb;
   }
 
   function buildForMode(next) {
@@ -296,6 +390,8 @@
       train = buildTrain(CFG.trainSizeMobile, -10);
       root.appendChild(train);
     }
+    root.style.setProperty("--st-size", mode === "desktop" ? "12px" : "10px");
+    buildStations();
   }
 
   function ensureRailSVG(w) {
@@ -333,6 +429,7 @@
       root.style.right = `max(${CFG.mobileRightPx}px, env(safe-area-inset-right, 0px))`;
     }
     root.style.top = baseTop + "px";
+    measure();
     update();
   }
 
@@ -348,6 +445,17 @@
       return;
     }
 
+    // a barra de avisos encolhe ao descer: a linha acompanha
+    const hdr = document.querySelector(CFG.triggerSel);
+    const header = hdr && hdr.closest("header");
+    if (header) {
+      const t = topo(header.getBoundingClientRect().bottom) + CFG.gapTop;
+      if (Math.abs(t - baseTop) > 0.5) {
+        baseTop = t;
+        root.style.top = baseTop + "px";
+      }
+    }
+
     // fundo dinâmico: encolhe acima do footer (sem o sobrepor)
     let bottomY = window.innerHeight - CFG.gapBottom;
     const footer = document.querySelector(CFG.footerSel);
@@ -360,8 +468,17 @@
     root.style.height = trackH + "px";
 
     const progress = Math.min(1, Math.max(0, scrollTop / max));
-    const yPos = progress * Math.max(0, trackH - curTrainSize);
+    const span = Math.max(0, trackH - curTrainSize);
+    const yPos = progress * span;
     train.style.transform = `translate(-50%, ${yPos}px)`;
+
+    // estações: no ponto onde fica o centro do comboio quando lá chega
+    stations.forEach((st) => {
+      if (st.off) return;
+      const y = (st.alvo / max) * span + curTrainSize / 2;
+      st.b.style.transform = `translate(-50%, calc(${y}px - 50%))`;
+      st.b.classList.toggle("is-past", scrollTop >= st.alvo - 2);
+    });
 
     // seta: baixo por defeito; cima ao subir ou no fundo
     const atBottom = progress >= 0.992;
@@ -393,10 +510,24 @@
     root = document.createElement("div");
     root.id = "ltts-root";
     document.body.appendChild(root);
+    doc.classList.add("ltts-on");
 
     layout();
+    // a página muda de altura (mapa, pesquisa, avisos): refaz as estações
+    if (stations.length && "ResizeObserver" in window) {
+      let rT = null;
+      new ResizeObserver(() => {
+        clearTimeout(rT);
+        rT = setTimeout(layout, 150);
+      }).observe(document.body);
+    }
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", layout, { passive: true });
+    // a barra de avisos acaba de encolher depois do último scroll
+    document.addEventListener("transitionend", (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest(CFG.avisosSel)) onScroll();
+    });
     window.addEventListener(
       "orientationchange",
       () => setTimeout(layout, 120),

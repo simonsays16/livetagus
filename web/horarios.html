@@ -41,6 +41,7 @@
     <title>Horários Fertagus | LiveTagus</title>
 
     <link href="/assets/css/output.css" rel="stylesheet" />
+    <link href="/assets/css/swiss.css" rel="stylesheet" />
 
     <style>
       body {
@@ -235,53 +236,6 @@
         color: #000000;
       }
 
-      /* Legenda */
-      .hz-legend {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px 14px;
-        font-size: 11px;
-        font-weight: 500;
-        color: #71717a;
-        background: #fafafa;
-        border: 1px solid #f4f4f5;
-        border-radius: 0.5rem;
-        padding: 8px 12px;
-      }
-      .dark .hz-legend {
-        color: #a1a1aa;
-        background: rgba(255, 255, 255, 0.05);
-        border-color: transparent;
-      }
-      .hz-leg {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        white-space: nowrap;
-      }
-      .hz-leg .hz-badge {
-        width: 1rem;
-        height: 1rem;
-        font-size: 9px;
-      }
-      .hz-leg-sep {
-        width: 1px;
-        height: 14px;
-        background: #d4d4d8;
-      }
-      .dark .hz-leg-sep {
-        background: #3f3f46;
-      }
-      .hz-hint {
-        font-size: 11px;
-        color: #a1a1aa;
-        margin-top: -0.5rem;
-      }
-      .dark .hz-hint {
-        color: #71717a;
-      }
-
       /* ─── TELEMÓVEL ──────────────────────────────────────────────────
          14 estações não cabem: colunas estreitas para se verem 4–5 de
          cada vez em vez de 2, com o destino sempre fixo à esquerda. */
@@ -326,28 +280,383 @@
         }
       }
 
-      /* ─── PESQUISA DE VIAGENS ────────────────────────────────────────
-         Ocupa a largura da página (antes tinha uma segunda margem interior
-         por cima da da página). */
-      .hz-plan {
-        padding: 48px 0 40px;
+      /* ─── PÁGINA (Swiss) ─────────────────────────────────────────────
+         Tudo o que não é a tabela. Base em /assets/css/swiss.css. */
+      .hz {
+        flex-grow: 1;
+        padding: 112px 0 64px;
       }
-      .hz-plan .lt-section-title {
-        font-size: clamp(1.6rem, 4vw, 2.6rem);
-        font-weight: 300;
-        letter-spacing: -0.03em;
-        line-height: 1;
-        margin: 0 0 26px;
+      @media (min-width: 768px) {
+        .hz {
+          padding-top: 132px;
+        }
       }
-      .hz-plan .lt-section-title b {
+      .lt-av:not([hidden]) + .hz {
+        padding-top: 40px;
+      }
+      .hz-t {
+        margin: 32px 0 28px;
+        margin-left: -0.04em;
+        font-size: clamp(3rem, 9vw, 7rem);
+        font-weight: 750;
+        letter-spacing: -0.055em;
+        line-height: 0.88;
+      }
+
+      /* legenda: uma linha de texto, como uma nota de rodapé do quadro */
+      .hz-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 20px;
+        margin: 0 0 28px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--soft);
+      }
+      .hz-leg {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .hz-leg .hz-badge {
+        width: 1.1rem;
+        height: 1.1rem;
+        font-size: 10px;
+      }
+      .hz-leg-sep {
+        width: 1px;
+        height: 16px;
+        background: var(--hair);
+      }
+
+      /* sentido e dia: botões quadrados, o escolhido a preto (branco no
+         escuro). #hz-ctrl à frente para ganhar às classes que o
+         horarios.js põe e tira. */
+      #hz-ctrl {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px 24px;
+        padding-top: 12px;
+        border-top: 2px solid var(--fg);
+      }
+      #hz-ctrl .hz-seg {
+        display: flex;
+        width: 100%;
+      }
+      @media (min-width: 640px) {
+        #hz-ctrl .hz-seg {
+          width: auto;
+        }
+      }
+      #hz-ctrl .hz-btn {
+        flex: 1;
+        padding: 11px 16px;
+        border: 1px solid var(--fg);
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        color: var(--fg);
+        font-family: inherit;
+        font-size: 16px;
         font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
+      }
+      #hz-ctrl .hz-btn + .hz-btn {
+        margin-left: -1px;
+      }
+      #hz-ctrl .hz-btn:hover {
+        color: var(--accent);
+      }
+      #hz-ctrl .hz-btn[aria-pressed="true"] {
+        background: var(--fg);
+        color: var(--bg);
+      }
+      .hz #schedule-container {
+        margin-top: 16px;
+      }
+
+      /* descarregar PDF, por baixo da tabela (horarios-pdf.js) */
+      .hz-saida {
+        margin-top: 16px;
+      }
+      .hz-print {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border: 2px solid var(--fg);
+        background: transparent;
+        color: var(--fg);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          background-color 0.15s,
+          border-color 0.15s,
+          color 0.15s;
+      }
+      @media (hover: hover) {
+        .hz-print:hover {
+          background: var(--accent);
+          border-color: var(--accent);
+          color: #fff;
+        }
+      }
+      .hz-print svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+      }
+      .hz-print.is-cheio {
+        background: var(--fg);
+        color: var(--bg);
+      }
+      .hz-print:disabled {
+        opacity: 0.5;
+        cursor: progress;
+      }
+      /* símbolo da LiveTagus no papel: só aparece ao imprimir */
+      .hz-marca {
+        display: none;
+      }
+
+      .hz-plan {
+        margin-top: 96px;
+      }
+      .hz-info {
+        margin-top: 96px;
+      }
+      .hz-info .hz-info-p {
+        margin: 0;
+        max-width: 44em;
+        font-size: 16px;
+        line-height: 1.6;
+        color: var(--soft);
+      }
+      .hz-info .hz-info-p + .hz-info-p {
+        margin-top: 12px;
+      }
+      .hz-info .btn {
+        margin-top: 32px;
+      }
+
+      /* ─── IMPRESSÃO ──────────────────────────────────────────────────
+         Só a tabela, numa A4 deitada: sem menu, avisos, comboio,
+         planeador nem rodapé. Em cima: "Horários" e o símbolo da
+         LiveTagus; por baixo, a legenda e (à direita) o sentido e o dia
+         escolhidos. Colunas todas da mesma largura. Sempre em claro,
+         mesmo com o tema escuro ligado. */
+      @media print {
+        @page {
+          size: A4 landscape;
+          margin: 10mm;
+        }
+        #global-nav,
+        #global-footer,
+        #avisos,
+        .lt-av,
+        .lt-av-bar,
+        #ltts-root,
+        #loader,
+        .hz .hero-k,
+        .hz-saida,
+        .hz-plan,
+        .hz-info {
+          display: none !important;
+        }
+        html,
+        body {
+          background: #fff !important;
+          color: #000 !important;
+        }
+        .hz {
+          padding: 0 !important;
+        }
+        /* grelha de duas colunas: título | símbolo; legenda | escolha */
+        .hz .sw {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          column-gap: 8mm;
+          align-items: center;
+          max-width: none;
+          padding: 0 !important;
+        }
+        .hz .sw > * {
+          grid-column: 1 / -1;
+        }
+        .hz .sw > .hz-t {
+          grid-column: 1;
+          grid-row: 1;
+          margin: 0 0 3mm;
+          font-size: 28pt;
+          color: #000;
+        }
+        .hz .sw > .hz-marca {
+          grid-column: 2;
+          grid-row: 1;
+          justify-self: end;
+          display: inline-flex;
+          align-items: center;
+          gap: 2.5mm;
+          margin: 0 0 3mm;
+          font-size: 8pt;
+          font-weight: 500;
+          color: #71717a;
+          text-decoration: none;
+        }
+        /* o SVG tem margem à volta do desenho: maior, sem crescer a linha */
+        .hz-marca img {
+          width: auto;
+          height: 52pt;
+          margin: -12pt 0;
+        }
+        .hz .sw > .hz-legend {
+          grid-column: 1;
+          grid-row: 2;
+          margin: 0 0 3mm;
+          color: #000;
+        }
+        .hz .sw > #hz-ctrl {
+          grid-column: 2;
+          grid-row: 2;
+          justify-self: end;
+          flex-wrap: nowrap;
+          gap: 5mm;
+          margin: 0 0 3mm;
+          padding: 0;
+          border-top: 0;
+        }
+        #hz-ctrl .hz-seg {
+          width: auto;
+        }
+        #hz-ctrl .hz-btn:not([aria-pressed="true"]) {
+          display: none;
+        }
+        #hz-ctrl .hz-btn,
+        #hz-ctrl .hz-btn[aria-pressed="true"] {
+          flex: none;
+          padding: 0;
+          border: 0;
+          background: none !important;
+          color: #000 !important;
+          font-size: 12pt;
+        }
+        #table-wrapper {
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
+          border: 0 !important;
+          border-radius: 0;
+          background: #fff !important;
+        }
+        /* colunas iguais: a largura vem da página, não do texto */
+        .schedule-table {
+          width: 100% !important;
+          min-width: 0 !important;
+          table-layout: fixed;
+        }
+        .schedule-table thead {
+          display: table-header-group;
+        }
+        .schedule-table tr {
+          break-inside: avoid;
+        }
+        .schedule-table th,
+        .schedule-table td,
+        .dark .schedule-table th,
+        .dark .schedule-table td,
+        .schedule-table tbody tr:nth-child(odd) td,
+        .dark .schedule-table tbody tr:nth-child(odd) td {
+          padding: 1.5pt 1pt;
+          font-size: 8pt;
+          color: #000;
+          background: #fff !important;
+          border-color: #bbb !important;
+        }
+        .schedule-table thead th,
+        .schedule-table thead th.details-col,
+        .details-col {
+          position: static;
+          box-shadow: none !important;
+        }
+        .schedule-table thead th,
+        .dark .schedule-table thead th {
+          height: auto;
+          font-size: 7pt !important;
+          color: #000;
+          border-bottom: 1.5pt solid #000 !important;
+          overflow-wrap: anywhere;
+        }
+        .station-col,
+        .details-col,
+        .schedule-table th,
+        .schedule-table td {
+          width: auto !important;
+          min-width: 0 !important;
+          max-width: none !important;
+        }
+        /* destino: nome e carruagens sempre dentro da coluna */
+        .details-col .hz-dest {
+          font-size: 6.5pt;
+          letter-spacing: 0;
+        }
+        .details-col > div {
+          gap: 2pt;
+        }
+        .details-col .hz-badge {
+          flex: none;
+          width: 9pt;
+          height: 9pt;
+          font-size: 6pt;
+          border-radius: 1.5pt;
+        }
+        /* comboios para Coina a azul, como no ecrã */
+        .hz-coina,
+        .dark .hz-coina,
+        .schedule-table td.hz-coina,
+        .dark .schedule-table td.hz-coina,
+        .schedule-table tbody tr:nth-child(odd) td.hz-coina,
+        .dark .schedule-table tbody tr:nth-child(odd) td.hz-coina {
+          color: #1d4ed8;
+        }
+        .hz-setubal,
+        .dark .hz-setubal {
+          color: #000;
+        }
+        .hz-badge,
+        .dark .hz-badge {
+          border-color: #000;
+          color: #000;
+        }
+        .hz-badge.is-8,
+        .dark .hz-badge.is-8 {
+          background: #000;
+          color: #fff;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
       }
     </style>
 
     <script src="/assets/js/shared/menu.js" defer></script>
     <script src="/assets/js/shared/detalhes-comboio.js" defer></script>
     <script src="/assets/js/pages/horarios.js" defer></script>
+    <!-- PDF dos horários feito no telemóvel (sem bibliotecas) -->
+    <script src="/assets/js/pages/horarios-pdf.js" defer></script>
     <script src="/assets/js/shared/planear-searchbar.js" defer></script>
+    <!-- avisos da linha, colados ao menu (precisa do LTApi) -->
+    <script src="/assets/js/shared/api-v2.js" defer></script>
+    <script src="/assets/js/shared/avisos-linha.js" defer></script>
 
     <link
       rel="preload"
@@ -364,76 +673,50 @@
   >
     <div id="global-nav"></div>
 
-    <main class="flex-grow pt-24 pb-12 px-4 md:px-6">
-      <div class="max-w-7xl mx-auto space-y-6">
-        <div
-          class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-zinc-200 dark:border-white/10 pb-4"
-        >
-          <div class="space-y-1">
-            <span
-              class="inline-block py-0.5 px-2 border border-zinc-200 dark:border-white/10 rounded-full text-[10px] uppercase tracking-widest text-zinc-500"
-            >
-              Planeamento
-            </span>
-            <h1
-              class="text-3xl font-light tracking-tighter text-zinc-900 dark:text-white"
-            >
-              HORÁRIOS.
-            </h1>
-          </div>
+    <main class="hz">
+      <div class="sw">
+        <p class="hero-k"></p>
+        <h1 class="hz-t">Horários</h1>
+        <a class="hz-marca" href="https://livetagus.pt">
+          livetagus.pt
+          <img
+            src="/assets/img/logotransparente.svg"
+            alt=""
+            width="40"
+            height="40"
+          />
+        </a>
 
-          <div class="hz-legend" aria-label="Legenda">
-            <span class="hz-leg"><span class="hz-coina">Coina</span></span>
-            <span class="hz-leg"><span class="hz-setubal">Setúbal</span></span>
-            <span class="hz-leg-sep" aria-hidden="true"></span>
-            <span class="hz-leg">
-              <span class="hz-badge" aria-hidden="true">4</span>
-              4 carruagens
-            </span>
-            <span class="hz-leg">
-              <span class="hz-badge is-8" aria-hidden="true">8</span>
-              <span class="train-underline">8 carruagens</span>
-            </span>
-          </div>
+        <div class="hz-legend" aria-label="Legenda">
+          <span class="hz-leg"><span class="hz-coina">Coina</span></span>
+          <span class="hz-leg"><span class="hz-setubal">Setúbal</span></span>
+          <span class="hz-leg-sep" aria-hidden="true"></span>
+          <span class="hz-leg">
+            <span class="hz-badge" aria-hidden="true">4</span>
+            4 carruagens
+          </span>
+          <span class="hz-leg">
+            <span class="hz-badge is-8" aria-hidden="true">8</span>
+            <span class="train-underline">8 carruagens</span>
+          </span>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-4 justify-between">
-          <div
-            class="flex bg-zinc-100 dark:bg-white/5 rounded p-1 w-full sm:w-auto"
-          >
-            <button
-              id="btn-lisboa"
-              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all shadow-sm bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
-            >
+        <div id="hz-ctrl">
+          <div class="hz-seg" role="group" aria-label="Sentido">
+            <button id="btn-lisboa" class="hz-btn" aria-pressed="true">
               Para Lisboa
             </button>
-            <button
-              id="btn-margem"
-              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-            >
+            <button id="btn-margem" class="hz-btn" aria-pressed="false">
               Para Margem
             </button>
           </div>
-
-          <div
-            class="flex bg-zinc-100 dark:bg-white/5 rounded p-1 w-full sm:w-auto"
-          >
-            <button
-              id="btn-semana"
-              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all"
-            >
-              Dias Úteis
-            </button>
-            <button
-              id="btn-fimdesemana"
-              class="flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wide rounded transition-all"
-            >
-              Fim de Semana / Feriados
+          <div class="hz-seg" role="group" aria-label="Dia">
+            <button id="btn-semana" class="hz-btn">Dias úteis</button>
+            <button id="btn-fimdesemana" class="hz-btn">
+              Fim de semana / feriados
             </button>
           </div>
         </div>
-
-        <p class="hz-hint">Escolhe um comboio para ver o percurso completo.</p>
 
         <div id="schedule-container" class="relative">
           <div
@@ -457,43 +740,68 @@
           </div>
         </div>
 
-        <section class="hz-plan">
-          <h2 class="lt-section-title">
-            Planeia a tua
-            <b>viagem.</b>
-          </h2>
-          <div id="lt-searchbar"></div>
+        <!-- PDF da tabela: horarios-pdf.js faz o ficheiro (A4 deitada em
+             qualquer aparelho). Ctrl+P continua a usar o @media print acima. -->
+        <div class="hz-saida">
+          <button id="hz-pdf" class="hz-print is-cheio" type="button">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+            Descarregar PDF
+          </button>
+        </div>
+
+        <section class="sec hz-plan">
+          <div class="g">
+            <div class="sec-h">
+              <span class="sec-k">Trajetos</span>
+            </div>
+            <div class="sec-b">
+              <h2 class="sec-t">Planeia a tua viagem</h2>
+              <div id="lt-searchbar"></div>
+            </div>
+          </div>
         </section>
 
-        <div class="text-center">
-          <a
-            href="./app"
-            class="text-center mt-6 px-8 py-4 bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold uppercase tracking-widest hover:opacity-80 transition-opacity"
-          >
-            Ver em Tempo Real →
-          </a>
-
-          <h2
-            class="text-left text-xl mt-8 font-bold text-zinc-700 dark:text-zinc-300 mb-2"
-          >
-            Informação de Horários Fertagus
-          </h2>
-          <p
-            class="mb-2 text-left text-sm text-zinc-500 dark:text-zinc-400 opacity-60 max-w-7xl"
-          >
-            A tabela acima apresenta os horários de circulação dos comboios da
-            Fertagus, estabelecendo a ligação entre as estações de Lisboa
-            (Roma-Areeiro, Entrecampos, Sete Rios, Campolide) e a Margem Sul do
-            Tejo (Pragal, Corroios, Foros de Amora, Fogueteiro, Coina, Penalva,
-            Pinhal Novo, Venda do Alcaide, Palmela e Setúbal).
-            <br />
-            Os tempos apresentados estão separados por percursos para Coina e
-            Setúbal, com indicação do número de carruagens (4 ou 8) em dias
-            úteis, fins de semana e feriados.
-            <br />
-            Horários oficiais Fertagus. Sujeitos a alterações.
-          </p>
-        </div>
+        <section class="sec hz-info">
+          <div class="g">
+            <div class="sec-h">
+              <span class="sec-k">Sobre estes horários</span>
+            </div>
+            <div class="sec-b">
+              <h2 class="it-t">Informação de horários Fertagus</h2>
+              <p class="hz-info-p">
+                A tabela acima apresenta os horários de circulação dos comboios
+                da Fertagus, estabelecendo a ligação entre as estações de Lisboa
+                (Roma-Areeiro, Entrecampos, Sete Rios, Campolide) e a Margem Sul
+                do Tejo (Pragal, Corroios, Foros de Amora, Fogueteiro, Coina,
+                Penalva, Pinhal Novo, Venda do Alcaide, Palmela e Setúbal).
+              </p>
+              <p class="hz-info-p">
+                Os tempos apresentados estão separados por percursos para Coina
+                e Setúbal, com indicação do número de carruagens (4 ou 8) em
+                dias úteis, fins de semana e feriados.
+              </p>
+              <p class="hz-info-p">
+                Horários oficiais Fertagus. Sujeitos a alterações.
+              </p>
+              <a href="./mapa" class="btn"></a>
+                Ver em tempo real
+                <span class="seta" aria-hidden="true">→</span>
+              </a>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
 

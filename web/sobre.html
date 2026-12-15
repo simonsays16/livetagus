@@ -39,708 +39,813 @@
       crossorigin
     />
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="/assets/css/swiss.css" />
 
+    <!-- ============================================================
+         SOBRE · Swiss design. Base em /assets/css/swiss.css.
+         Uma coluna estreita de etiquetas à esquerda e o texto à
+         direita, como num manual; réguas em vez de cartões; sem
+         etiquetas minúsculas espaçadas nem números de secção (só há
+         números onde há ordem: passos e o percurso dos dados).
+         Ganchos do sobre.js mantidos: .tab-content + .hidden,
+         button[role=tab][data-tab], .tab-active/.tab-inactive,
+         [data-seg]/[data-seg-btn]/[data-seg-panel], data-sb-v2,
+         data-sb-stats, #sec-instalar, #sec-legenda, #sec-ocupacao.
+         ============================================================ -->
     <style>
-      /* Esconder scrollbar nas tabs para mobile */
-      .no-scrollbar::-webkit-scrollbar {
-        display: none;
+      .sb-pg {
+        flex-grow: 1;
+        padding: 112px 0 96px;
       }
-      .no-scrollbar {
-        -ms-overflow-style: none;
+      @media (min-width: 768px) {
+        .sb-pg {
+          padding-top: 132px;
+        }
+      }
+
+      /* ---------- CABEÇALHO ---------- */
+      .sb-h1 {
+        margin: 32px 0 48px;
+        margin-left: -0.05em;
+        font-size: clamp(3.2rem, 11vw, 9rem);
+        font-weight: 400;
+        letter-spacing: -0.06em;
+        line-height: 0.86;
+      }
+      .sb-h1 b {
+        font-weight: 750;
+      }
+
+      /* ---------- SEPARADORES ---------- */
+      /* Índice de texto, fixo por baixo do menu. O separador aberto fica a
+         preto com um traço azul por baixo. */
+      .sb-tabs {
+        position: sticky;
+        top: var(--nav-h, calc(69px + env(safe-area-inset-top, 0px)));
+        z-index: 20;
+        background: var(--bg);
+        border-bottom: 1px solid var(--hair);
+      }
+      .sb-tabs nav {
+        display: flex;
+        gap: 28px;
+        overflow-x: auto;
         scrollbar-width: none;
       }
-
-      /* Estilo da Tab Ativa */
-      .tab-active {
-        background-color: #18181b; /* zinc-900 */
-        color: white;
-        border-color: #18181b;
+      .sb-tabs nav::-webkit-scrollbar {
+        display: none;
       }
-      .dark .tab-active {
-        background-color: white;
-        color: black;
-        border-color: white;
-      }
-
-      /* Estilo da Tab Inativa */
-      .tab-inactive {
-        color: #71717a; /* zinc-500 */
-        border-color: transparent;
-      }
-      .tab-inactive:hover {
-        background-color: #f4f4f5; /* zinc-100 */
-        color: #18181b;
-      }
-      .dark .tab-inactive:hover {
-        background-color: rgba(255, 255, 255, 0.05);
-        color: white;
-      }
-
-      /* ─── Componentes desta página (prefixo sb-) ────────────────────────
-         Em CSS próprio para não depender de classes do Tailwind que o
-         output.css ainda não tenha. */
-      .sb-muted {
-        color: #71717a;
-      }
-      .dark .sb-muted {
-        color: #a1a1aa;
-      }
-      .sb-lead {
-        font-size: 1.125rem;
-        line-height: 1.65;
-        font-weight: 300;
-        color: #52525b;
-      }
-      .dark .sb-lead {
-        color: #a1a1aa;
-      }
-      .sb-lead strong {
-        font-weight: 600;
-        color: #18181b;
-      }
-      .dark .sb-lead strong {
-        color: #fff;
-      }
-      .sb-label {
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        color: #71717a;
-      }
-      .sb-h2 {
-        font-size: 1.25rem;
-        font-weight: 300;
-        letter-spacing: -0.01em;
-        color: #18181b;
-        margin: 0 0 0.75rem;
-      }
-      .dark .sb-h2 {
-        color: #fff;
-      }
-      .sb-p {
-        font-size: 0.875rem;
-        line-height: 1.6;
-        color: #52525b;
-      }
-      .dark .sb-p {
-        color: #a1a1aa;
-      }
-      .sb-p strong {
-        color: #18181b;
-        font-weight: 600;
-      }
-      .dark .sb-p strong {
-        color: #fff;
-      }
-      .sb-card {
-        border: 1px solid #e4e4e7;
-        border-radius: 0.5rem;
-        background: #fafafa;
-        padding: 1.25rem;
-      }
-      .dark .sb-card {
-        border-color: rgba(255, 255, 255, 0.08);
-        background: rgba(255, 255, 255, 0.03);
-      }
-      .sb-hr {
-        border: 0;
-        border-top: 1px solid #e4e4e7;
-        margin: 0;
-      }
-      .dark .sb-hr {
-        border-top-color: rgba(255, 255, 255, 0.1);
-      }
-
-      /* Destaque da versão 2 */
-      .sb-v2 {
+      .sb-tabs button {
         position: relative;
-        display: block;
-        overflow: hidden;
-        border-radius: 0.75rem;
-        padding: 1.5rem;
-        background: #18181b;
-        color: #fff;
-        text-decoration: none;
-        transition: transform 0.15s ease;
+        flex: none;
+        padding: 16px 0 14px;
+        background: none;
+        border: 0;
+        font: inherit;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--faint);
+        cursor: pointer;
+        transition: color 0.2s;
       }
-      .dark .sb-v2 {
-        background: #fff;
-        color: #09090b;
+      .sb-tabs button:hover {
+        color: var(--fg);
       }
-      .sb-v2::after {
+      .sb-tabs button[aria-selected="true"] {
+        color: var(--fg);
+      }
+      .sb-tabs button[aria-selected="true"]::after {
         content: "";
         position: absolute;
-        right: -60px;
-        top: -60px;
-        width: 220px;
-        height: 220px;
-        border-radius: 999px;
-        background: radial-gradient(
-          circle,
-          rgba(83, 128, 238, 0.55),
-          transparent 70%
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 3px;
+        background: var(--accent);
+      }
+
+      /* ---------- BLOCOS ---------- */
+      .tab-content {
+        padding-top: 56px;
+      }
+      /* etiqueta à esquerda, conteúdo à direita */
+      .sb-b {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px 24px;
+        padding: 18px 0 56px;
+        border-top: 2px solid var(--fg);
+        scroll-margin-top: calc(
+          var(--nav-h, calc(69px + env(safe-area-inset-top, 0px))) + 72px
         );
-        pointer-events: none;
       }
-      .sb-v2:hover {
-        transform: translateY(-2px);
+      @media (min-width: 900px) {
+        .sb-b {
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+        }
+        .sb-b > .sb-l {
+          grid-column: 1 / 4;
+        }
+        .sb-b > .sb-c {
+          grid-column: 4 / 13;
+        }
+        .sb-b > .sb-c.estreito {
+          grid-column: 4 / 11;
+        }
       }
-      .sb-v2:focus-visible {
-        outline: 2px solid rgb(59 130 246);
-        outline-offset: 3px;
+      .sb-l {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        line-height: 1.3;
       }
-      .sb-v2-t {
-        font-size: clamp(1.6rem, 5vw, 2.25rem);
-        font-weight: 300;
-        letter-spacing: -0.03em;
-        line-height: 1.05;
-        margin: 0.5rem 0 0.75rem;
+      .sb-c {
+        min-width: 0;
       }
-      .sb-v2-t b {
+      .sb-p {
+        margin: 0;
+        max-width: 40em;
+        font-size: 16px;
+        line-height: 1.6;
+        color: var(--soft);
+      }
+      .sb-p + .sb-p {
+        margin-top: 12px;
+      }
+      .sb-p strong,
+      .sb-p b {
+        color: var(--fg);
         font-weight: 600;
       }
-      .sb-v2-p {
-        font-size: 0.875rem;
-        line-height: 1.55;
-        opacity: 0.75;
-        max-width: 34rem;
+      .sb-p a,
+      .sb-a {
+        color: var(--fg);
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
       }
-      .sb-v2-cta {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        margin-top: 1.1rem;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
+      .sb-p a:hover,
+      .sb-a:hover {
+        color: var(--accent);
+      }
+      .sb-small {
+        font-size: 14px;
+        color: var(--faint);
+      }
+      .sb-acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      /* ---------- O PROJETO ---------- */
+      .sb-lead {
+        margin: 0 0 64px;
+        max-width: 30em;
+        font-size: 20px;
+        font-weight: 400;
+        letter-spacing: -0.01em;
+        line-height: 1.45;
+      }
+      .sb-lead strong {
+        font-weight: 650;
+      }
+
+      /* versão 2: bloco em negativo, a página toda clicável */
+      .sb-v2 {
+        display: grid;
+        gap: 20px 24px;
+        margin-bottom: 64px;
+        padding: 24px 24px 28px;
+        background: var(--fg);
+        color: var(--bg);
+        text-decoration: none;
+        transition: background-color 0.15s;
+      }
+      .sb-v2:hover {
+        background: var(--accent);
+        color: #fff;
+      }
+      @media (min-width: 900px) {
+        .sb-v2 {
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          padding: 32px 32px 36px;
+        }
+        .sb-v2 > .sb-v2-a {
+          grid-column: 1 / 7;
+        }
+        .sb-v2 > .sb-v2-b {
+          grid-column: 7 / 13;
+          align-self: end;
+        }
+      }
+      .sb-v2-k {
+        font-size: 14px;
+        font-weight: 600;
+        opacity: 0.7;
+      }
+      .sb-v2-t {
+        margin: 12px 0 0;
+        font-size: clamp(2.2rem, 5vw, 4rem);
+        font-weight: 400;
+        letter-spacing: -0.05em;
+        line-height: 0.92;
+      }
+      .sb-v2-t b {
+        font-weight: 750;
+      }
+      .sb-v2-p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.55;
+        opacity: 0.85;
       }
       .sb-v2-ops {
         display: flex;
         gap: 6px;
-        margin-top: 1rem;
-      }
-      .sb-v2-ops span {
-        width: 26px;
-        height: 26px;
-        border-radius: 999px;
-        background: #fff;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        margin-top: 18px;
       }
       .sb-v2-ops img {
-        width: 15px;
-        height: 15px;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
         object-fit: contain;
+        background: #fff;
       }
-      .dark .sb-v2-ops span {
-        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+      .sb-v2-cta {
+        display: inline-block;
+        margin-top: 18px;
+        font-size: 16px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
       }
 
-      /* Factos rápidos */
+      /* factos: termo grande à esquerda, texto à direita */
       .sb-facts {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.75rem;
+        margin: 0;
       }
-      @media (min-width: 768px) {
-        .sb-facts {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+      .sb-facts div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px 24px;
+        padding: 16px 0;
+        border-top: 1px solid var(--hair);
+      }
+      .sb-facts div:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      @media (min-width: 640px) {
+        .sb-facts div {
+          grid-template-columns: 11rem minmax(0, 1fr);
+          align-items: baseline;
         }
       }
-      .sb-fact-n {
-        font-size: 1.5rem;
-        font-weight: 300;
-        letter-spacing: -0.02em;
-        color: #18181b;
-        line-height: 1.1;
+      .sb-facts dt {
+        font-size: clamp(1.6rem, 3vw, 2.2rem);
+        font-weight: 750;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
       }
-      .dark .sb-fact-n {
-        color: #fff;
-      }
-      .sb-fact-t {
-        margin-top: 0.4rem;
-        font-size: 0.75rem;
-        line-height: 1.45;
-        color: #71717a;
+      .sb-facts dd {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--soft);
       }
 
-      /* Atalhos para as páginas */
+      /* por onde começar: linhas com seta */
       .sb-links {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.5rem;
-      }
-      @media (min-width: 768px) {
-        .sb-links {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
+        border-bottom: 1px solid var(--hair);
       }
       .sb-link {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        padding: 0.85rem 1rem;
-        border: 1px solid #e4e4e7;
-        border-radius: 0.5rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 24px;
+        padding: 14px 0;
+        border-top: 1px solid var(--hair);
+        color: inherit;
         text-decoration: none;
-        transition:
-          border-color 0.15s ease,
-          background-color 0.15s ease;
       }
-      .dark .sb-link {
-        border-color: rgba(255, 255, 255, 0.1);
+      .sb-link:first-child {
+        border-top: 0;
+        padding-top: 0;
       }
-      .sb-link:hover {
-        border-color: #18181b;
-      }
-      .dark .sb-link:hover {
-        border-color: #fff;
-        background: rgba(255, 255, 255, 0.03);
+      @media (min-width: 640px) {
+        .sb-link {
+          grid-template-columns: 10rem minmax(0, 1fr) auto;
+        }
       }
       .sb-link b {
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #18181b;
-      }
-      .dark .sb-link b {
-        color: #fff;
+        font-size: 16px;
+        font-weight: 650;
       }
       .sb-link span {
-        font-size: 0.72rem;
-        color: #71717a;
-        line-height: 1.4;
+        grid-row: 2;
+        font-size: 16px;
+        color: var(--soft);
+      }
+      @media (min-width: 640px) {
+        .sb-link span {
+          grid-row: auto;
+        }
+      }
+      .sb-link i {
+        grid-row: 1;
+        grid-column: -2;
+        font-style: normal;
+        font-weight: 600;
+        transition: transform 0.15s ease;
+      }
+      .sb-link b {
+        transition: color 0.15s;
+      }
+      .sb-link:hover b,
+      .sb-link:hover i {
+        color: var(--accent);
+      }
+      .sb-link:hover i,
+      .sb-link:focus-visible i {
+        transform: translateX(3px);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sb-link i {
+          transition: none;
+        }
       }
 
-      /* Seletor segmentado (sistema, legenda) */
+      /* suporte: o endereço é a imagem */
+      .sb-mail {
+        display: inline-block;
+        font-size: clamp(1.6rem, 4.6vw, 3.6rem);
+        font-weight: 750;
+        letter-spacing: -0.045em;
+        line-height: 1;
+        color: var(--fg);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+        transition: color 0.15s;
+      }
+      .sb-mail:hover {
+        color: var(--accent);
+      }
+      .sb-mail + .sb-p {
+        margin-top: 14px;
+      }
+
+      /* nota: o laranja só na etiqueta */
+      .sb-l.aviso {
+        color: #b45309;
+      }
+      html.dark .sb-l.aviso {
+        color: #f59e0b;
+      }
+
+      /* créditos */
+      .sb-cred {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--soft);
+      }
+      .sb-cred div + div {
+        margin-top: 14px;
+      }
+      .sb-cred dt {
+        font-weight: 600;
+        color: var(--fg);
+      }
+      .sb-cred dd {
+        margin: 2px 0 0;
+      }
+      .sb-cred a {
+        color: inherit;
+      }
+
+      /* ---------- GUIA ---------- */
+      /* seletor de duas ou três opções: caixas quadradas */
       .sb-seg {
         display: inline-flex;
-        gap: 2px;
-        padding: 3px;
-        border-radius: 999px;
-        background: #f4f4f5;
-        max-width: 100%;
-        overflow-x: auto;
-      }
-      .dark .sb-seg {
-        background: rgba(255, 255, 255, 0.06);
+        flex-wrap: wrap;
+        margin: 24px 0 28px;
       }
       .sb-seg button {
-        flex-shrink: 0;
-        padding: 0.45rem 0.95rem;
-        border-radius: 999px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        color: #71717a;
+        padding: 10px 16px;
+        border: 1px solid var(--fg);
         background: transparent;
-        border: 0;
+        color: var(--fg);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
         cursor: pointer;
         transition:
-          background-color 0.15s ease,
-          color 0.15s ease;
+          background-color 0.15s,
+          color 0.15s;
+      }
+      .sb-seg button + button {
+        margin-left: -1px;
       }
       .sb-seg button[aria-pressed="true"] {
-        background: #fff;
-        color: #18181b;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+        background: var(--fg);
+        color: var(--bg);
       }
-      .dark .sb-seg button[aria-pressed="true"] {
-        background: #27272a;
-        color: #fff;
-      }
-      .sb-seg button:focus-visible {
-        outline: 2px solid rgb(59 130 246);
-        outline-offset: 1px;
-      }
-      [data-seg-panel][hidden] {
-        display: none !important;
+      .sb-seg button:hover:not([aria-pressed="true"]) {
+        color: var(--accent);
       }
 
+      [data-seg-panel][hidden] {
+        display: none;
+      }
+
+      /* passos: números grandes, uma coluna cada */
       .sb-steps {
-        counter-reset: sb;
-        list-style: none;
+        display: grid;
+        gap: 20px 24px;
         margin: 0;
         padding: 0;
-        display: grid;
-        gap: 0.65rem;
+        list-style: none;
+        counter-reset: passo;
+      }
+      @media (min-width: 640px) {
+        .sb-steps {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
       }
       .sb-steps li {
-        counter-increment: sb;
-        display: flex;
-        gap: 0.75rem;
-        align-items: flex-start;
-        font-size: 0.85rem;
+        counter-increment: passo;
+        padding-top: 10px;
+        border-top: 1px solid var(--fg);
+        font-size: 16px;
         line-height: 1.5;
-        color: #52525b;
-      }
-      .dark .sb-steps li {
-        color: #a1a1aa;
+        color: var(--soft);
       }
       .sb-steps li::before {
-        content: counter(sb);
-        flex-shrink: 0;
-        width: 1.5rem;
-        height: 1.5rem;
-        border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.7rem;
-        font-weight: 700;
-        background: #f4f4f5;
-        color: #18181b;
-      }
-      .dark .sb-steps li::before {
-        background: #27272a;
-        color: #fff;
+        content: counter(passo);
+        display: block;
+        margin-bottom: 10px;
+        font-size: 3rem;
+        font-weight: 750;
+        letter-spacing: -0.05em;
+        line-height: 0.9;
+        color: var(--fg);
       }
       .sb-steps strong {
-        color: #18181b;
+        color: var(--fg);
+        font-weight: 600;
       }
-      .dark .sb-steps strong {
-        color: #fff;
+      .sb-steps + .sb-p {
+        margin-top: 24px;
       }
 
-      /* Acordeão */
+      /* acordeões: linhas com + que roda para × */
       .sb-acc {
-        border-top: 1px solid #e4e4e7;
-      }
-      .dark .sb-acc {
-        border-top-color: rgba(255, 255, 255, 0.1);
+        border-bottom: 1px solid var(--hair);
       }
       .sb-acc details {
-        border-bottom: 1px solid #e4e4e7;
+        border-top: 1px solid var(--hair);
       }
-      .dark .sb-acc details {
-        border-bottom-color: rgba(255, 255, 255, 0.1);
+      .sb-acc details:first-child {
+        border-top: 0;
       }
       .sb-acc summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: 2px 24px;
+        padding: 14px 0;
         list-style: none;
         cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 1rem 0.1rem;
-        font-size: 0.95rem;
-        font-weight: 500;
-        color: #18181b;
       }
-      .dark .sb-acc summary {
-        color: #fff;
+      .sb-acc details:first-child summary {
+        padding-top: 0;
       }
       .sb-acc summary::-webkit-details-marker {
         display: none;
       }
-      .sb-acc summary:focus-visible {
-        outline: 2px solid rgb(59 130 246);
-        outline-offset: 2px;
-        border-radius: 4px;
+      .sb-acc summary::after {
+        content: "+";
+        grid-row: 1;
+        grid-column: 2;
+        font-size: 22px;
+        font-weight: 400;
+        line-height: 1;
+        transition: transform 0.15s;
+      }
+      .sb-acc details[open] summary::after {
+        transform: rotate(45deg);
+      }
+      .sb-acc summary b {
+        font-size: 16px;
+        font-weight: 650;
       }
       .sb-acc summary small {
-        display: block;
-        margin-top: 0.15rem;
-        font-size: 0.75rem;
-        font-weight: 400;
-        color: #71717a;
+        grid-column: 1;
+        font-size: 14px;
+        color: var(--faint);
       }
-      .sb-chev {
-        flex-shrink: 0;
-        width: 18px;
-        height: 18px;
-        color: #a1a1aa;
-        transition: transform 0.2s ease;
+      @media (min-width: 640px) {
+        .sb-acc summary.com-desc {
+          grid-template-columns: 13rem minmax(0, 1fr) auto;
+        }
+        .sb-acc summary.com-desc small {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        .sb-acc summary.com-desc::after {
+          grid-column: 3;
+        }
       }
-      .sb-acc details[open] .sb-chev {
-        transform: rotate(180deg);
+      .sb-acc summary:hover b {
+        color: var(--accent);
       }
       .sb-acc-body {
-        padding: 0 0.1rem 1.1rem;
+        padding: 0 0 20px;
+      }
+      @media (min-width: 640px) {
+        .sb-acc-body.recuado {
+          padding-left: calc(13rem + 24px);
+        }
       }
       .sb-acc-body ul {
         margin: 0;
-        padding-left: 1.1rem;
-        display: grid;
-        gap: 0.45rem;
-        list-style: disc;
+        padding: 0;
+        list-style: none;
       }
       .sb-acc-body li {
-        font-size: 0.85rem;
+        position: relative;
+        padding: 6px 0 6px 18px;
+        font-size: 16px;
         line-height: 1.55;
-        color: #52525b;
+        color: var(--soft);
       }
-      .dark .sb-acc-body li {
-        color: #a1a1aa;
+      .sb-acc-body li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 1em;
+        width: 8px;
+        height: 2px;
+        background: var(--fg);
       }
-      .sb-acc-body li strong,
-      .sb-acc-body p strong {
-        color: #18181b;
+      .sb-acc-body strong {
+        color: var(--fg);
         font-weight: 600;
       }
-      .dark .sb-acc-body li strong,
-      .dark .sb-acc-body p strong {
-        color: #fff;
-      }
-      .sb-acc-body a,
-      .sb-inline-link {
-        color: inherit;
-        text-decoration: underline;
-        text-underline-offset: 2px;
+      .sb-acc-body a {
+        color: var(--fg);
+        font-weight: 600;
       }
 
-      /* Legenda */
+      /* legenda */
       .sb-leg {
-        display: grid;
-        gap: 0.5rem;
+        border-bottom: 1px solid var(--hair);
       }
       .sb-leg-row {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.9rem;
-        padding: 0.8rem 0.9rem;
-        border-radius: 0.5rem;
-        border: 1px solid #e4e4e7;
-        background: #fafafa;
+        display: grid;
+        grid-template-columns: 3.25rem minmax(0, 1fr);
+        align-items: baseline;
+        gap: 2px 16px;
+        padding: 14px 0;
+        border-top: 1px solid var(--hair);
       }
-      .dark .sb-leg-row {
-        border-color: #27272a;
-        background: #18181b;
+      .sb-leg-row:first-child {
+        border-top: 0;
+        padding-top: 0;
       }
-      .sb-dot {
-        flex-shrink: 0;
-        width: 0.75rem;
-        height: 0.75rem;
-        margin-top: 0.3rem;
-        border-radius: 999px;
-        background: var(--c);
-        box-shadow: 0 0 8px var(--c);
+      @media (min-width: 640px) {
+        .sb-leg-row {
+          grid-template-columns: 3.25rem 15rem minmax(0, 1fr);
+        }
       }
-      .sb-dot.is-flat {
-        box-shadow: none;
+      .sb-leg-row > :first-child {
+        grid-row: span 2;
+        align-self: start;
+      }
+      @media (min-width: 640px) {
+        .sb-leg-row > :first-child {
+          grid-row: auto;
+        }
       }
       .sb-leg-t {
-        font-size: 0.875rem;
-        font-weight: 700;
-        color: #18181b;
-      }
-      .dark .sb-leg-t {
-        color: #fff;
+        margin: 0;
+        font-size: 16px;
+        font-weight: 650;
       }
       .sb-leg-d {
-        margin-top: 0.15rem;
-        font-size: 0.75rem;
+        margin: 0;
+        font-size: 14px;
         line-height: 1.5;
-        color: #71717a;
+        color: var(--soft);
+      }
+      .sb-dot {
+        display: block;
+        width: 16px;
+        height: 16px;
+        margin-top: 2px;
+        border-radius: 50%;
+        border: 3px solid var(--c);
+      }
+      .sb-dot.is-flat {
+        background: var(--c);
       }
       .sb-bars {
-        flex-shrink: 0;
         display: flex;
-        gap: 2px;
-        width: 3.25rem;
-        margin-top: 0.45rem;
+        gap: 3px;
+        margin-top: 4px;
       }
       .sb-bars i {
-        flex: 1;
-        height: 6px;
+        width: 8px;
+        height: 14px;
         background: var(--c);
       }
       .sb-bars i.off {
-        background: rgba(161, 161, 170, 0.25);
+        background: var(--track);
+      }
+      .sb-pct {
+        font-size: 20px;
+        font-weight: 750;
+      }
+      .sb-leg .sb-p {
+        padding: 16px 0 0;
+        border-top: 1px solid var(--hair);
       }
 
-      .sb-note {
-        padding: 0.9rem 1rem;
-        border-left: 4px solid #3b82f6;
-        border-radius: 0 0.35rem 0.35rem 0;
-        background: rgba(59, 130, 246, 0.06);
-        font-size: 0.85rem;
-        line-height: 1.55;
-        color: #1e3a8a;
+      /* ---------- DEFINIÇÕES ---------- */
+      .sb-def dl {
+        margin: 0;
       }
-      .dark .sb-note {
-        background: rgba(59, 130, 246, 0.08);
-        color: #dbeafe;
-      }
-      .sb-note.is-amber {
-        border-left-color: #f59e0b;
-        background: rgba(245, 158, 11, 0.07);
-        color: #78350f;
-      }
-      .dark .sb-note.is-amber {
-        color: #fef3c7;
-      }
-
-      /* Definições */
-      .sb-defs {
+      .sb-def dl div {
         display: grid;
-        gap: 0.75rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px 24px;
+        padding: 12px 0;
+        border-top: 1px solid var(--hair);
       }
-      @media (min-width: 768px) {
-        .sb-defs {
+      .sb-def dl div:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      @media (min-width: 640px) {
+        .sb-def dl div {
+          grid-template-columns: 15rem minmax(0, 1fr);
+        }
+      }
+      .sb-def dt {
+        font-size: 16px;
+        font-weight: 650;
+      }
+      .sb-def dd {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--soft);
+      }
+      .sb-def .btn {
+        margin-top: 20px;
+      }
+      .sb-l-grande {
+        font-size: clamp(1.6rem, 3vw, 2.2rem);
+        font-weight: 750;
+        letter-spacing: -0.04em;
+        line-height: 1;
+      }
+
+      /* ---------- BASTIDORES ---------- */
+      .sb-h2 {
+        margin: 0 0 12px;
+        font-size: clamp(1.8rem, 4vw, 3rem);
+        font-weight: 750;
+        letter-spacing: -0.045em;
+        line-height: 1;
+      }
+      /* o percurso dos dados, desenhado como uma linha com três estações */
+      .sb-flow {
+        display: grid;
+        gap: 28px 24px;
+        margin: 40px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      @media (min-width: 900px) {
+        .sb-flow {
           grid-template-columns: repeat(3, minmax(0, 1fr));
         }
       }
-      .sb-def {
-        display: flex;
-        flex-direction: column;
-      }
-      .sb-def ul {
-        margin: 0.75rem 0 1rem;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        gap: 0.6rem;
-        flex: 1;
-        align-content: start;
-      }
-      .sb-def li {
-        font-size: 0.8rem;
-        line-height: 1.45;
-        color: #71717a;
-      }
-      .sb-def li b {
-        display: block;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #18181b;
-      }
-      .dark .sb-def li b {
-        color: #fff;
-      }
-      .sb-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        padding: 0.7rem 1rem;
-        border-radius: 0.35rem;
-        border: 1px solid #18181b;
-        background: transparent;
-        color: #18181b;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        cursor: pointer;
-        text-decoration: none;
-        transition:
-          background-color 0.15s ease,
-          color 0.15s ease;
-      }
-      .dark .sb-btn {
-        border-color: #fff;
-        color: #fff;
-      }
-      .sb-btn:hover {
-        background: #18181b;
-        color: #fff;
-      }
-      .dark .sb-btn:hover {
-        background: #fff;
-        color: #000;
-      }
-      .sb-btn.is-solid {
-        background: #18181b;
-        color: #fff;
-      }
-      .dark .sb-btn.is-solid {
-        background: #fff;
-        color: #000;
-      }
-      .sb-btn.is-solid:hover {
-        opacity: 0.85;
-      }
-      .sb-btn:focus-visible {
-        outline: 2px solid rgb(59 130 246);
-        outline-offset: 2px;
-      }
-
-      /* Bastidores: percurso dos dados */
-      .sb-flow {
+      .sb-flow li {
         position: relative;
-        margin-left: 0.5rem;
-        padding-left: 2rem;
-        border-left: 1px solid #e4e4e7;
-        display: grid;
-        gap: 1.75rem;
+        padding-left: 28px;
       }
-      .dark .sb-flow {
-        border-left-color: #27272a;
-      }
-      .sb-flow > div {
-        position: relative;
-      }
-      .sb-flow > div::before {
+      .sb-flow li::before {
         content: "";
         position: absolute;
-        left: calc(-2rem - 8px);
-        top: 0.1rem;
-        width: 16px;
-        height: 16px;
-        border-radius: 999px;
-        background: var(--c, #d4d4d8);
-        border: 4px solid #fff;
+        left: 5px;
+        top: 6px;
+        bottom: -34px;
+        width: 2px;
+        background: var(--fg);
       }
-      .dark .sb-flow > div::before {
-        border-color: #09090b;
+      .sb-flow li:last-child::before {
+        display: none;
       }
-      .sb-flow h4 {
-        margin: 0;
-        font-size: 0.8rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #18181b;
+      .sb-flow li::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--bg);
+        border: 2px solid var(--fg);
       }
-      .dark .sb-flow h4 {
-        color: #fff;
+      .sb-flow li:last-child::after {
+        background: var(--accent);
+        border-color: var(--accent);
       }
-      .sb-stack {
-        display: grid;
-        gap: 0.75rem;
-      }
-      @media (min-width: 768px) {
-        .sb-stack {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+      @media (min-width: 900px) {
+        .sb-flow li {
+          padding: 28px 0 0;
+        }
+        .sb-flow li::before {
+          left: 6px;
+          right: -30px;
+          top: 5px;
+          bottom: auto;
+          width: auto;
+          height: 2px;
         }
       }
-      .sb-mono {
-        font-family:
-          "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      .sb-flow h3 {
+        margin: 0 0 6px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .sb-flow p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.55;
+        color: var(--soft);
+      }
+      .sb-stack {
+        margin: 0;
+      }
+      .sb-stack div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px 24px;
+        padding: 14px 0;
+        border-top: 1px solid var(--hair);
+      }
+      .sb-stack div:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      @media (min-width: 640px) {
+        .sb-stack div {
+          grid-template-columns: 10rem 16rem minmax(0, 1fr);
+        }
+      }
+      .sb-stack dt {
+        font-size: 14px;
+        color: var(--faint);
+      }
+      .sb-stack dd {
+        margin: 0;
+        font-size: 16px;
+        color: var(--soft);
+      }
+      .sb-stack dd.forte {
+        font-weight: 650;
+        color: var(--fg);
+      }
+      .sb-stack + .sb-p {
+        margin-top: 20px;
       }
       .sb-tlinks {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.5rem 1.25rem;
+        gap: 12px 28px;
+        margin-top: 28px;
+        font-size: 16px;
+        font-weight: 600;
       }
       .sb-tlinks a {
-        font-size: 10px;
-        letter-spacing: 0.06em;
+        color: var(--fg);
         text-decoration: none;
-        border-bottom: 1px solid #d4d4d8;
-        color: #52525b;
-      }
-      .dark .sb-tlinks a {
-        border-bottom-color: #3f3f46;
-        color: #a1a1aa;
+        transition: color 0.15s;
       }
       .sb-tlinks a:hover {
-        color: #000;
+        color: var(--accent);
       }
-      .dark .sb-tlinks a:hover {
-        color: #fff;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .sb-v2,
-        .sb-chev,
-        .sb-link,
-        .sb-seg button {
-          transition: none;
-        }
+      /* estações da scrollbar-comboio: a secção fica abaixo dos separadores */
+      .sb-b[data-estacao] {
+        scroll-margin-top: 72px;
       }
     </style>
   </head>
@@ -750,35 +855,24 @@
   >
     <div id="global-nav"></div>
 
-    <main class="flex-grow pt-24 pb-20 px-4 md:px-6">
-      <div class="max-w-4xl mx-auto space-y-8">
-        <section class="space-y-4 text-center md:text-left animate-fade-in">
-          <span
-            class="inline-block py-1 px-3 border border-zinc-200 dark:border-white/10 rounded-full text-[10px] uppercase tracking-widest text-zinc-500 backdrop-blur-sm"
-          >
-            Centro de Informação
-          </span>
-          <h1
-            class="text-4xl md:text-6xl font-light tracking-tighter text-zinc-900 dark:text-white"
-          >
-            A
-            <span class="font-semibold">LIVETAGUS</span>
-            .
-          </h1>
-        </section>
+    <main class="sb-pg">
+      <div class="sw">
+        <p class="hero-k">
+          <span>Centro de Informação</span>
+        </p>
+        <h1 class="sb-h1">
+          A
+          <b>LIVETAGUS.</b>
+        </h1>
+      </div>
 
-        <div
-          class="sticky rounded-b-3xl top-[60px] z-30 bg-white/60 dark:bg-[#09090b]/60 backdrop-blur-md py-4 -mx-4 px-4 md:mx-0 md:px-0 border-b border-zinc-200 dark:border-white/10"
-        >
-          <nav
-            class="flex space-x-2 px-4 overflow-x-auto no-scrollbar"
-            role="tablist"
-            aria-label="Secções de Informação"
-          >
+      <div class="sb-tabs">
+        <div class="sw">
+          <nav role="tablist" aria-label="Secções de Informação">
             <button
               id="tab-btn-geral"
               data-tab="geral"
-              class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-active"
+              class="tab-active"
               role="tab"
               aria-selected="true"
               aria-controls="content-geral"
@@ -788,7 +882,7 @@
             <button
               id="tab-btn-ajuda"
               data-tab="ajuda"
-              class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-inactive"
+              class="tab-inactive"
               role="tab"
               aria-selected="false"
               aria-controls="content-ajuda"
@@ -798,7 +892,7 @@
             <button
               id="tab-btn-definicoes"
               data-tab="definicoes"
-              class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-inactive"
+              class="tab-inactive"
               role="tab"
               aria-selected="false"
               aria-controls="content-definicoes"
@@ -808,7 +902,7 @@
             <button
               id="tab-btn-tech"
               data-tab="tech"
-              class="px-5 py-2.5 text-sm font-medium rounded-full border transition-all whitespace-nowrap tab-inactive"
+              class="tab-inactive"
               role="tab"
               aria-selected="false"
               aria-controls="content-tech"
@@ -817,173 +911,178 @@
             </button>
           </nav>
         </div>
+      </div>
 
-        <div class="min-h-[50vh] relative">
-          <!-- ═══ O PROJETO ═══════════════════════════════════════════════ -->
-          <div
-            id="content-geral"
-            class="tab-content animate-fade-in space-y-10"
-            role="tabpanel"
-            aria-labelledby="tab-btn-geral"
-          >
-            <p class="sb-lead">
-              A LiveTagus é uma iniciativa independente, feita por um passageiro
-              da Fertagus para tornar a viagem de todos os dias mais previsível:
-              onde estão os comboios, a que horas passam e com que transportes
-              há ligação em cada estação. É um projeto sem fins lucrativos,
-              <strong>Open Source</strong>
-              e sem rastreio pessoal.
-            </p>
+      <div class="sw">
+        <!-- ═══ O PROJETO ═══════════════════════════════════════════════ -->
+        <div
+          id="content-geral"
+          class="tab-content"
+          role="tabpanel"
+          aria-labelledby="tab-btn-geral"
+        >
+          <p class="sb-lead">
+            A LiveTagus é uma iniciativa independente, feita por um estudante
+            universitário que usa a Fertagus todos os dias, para tornar a viagem
+            mais previsível: onde estão os comboios, a que horas passam e com
+            que transportes há ligação em cada estação. É um projeto sem fins
+            lucrativos,
+            <strong>Open Source</strong>
+            e sem rastreio pessoal.
+          </p>
 
-            <a href="/v2" class="sb-v2" data-sb-v2>
-              <span class="sb-label" style="color: inherit; opacity: 0.6">
-                Novo · Versão 2
-              </span>
+          <a href="/v2" class="sb-v2" data-sb-v2>
+            <div class="sb-v2-a">
+              <span class="sb-v2-k">Novo · Versão 2</span>
               <p class="sb-v2-t">
-                Toda a rede.
-                <b>Mais leve.</b>
+                Até à Fertagus.
+                <br />
+                <b>E depois dela.</b>
               </p>
+            </div>
+            <div class="sb-v2-b">
               <p class="sb-v2-p">
-                Metro de Lisboa, MTS, CP e Carris Metropolitana no mesmo mapa
-                que a Fertagus, um painel de detalhes igual em todo o lado e
-                menos bateria com o mapa aberto.
+                Metro de Lisboa, MTS, CP e Carris Metropolitana no mapa da
+                Fertagus, para chegares à estação e seguires viagem depois do
+                comboio. Um painel de detalhes igual em todo o lado e menos
+                bateria com o mapa aberto.
               </p>
               <div class="sb-v2-ops" aria-hidden="true">
-                <span><img src="/assets/img/logos/fertagus.png" alt="" /></span>
-                <span><img src="/assets/img/logos/metro.png" alt="" /></span>
-                <span><img src="/assets/img/logos/mts.png" alt="" /></span>
-                <span><img src="/assets/img/logos/cp.png" alt="" /></span>
-                <span><img src="/assets/img/logos/cm-light.svg" alt="" /></span>
+                <img src="/assets/img/logos/fertagus.png" alt="" />
+                <img src="/assets/img/logos/metro.png" alt="" />
+                <img src="/assets/img/logos/mts.png" alt="" />
+                <img src="/assets/img/logos/cp.png" alt="" />
+                <img src="/assets/img/logos/cm-light.svg" alt="" />
               </div>
-              <span class="sb-v2-cta">Ver o que há de novo →</span>
-            </a>
+              <span class="sb-v2-cta">
+                Ver o que há de novo
+                <span class="seta" aria-hidden="true">→</span>
+              </span>
+            </div>
+          </a>
 
-            <div class="sb-facts">
-              <div class="sb-card">
-                <p class="sb-fact-n">5</p>
-                <p class="sb-fact-t">
-                  operadores no mapa, com as partidas de cada estação.
-                </p>
+          <section class="sb-b" data-estacao="Em resumo">
+            <h2 class="sb-l">Em resumo</h2>
+            <dl class="sb-c sb-facts">
+              <div>
+                <dt>5</dt>
+                <dd>
+                  operadores no mapa: a Fertagus e as ligações para chegar à
+                  estação e seguir viagem.
+                </dd>
               </div>
-              <div class="sb-card">
-                <p class="sb-fact-n">Offline</p>
-                <p class="sb-fact-t">
-                  Os horários e a app ficam guardados no telemóvel.
-                </p>
+              <div>
+                <dt>Offline</dt>
+                <dd>Os horários e a app ficam guardados no telemóvel.</dd>
               </div>
-              <div class="sb-card">
-                <p class="sb-fact-n">0 contas</p>
-                <p class="sb-fact-t">
+              <div>
+                <dt>0 contas</dt>
+                <dd>
                   Sem registo nem cookies de rastreio. As escolhas ficam no teu
                   dispositivo.
-                </p>
+                </dd>
               </div>
-              <div class="sb-card">
-                <p class="sb-fact-n">MIT</p>
-                <p class="sb-fact-t">
-                  Código aberto, para quem quiser ver como funciona.
-                </p>
+              <div>
+                <dt>MIT</dt>
+                <dd>Código aberto, para quem quiser ver como funciona.</dd>
               </div>
+            </dl>
+          </section>
+
+          <section class="sb-b" data-estacao="Por onde começar">
+            <h2 class="sb-l">Por onde começar</h2>
+            <div class="sb-c sb-links">
+              <a href="/app" class="sb-link">
+                <b>Trajetos</b>
+                <span>Os próximos comboios entre duas estações.</span>
+                <i aria-hidden="true">→</i>
+              </a>
+              <a href="/mapa" class="sb-link">
+                <b>Mapa</b>
+                <span>Os comboios em tempo real e as ligações.</span>
+                <i aria-hidden="true">→</i>
+              </a>
+              <a href="/estacao" class="sb-link">
+                <b>Estações</b>
+                <span>As partidas de cada estação da Fertagus.</span>
+                <i aria-hidden="true">→</i>
+              </a>
+              <a href="/horarios" class="sb-link">
+                <b>Horários</b>
+                <span>A tabela completa, também sem internet.</span>
+                <i aria-hidden="true">→</i>
+              </a>
             </div>
+          </section>
 
-            <section class="space-y-4">
-              <p class="sb-label">Por onde começar</p>
-              <div class="sb-links">
-                <a href="/app" class="sb-link">
-                  <b>Trajetos →</b>
-                  <span>Os próximos comboios entre duas estações.</span>
-                </a>
-                <a href="/mapa" class="sb-link">
-                  <b>Mapa →</b>
-                  <span>Os comboios em tempo real e as ligações.</span>
-                </a>
-                <a href="/estacao" class="sb-link">
-                  <b>Estações →</b>
-                  <span>As partidas de cada estação da Fertagus.</span>
-                </a>
-                <a href="/horarios" class="sb-link">
-                  <b>Horários →</b>
-                  <span>A tabela completa, também sem internet.</span>
-                </a>
-              </div>
-            </section>
-
-            <div class="sb-card">
-              <p class="sb-label" style="margin-bottom: 0.75rem">
-                Suporte LiveTagus
-              </p>
-              <a
-                href="mailto:geral@livetagus.pt"
-                class="text-xl font-mono text-zinc-900 dark:text-white break-all hover:text-blue-600 transition-colors"
-              >
+          <section class="sb-b" data-estacao="Suporte LiveTagus">
+            <h2 class="sb-l">Suporte LiveTagus</h2>
+            <div class="sb-c">
+              <a href="mailto:geral@livetagus.pt" class="sb-mail">
                 geral@livetagus.pt
               </a>
-              <p class="sb-p" style="margin-top: 0.5rem">
+              <p class="sb-p">
                 Para reportar erros na aplicação, sugestões ou feedback técnico.
               </p>
             </div>
+          </section>
 
-            <div class="sb-note is-amber">
-              <strong>Nota Importante:</strong>
+          <section class="sb-b">
+            <h2 class="sb-l aviso">Nota Importante</h2>
+            <p class="sb-c sb-p estreito">
               Este projeto
-              <span class="underline">não é oficial</span>
+              <strong>não é oficial</strong>
               e não possui qualquer afiliação, vínculo contratual ou
               reconhecimento formal por parte da Fertagus ou da Infraestruturas
               de Portugal (IP). Toda a informação disponibilizada e propriedade
               intelectual relacionada com o serviço ferroviário permanecem
               propriedade exclusiva das respetivas entidades.
-            </div>
+            </p>
+          </section>
 
-            <div class="text-center space-y-4 pt-4">
-              <div class="flex flex-col gap-2">
-                <p class="text-[10px] text-zinc-400 uppercase tracking-widest">
-                  Website and App Credits
-                </p>
-                <p
-                  class="text-center text-[10px] text-zinc-500 tracking-widest"
-                >
-                  Aplicação desenvolvida e desenhada por Simão Dias
-                </p>
-                <p></p>
-                <p class="text-[10px] text-zinc-400 uppercase tracking-widest">
-                  Design Credits (Train in Logo)
-                </p>
-                <div class="text-[10px] text-zinc-500 max-w-md mx-auto">
+          <section class="sb-b" data-estacao="Créditos">
+            <h2 class="sb-l">Créditos</h2>
+            <dl class="sb-c sb-cred">
+              <div>
+                <dt>Website and App Credits</dt>
+                <dd>Aplicação desenvolvida e desenhada por Simão Dias</dd>
+              </div>
+              <div>
+                <dt>Design Credits (Train in Logo)</dt>
+                <dd>
                   Double decker train icons by
-                  <strong>
-                    <a
-                      rel="noopener"
-                      href="https://thenounproject.com/creator/schneck/"
-                      target="_blank"
-                      class="hover:text-zinc-900 dark:hover:text-zinc-300"
-                    >
-                      Fabio Schneck
-                    </a>
-                  </strong>
+                  <a
+                    rel="noopener"
+                    href="https://thenounproject.com/creator/schneck/"
+                    target="_blank"
+                  >
+                    Fabio Schneck
+                  </a>
                   from
                   <a
                     rel="noopener"
                     href="https://thenounproject.com/browse/icons/term/double-decker-train/"
                     target="_blank"
-                    class="underline hover:text-zinc-900 dark:hover:text-zinc-300"
                   >
                     Noun Project
                   </a>
                   (CC BY 3.0).
-                </div>
+                </dd>
               </div>
-            </div>
-          </div>
+            </dl>
+          </section>
+        </div>
 
-          <!-- ═══ GUIA ═════════════════════════════════════════════════════ -->
-          <div
-            id="content-ajuda"
-            class="tab-content hidden animate-fade-in space-y-12"
-            role="tabpanel"
-            aria-labelledby="tab-btn-ajuda"
-          >
-            <section class="space-y-4" id="sec-instalar">
-              <h2 class="sb-h2">Instalar a app</h2>
+        <!-- ═══ GUIA ═════════════════════════════════════════════════════ -->
+        <div
+          id="content-ajuda"
+          class="tab-content hidden"
+          role="tabpanel"
+          aria-labelledby="tab-btn-ajuda"
+        >
+          <section class="sb-b" id="sec-instalar" data-estacao="Instalar a app">
+            <h2 class="sb-l">Instalar a app</h2>
+            <div class="sb-c">
               <p class="sb-p">
                 A LiveTagus é uma PWA: instala-se a partir do navegador, sem
                 passar pela loja de aplicações. Fica com ícone no ecrã
@@ -1006,319 +1105,217 @@
                   Android
                 </button>
               </div>
-              <div class="sb-card" data-seg-panel="os:ios">
-                <ol class="sb-steps">
-                  <li>
-                    <span>
-                      Abre o site no
-                      <strong>Safari</strong>
-                      .
-                    </span>
-                  </li>
-                  <li>
-                    <span>
-                      Toca no botão de
-                      <strong>Partilha</strong>
-                      (quadrado com seta).
-                    </span>
-                  </li>
-                  <li>
-                    <span>
-                      Escolhe
-                      <strong>"Adicionar ao Ecrã Principal"</strong>
-                      .
-                    </span>
-                  </li>
-                </ol>
-              </div>
-              <div class="sb-card" data-seg-panel="os:android" hidden>
-                <ol class="sb-steps">
-                  <li>
-                    <span>
-                      Abre o site no
-                      <strong>Chrome</strong>
-                      .
-                    </span>
-                  </li>
-                  <li>
-                    <span>
-                      Toca nos
-                      <strong>3 pontos</strong>
-                      (canto superior direito).
-                    </span>
-                  </li>
-                  <li>
-                    <span>
-                      Escolhe
-                      <strong>"Instalar aplicação"</strong>
-                      ou "Adicionar ao ecrã principal".
-                    </span>
-                  </li>
-                </ol>
-              </div>
-              <p class="sb-p sb-muted" style="font-size: 0.78rem">
+              <ol class="sb-steps" data-seg-panel="os:ios">
+                <li>
+                  Abre o site no
+                  <strong>Safari</strong>
+                  .
+                </li>
+                <li>
+                  Toca no botão de
+                  <strong>Partilha</strong>
+                  (quadrado com seta).
+                </li>
+                <li>
+                  Escolhe
+                  <strong>"Adicionar ao Ecrã Principal"</strong>
+                  .
+                </li>
+              </ol>
+              <ol class="sb-steps" data-seg-panel="os:android" hidden>
+                <li>
+                  Abre o site no
+                  <strong>Chrome</strong>
+                  .
+                </li>
+                <li>
+                  Toca nos
+                  <strong>3 pontos</strong>
+                  (canto superior direito).
+                </li>
+                <li>
+                  Escolhe
+                  <strong>"Instalar aplicação"</strong>
+                  ou "Adicionar ao ecrã principal".
+                </li>
+              </ol>
+              <p class="sb-p sb-small">
                 Quando o navegador o permite, também aparece um botão
                 <strong>Instalar app</strong>
                 nas Definições, em Geral.
               </p>
-            </section>
+            </div>
+          </section>
 
-            <hr class="sb-hr" />
+          <section class="sb-b" data-estacao="Como usar">
+            <h2 class="sb-l">Como usar</h2>
+            <div class="sb-c sb-acc">
+              <details>
+                <summary class="com-desc">
+                  <b>Trajetos</b>
+                  <small>Os próximos comboios entre duas estações</small>
+                </summary>
+                <div class="sb-acc-body recuado">
+                  <ul>
+                    <li>
+                      Toca nas estações no topo para mudar a
+                      <strong>origem</strong>
+                      e o
+                      <strong>destino</strong>
+                      . A app lembra-se da tua escolha.
+                    </li>
+                    <li>
+                      Escolhe o
+                      <strong>dia e a hora</strong>
+                      : sair a partir de uma hora ou chegar a tempo, até 90 dias
+                      à frente.
+                    </li>
+                    <li>
+                      Uma pesquisa pode ser
+                      <strong>partilhada com um link</strong>
+                      : quem o abre vê a mesma viagem.
+                    </li>
+                    <li>
+                      Com o
+                      <strong>Horário inteligente</strong>
+                      (nas Definições), a app abre de manhã num sentido e à
+                      tarde no outro.
+                    </li>
+                  </ul>
+                </div>
+              </details>
+              <details>
+                <summary class="com-desc">
+                  <b>Mapa</b>
+                  <small>Comboios em tempo real e ligações</small>
+                </summary>
+                <div class="sb-acc-body recuado">
+                  <ul>
+                    <li>
+                      Toca numa
+                      <strong>estação</strong>
+                      para ver as partidas. Os botões ao lado do nome abrem as
+                      <strong>ligações</strong>
+                      (Metro, MTS, CP e Carris Metropolitana), para planeares o
+                      caminho até à Fertagus ou a viagem depois dela.
+                    </li>
+                    <li>
+                      Toca num
+                      <strong>comboio</strong>
+                      para ver o percurso e, se quiseres, segui-lo: a câmara
+                      acompanha-o até ao destino.
+                    </li>
+                    <li>
+                      <strong>Perto de mim</strong>
+                      mostra as paragens à tua volta. A localização nunca sai do
+                      teu dispositivo.
+                    </li>
+                    <li>
+                      A
+                      <strong>pesquisa</strong>
+                      encontra qualquer estação ou paragem, e as tuas
+                      <strong>paragens guardadas</strong>
+                      ficam sempre à vista.
+                    </li>
+                  </ul>
+                </div>
+              </details>
+              <details>
+                <summary class="com-desc">
+                  <b>Detalhes do comboio</b>
+                  <small>O mesmo painel no mapa, nas estações e na app</small>
+                </summary>
+                <div class="sb-acc-body recuado">
+                  <ul>
+                    <li>
+                      As paragens que faltam e a hora em cada uma, com a
+                      <strong>próxima</strong>
+                      em destaque.
+                    </li>
+                    <li>
+                      Se o comboio
+                      <strong>não passar numa estação</strong>
+                      , ela aparece riscada e com aviso.
+                    </li>
+                    <li>
+                      <strong>Carruagens</strong>
+                      , lotação estimada e o estado do comboio, com botão para
+                      partilhar.
+                    </li>
+                    <li>Fica sempre atualizado enquanto está aberto.</li>
+                  </ul>
+                </div>
+              </details>
+              <details>
+                <summary class="com-desc">
+                  <b>Estações</b>
+                  <small>As partidas de cada estação</small>
+                </summary>
+                <div class="sb-acc-body recuado">
+                  <ul>
+                    <li>
+                      Cada estação tem a sua página, com as partidas filtradas
+                      por destino:
+                      <strong>Lisboa, Coina ou Setúbal</strong>
+                      .
+                    </li>
+                    <li>
+                      Na próxima hora há
+                      <strong>contagem decrescente</strong>
+                      ; depois disso, a hora da partida.
+                    </li>
+                  </ul>
+                </div>
+              </details>
+              <details>
+                <summary class="com-desc">
+                  <b>Horários e modo offline</b>
+                  <small>Para quando não há rede</small>
+                </summary>
+                <div class="sb-acc-body recuado">
+                  <ul>
+                    <li>
+                      A página
+                      <a href="/horarios">Horários</a>
+                      tem a tabela completa da Fertagus, para Lisboa e para a
+                      Margem, em dias úteis e ao fim de semana.
+                    </li>
+                    <li>
+                      A app e os horários ficam guardados no telemóvel. Sem
+                      rede, os comboios aparecem com o
+                      <strong>horário programado</strong>
+                      , a cinzento.
+                    </li>
+                  </ul>
+                </div>
+              </details>
+              <details>
+                <summary class="com-desc">
+                  <b>Sudoku</b>
+                  <small>Para a espera</small>
+                </summary>
+                <div class="sb-acc-body recuado">
+                  <ul>
+                    <li>
+                      Enquanto esperas pelo comboio, há um
+                      <a href="/sudoku">jogo de Sudoku</a>
+                      com a informação do próximo comboio sempre à vista.
+                    </li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+          </section>
 
-            <section>
-              <h2 class="sb-h2">Como usar</h2>
-              <div class="sb-acc">
-                <details>
-                  <summary>
-                    <span>
-                      Trajetos
-                      <small>Os próximos comboios entre duas estações</small>
-                    </span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <ul>
-                      <li>
-                        Toca nas estações no topo para mudar a
-                        <strong>origem</strong>
-                        e o
-                        <strong>destino</strong>
-                        . A app lembra-se da tua escolha.
-                      </li>
-                      <li>
-                        Escolhe o
-                        <strong>dia e a hora</strong>
-                        : sair a partir de uma hora ou chegar a tempo, até 90
-                        dias à frente.
-                      </li>
-                      <li>
-                        Uma pesquisa pode ser
-                        <strong>partilhada com um link</strong>
-                        : quem o abre vê a mesma viagem.
-                      </li>
-                      <li>
-                        Com o
-                        <strong>Horário inteligente</strong>
-                        (nas Definições), a app abre de manhã num sentido e à
-                        tarde no outro.
-                      </li>
-                    </ul>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>
-                      Mapa
-                      <small>Comboios em tempo real e ligações</small>
-                    </span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <ul>
-                      <li>
-                        Toca numa
-                        <strong>estação</strong>
-                        para ver as partidas. Os botões ao lado do nome abrem as
-                        <strong>ligações</strong>
-                        : Metro, MTS, CP e Carris Metropolitana.
-                      </li>
-                      <li>
-                        Toca num
-                        <strong>comboio</strong>
-                        para ver o percurso e, se quiseres, segui-lo: a câmara
-                        acompanha-o até ao destino.
-                      </li>
-                      <li>
-                        <strong>Perto de mim</strong>
-                        mostra as paragens à tua volta. A localização nunca sai
-                        do teu dispositivo.
-                      </li>
-                      <li>
-                        A
-                        <strong>pesquisa</strong>
-                        encontra qualquer estação ou paragem, e as tuas
-                        <strong>paragens guardadas</strong>
-                        ficam sempre à vista.
-                      </li>
-                    </ul>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>
-                      Detalhes do comboio
-                      <small>
-                        O mesmo painel no mapa, nas estações e na app
-                      </small>
-                    </span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <ul>
-                      <li>
-                        As paragens que faltam e a hora em cada uma, com a
-                        <strong>próxima</strong>
-                        em destaque.
-                      </li>
-                      <li>
-                        Se o comboio
-                        <strong>não passar numa estação</strong>
-                        , ela aparece riscada e com aviso.
-                      </li>
-                      <li>
-                        <strong>Carruagens</strong>
-                        , lotação estimada e o estado do comboio, com botão para
-                        partilhar.
-                      </li>
-                      <li>Fica sempre atualizado enquanto está aberto.</li>
-                    </ul>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>
-                      Estações
-                      <small>As partidas de cada estação</small>
-                    </span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <ul>
-                      <li>
-                        Cada estação tem a sua página, com as partidas filtradas
-                        por destino:
-                        <strong>Lisboa, Coina ou Setúbal</strong>
-                        .
-                      </li>
-                      <li>
-                        Na próxima hora há
-                        <strong>contagem decrescente</strong>
-                        ; depois disso, a hora da partida.
-                      </li>
-                    </ul>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>
-                      Horários e modo offline
-                      <small>Para quando não há rede</small>
-                    </span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <ul>
-                      <li>
-                        A página
-                        <a href="/horarios">Horários</a>
-                        tem a tabela completa da Fertagus, para Lisboa e para a
-                        Margem, em dias úteis e ao fim de semana.
-                      </li>
-                      <li>
-                        A app e os horários ficam guardados no telemóvel. Sem
-                        rede, os comboios aparecem com o
-                        <strong>horário programado</strong>
-                        , a cinzento.
-                      </li>
-                    </ul>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>
-                      Sudoku
-                      <small>Para a espera</small>
-                    </span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <ul>
-                      <li>
-                        Enquanto esperas pelo comboio, há um
-                        <a href="/sudoku">jogo de Sudoku</a>
-                        com a informação do próximo comboio sempre à vista.
-                      </li>
-                    </ul>
-                  </div>
-                </details>
-              </div>
-            </section>
-
-            <hr class="sb-hr" />
-
-            <section id="sec-legenda" class="space-y-4">
-              <h2 class="sb-h2">Legenda</h2>
+          <section class="sb-b" id="sec-legenda" data-estacao="Legenda">
+            <h2 class="sb-l">Legenda</h2>
+            <div class="sb-c">
               <div
                 class="sb-seg"
                 role="group"
                 aria-label="Legenda"
                 data-seg="leg"
+                style="margin-top: 0"
               >
                 <button type="button" data-seg-btn="circ" aria-pressed="true">
                   Em circulação
@@ -1334,63 +1331,49 @@
               <div class="sb-leg" data-seg-panel="leg:circ">
                 <div class="sb-leg-row">
                   <span class="sb-dot" style="--c: #10b981"></span>
-                  <div>
-                    <p class="sb-leg-t">A horas</p>
-                    <p class="sb-leg-d">
-                      O comboio circula conforme o previsto.
-                    </p>
-                  </div>
+                  <p class="sb-leg-t">A horas</p>
+                  <p class="sb-leg-d">O comboio circula conforme o previsto.</p>
                 </div>
                 <div class="sb-leg-row">
                   <span class="sb-dot" style="--c: #f59e0b"></span>
-                  <div>
-                    <p class="sb-leg-t">Atrasado</p>
-                    <p class="sb-leg-d">
-                      Atraso estimado. As horas na lista já incluem o atraso.
-                    </p>
-                  </div>
+                  <p class="sb-leg-t">Atrasado</p>
+                  <p class="sb-leg-d">
+                    Atraso estimado. As horas na lista já incluem o atraso.
+                  </p>
                 </div>
                 <div class="sb-leg-row">
                   <span class="sb-dot" style="--c: #f97316"></span>
-                  <div>
-                    <p class="sb-leg-t">Possível perturbação</p>
-                    <p class="sb-leg-d">
-                      O comboio devia ter chegado a uma estação há pelo menos 5
-                      minutos e ainda não chegou: está provavelmente parado.
-                    </p>
-                  </div>
+                  <p class="sb-leg-t">Possível perturbação</p>
+                  <p class="sb-leg-d">
+                    O comboio devia ter chegado a uma estação há pelo menos 5
+                    minutos e ainda não chegou: está provavelmente parado.
+                  </p>
                 </div>
                 <div class="sb-leg-row">
                   <span class="sb-dot" style="--c: #ef4444"></span>
-                  <div>
-                    <p class="sb-leg-t">Suprimido</p>
-                    <p class="sb-leg-d">
-                      O comboio foi cancelado e não vai circular.
-                    </p>
-                  </div>
+                  <p class="sb-leg-t">Suprimido</p>
+                  <p class="sb-leg-d">
+                    O comboio foi cancelado e não vai circular.
+                  </p>
                 </div>
               </div>
 
               <div class="sb-leg" data-seg-panel="leg:prog" hidden>
                 <div class="sb-leg-row">
                   <span class="sb-dot" style="--c: #10b981"></span>
-                  <div>
-                    <p class="sb-leg-t">Programado (verde)</p>
-                    <p class="sb-leg-d">
-                      Ainda não partiu da origem, mas está confirmado (não
-                      suprimido).
-                    </p>
-                  </div>
+                  <p class="sb-leg-t">Programado (verde)</p>
+                  <p class="sb-leg-d">
+                    Ainda não partiu da origem, mas está confirmado (não
+                    suprimido).
+                  </p>
                 </div>
                 <div class="sb-leg-row">
                   <span class="sb-dot is-flat" style="--c: #a1a1aa"></span>
-                  <div>
-                    <p class="sb-leg-t">Horário programado (cinzento)</p>
-                    <p class="sb-leg-d">
-                      Não há dados ao vivo sobre o comboio, por isso mostra-se o
-                      horário. Não quer dizer que esteja suprimido.
-                    </p>
-                  </div>
+                  <p class="sb-leg-t">Horário programado (cinzento)</p>
+                  <p class="sb-leg-d">
+                    Não há dados ao vivo sobre o comboio, por isso mostra-se o
+                    horário. Não quer dizer que esteja suprimido.
+                  </p>
                 </div>
               </div>
 
@@ -1407,7 +1390,7 @@
                     <i class="off"></i>
                     <i class="off"></i>
                   </span>
-                  <p class="sb-leg-t" style="color: #10b981">Muito baixa</p>
+                  <p class="sb-leg-t">Muito baixa</p>
                 </div>
                 <div class="sb-leg-row">
                   <span class="sb-bars" style="--c: #22c55e">
@@ -1416,7 +1399,7 @@
                     <i class="off"></i>
                     <i class="off"></i>
                   </span>
-                  <p class="sb-leg-t" style="color: #22c55e">Baixa</p>
+                  <p class="sb-leg-t">Baixa</p>
                 </div>
                 <div class="sb-leg-row">
                   <span class="sb-bars" style="--c: #eab308">
@@ -1425,7 +1408,7 @@
                     <i></i>
                     <i class="off"></i>
                   </span>
-                  <p class="sb-leg-t" style="color: #ca8a04">Média</p>
+                  <p class="sb-leg-t">Média</p>
                 </div>
                 <div class="sb-leg-row">
                   <span class="sb-bars" style="--c: #f97316">
@@ -1434,368 +1417,297 @@
                     <i></i>
                     <i></i>
                   </span>
-                  <p class="sb-leg-t" style="color: #f97316">Média alta</p>
+                  <p class="sb-leg-t">Média alta</p>
                 </div>
                 <div class="sb-leg-row">
-                  <span
-                    class="sb-leg-t sb-mono"
-                    style="width: 3.25rem; flex-shrink: 0"
-                  >
-                    %
-                  </span>
-                  <div>
-                    <p class="sb-leg-t">Horas de ponta</p>
-                    <p class="sb-leg-d">
-                      Nas horas de ponta a lotação aparece em percentagem, com a
-                      cor do nível.
-                    </p>
-                  </div>
+                  <span class="sb-pct">%</span>
+                  <p class="sb-leg-t">Horas de ponta</p>
+                  <p class="sb-leg-d">
+                    Nas horas de ponta a lotação aparece em percentagem, com a
+                    cor do nível.
+                  </p>
                 </div>
-                <div class="sb-note">
+                <p class="sb-p sb-small">
                   É uma estimativa baseada no histórico oficial de ocupação
                   publicado pela
                   <a
                     rel="noopener"
                     target="_blank"
                     href="https://www.fertagus.pt/Fertagus-pt/Viajar/Comunicados-e-Campanhas/Nova-oferta-de-comboios-duplos-e-simples-20-de-janeiro-25"
-                    class="sb-inline-link"
                   >
                     tabela de ocupação da Fertagus
                   </a>
                   . Não é informação em tempo real.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="sb-b" data-estacao="Perguntas frequentes">
+            <h2 class="sb-l">Perguntas frequentes</h2>
+            <div class="sb-c sb-acc">
+              <details>
+                <summary><b>A LiveTagus é oficial?</b></summary>
+                <div class="sb-acc-body">
+                  <p class="sb-p">
+                    Não. É um projeto independente, sem afiliação à Fertagus nem
+                    à IP. Para bilhetes, perdidos e achados ou reclamações, fala
+                    diretamente com a Fertagus.
+                  </p>
                 </div>
-              </div>
-            </section>
+              </details>
+              <details>
+                <summary>
+                  <b>Porque é que um comboio aparece a cinzento?</b>
+                </summary>
+                <div class="sb-acc-body">
+                  <p class="sb-p">
+                    Porque não há dados ao vivo sobre ele nesse momento, e
+                    mostra-se o horário programado. Não significa que esteja
+                    suprimido: um comboio suprimido aparece a vermelho.
+                  </p>
+                </div>
+              </details>
+              <details>
+                <summary><b>Funciona sem internet?</b></summary>
+                <div class="sb-acc-body">
+                  <p class="sb-p">
+                    Em parte. Os horários e a app ficam guardados depois da
+                    primeira visita, por isso continuam a abrir. O tempo real,
+                    como é óbvio, precisa de rede.
+                  </p>
+                </div>
+              </details>
+              <details>
+                <summary>
+                  <b>A minha localização é enviada para algum lado?</b>
+                </summary>
+                <div class="sb-acc-body">
+                  <p class="sb-p">
+                    Não. O Perto de mim calcula tudo no teu telemóvel. A
+                    localização só é pedida se usares essa função, e podes
+                    desligar a localização automática nas Definições.
+                  </p>
+                </div>
+              </details>
+              <details>
+                <summary><b>Encontrei um erro. Como o reporto?</b></summary>
+                <div class="sb-acc-body">
+                  <p class="sb-p">
+                    Escreve para
+                    <a href="mailto:geral@livetagus.pt">geral@livetagus.pt</a>
+                    com a página, a hora e, se possível, uma captura de ecrã.
+                  </p>
+                </div>
+              </details>
+            </div>
+          </section>
+        </div>
 
-            <hr class="sb-hr" />
-
-            <section>
-              <h2 class="sb-h2">Perguntas frequentes</h2>
-              <div class="sb-acc">
-                <details>
-                  <summary>
-                    <span>A LiveTagus é oficial?</span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <p class="sb-p">
-                      Não. É um projeto independente, sem afiliação à Fertagus
-                      nem à IP. Para bilhetes, perdidos e achados ou
-                      reclamações, fala diretamente com a Fertagus.
-                    </p>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>Porque é que um comboio aparece a cinzento?</span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <p class="sb-p">
-                      Porque não há dados ao vivo sobre ele nesse momento, e
-                      mostra-se o horário programado. Não significa que esteja
-                      suprimido: um comboio suprimido aparece a vermelho.
-                    </p>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>Funciona sem internet?</span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <p class="sb-p">
-                      Em parte. Os horários e a app ficam guardados depois da
-                      primeira visita, por isso continuam a abrir. O tempo real,
-                      como é óbvio, precisa de rede.
-                    </p>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>A minha localização é enviada para algum lado?</span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <p class="sb-p">
-                      Não. O Perto de mim calcula tudo no teu telemóvel. A
-                      localização só é pedida se usares essa função, e podes
-                      desligar a localização automática nas Definições.
-                    </p>
-                  </div>
-                </details>
-                <details>
-                  <summary>
-                    <span>Encontrei um erro. Como o reporto?</span>
-                    <svg
-                      class="sb-chev"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </summary>
-                  <div class="sb-acc-body">
-                    <p class="sb-p">
-                      Escreve para
-                      <a
-                        href="mailto:geral@livetagus.pt"
-                        class="sb-inline-link"
-                      >
-                        geral@livetagus.pt
-                      </a>
-                      com a página, a hora e, se possível, uma captura de ecrã.
-                    </p>
-                  </div>
-                </details>
-              </div>
-            </section>
+        <!-- ═══ DEFINIÇÕES ═══════════════════════════════════════════════ -->
+        <div
+          id="content-definicoes"
+          class="tab-content hidden"
+          role="tabpanel"
+          aria-labelledby="tab-btn-definicoes"
+        >
+          <p class="sb-lead">
+            As
+            <strong>Definições</strong>
+            abrem por cima de qualquer página, a partir do menu. Tudo o que
+            escolhes fica guardado
+            <strong>só neste dispositivo</strong>
+            : não há contas nem sincronização.
+          </p>
+          <div class="sb-acts" style="margin: -40px 0 64px">
+            <button type="button" class="btn" data-action="open-settings">
+              Abrir as Definições
+            </button>
           </div>
 
-          <!-- ═══ DEFINIÇÕES ═══════════════════════════════════════════════ -->
-          <div
-            id="content-definicoes"
-            class="tab-content hidden animate-fade-in space-y-8"
-            role="tabpanel"
-            aria-labelledby="tab-btn-definicoes"
-          >
-            <section class="space-y-4">
-              <p class="sb-lead">
-                As
-                <strong>Definições</strong>
-                abrem por cima de qualquer página, a partir do menu. Tudo o que
-                escolhes fica guardado
-                <strong>só neste dispositivo</strong>
-                : não há contas nem sincronização.
-              </p>
-              <button
-                type="button"
-                class="sb-btn is-solid"
-                data-action="open-settings"
-              >
-                Abrir as Definições
-              </button>
-            </section>
-
-            <div class="sb-defs">
-              <div class="sb-card sb-def">
-                <p class="sb-label">Geral</p>
-                <ul>
-                  <li>
-                    <b>Tema</b>
-                    Claro, escuro ou automático.
-                  </li>
-                  <li>
-                    <b>Página de abertura</b>
+          <section class="sb-b sb-def">
+            <h2 class="sb-l sb-l-grande">Geral</h2>
+            <div class="sb-c">
+              <dl>
+                <div>
+                  <dt>Tema</dt>
+                  <dd>Claro, escuro ou automático.</dd>
+                </div>
+                <div>
+                  <dt>Página de abertura</dt>
+                  <dd>
                     Onde abre a app instalada: Trajetos, Mapa ou Estações (a
                     lista ou a da tua viagem).
-                  </li>
-                  <li>
-                    <b>Modo leve</b>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Modo leve</dt>
+                  <dd>
                     Sem desfoques nem animações contínuas, para telemóveis mais
                     lentos.
-                  </li>
-                  <li>
-                    <b>Estatísticas anónimas</b>
-                    Ligadas por omissão; podes desligá-las.
-                  </li>
-                  <li>
-                    <b>Atualizações</b>
-                    Procurar uma versão nova da app.
-                  </li>
-                </ul>
-                <button
-                  type="button"
-                  class="sb-btn"
-                  data-action="open-settings"
-                  data-tab="geral"
-                >
-                  Abrir Geral
-                </button>
-              </div>
-              <div class="sb-card sb-def">
-                <p class="sb-label">Trajetos</p>
-                <ul>
-                  <li>
-                    <b>Horário inteligente</b>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Estatísticas anónimas</dt>
+                  <dd>Ligadas por omissão; podes desligá-las.</dd>
+                </div>
+                <div>
+                  <dt>Atualizações</dt>
+                  <dd>Procurar uma versão nova da app.</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                class="btn ghost"
+                data-action="open-settings"
+                data-tab="geral"
+              >
+                Abrir Geral
+              </button>
+            </div>
+          </section>
+
+          <section class="sb-b sb-def">
+            <h2 class="sb-l sb-l-grande">Trajetos</h2>
+            <div class="sb-c">
+              <dl>
+                <div>
+                  <dt>Horário inteligente</dt>
+                  <dd>
                     As estações de manhã e à tarde, e a partir de que horas muda
                     o sentido.
-                  </li>
-                  <li>
-                    <b>Sugerir comboios menos cheios</b>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Sugerir comboios menos cheios</dt>
+                  <dd>
                     Nas estações onde os comboios para Lisboa costumam ir
                     cheios.
-                  </li>
-                </ul>
-                <button
-                  type="button"
-                  class="sb-btn"
-                  data-action="open-settings"
-                  data-tab="trajetos"
-                >
-                  Abrir Trajetos
-                </button>
-              </div>
-              <div class="sb-card sb-def">
-                <p class="sb-label">Mapa</p>
-                <ul>
-                  <li>
-                    <b>Camadas</b>
-                    Mostrar ou esconder o Metro, o MTS e a CP.
-                  </li>
-                  <li>
-                    <b>Perto de mim</b>
+                  </dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                class="btn ghost"
+                data-action="open-settings"
+                data-tab="trajetos"
+              >
+                Abrir Trajetos
+              </button>
+            </div>
+          </section>
+
+          <section class="sb-b sb-def">
+            <h2 class="sb-l sb-l-grande">Mapa</h2>
+            <div class="sb-c">
+              <dl>
+                <div>
+                  <dt>Camadas</dt>
+                  <dd>Mostrar ou esconder o Metro, o MTS e a CP.</dd>
+                </div>
+                <div>
+                  <dt>Perto de mim</dt>
+                  <dd>
                     Localizar ao abrir o mapa, abrir a lista e o raio por
                     omissão.
-                  </li>
-                  <li>
-                    <b>Abrir a estação onde estou</b>
-                    Perto de uma estação da Fertagus, o mapa abre logo nela.
-                  </li>
-                </ul>
-                <button
-                  type="button"
-                  class="sb-btn"
-                  data-action="open-settings"
-                  data-tab="mapa"
-                >
-                  Abrir Mapa
-                </button>
-              </div>
-            </div>
-
-            <div class="sb-card space-y-2">
-              <p class="sb-label">Repor e apagar</p>
-              <p class="sb-p">
-                <strong>Repor definições</strong>
-                volta tudo ao valor de origem, mas mantém as paragens e estações
-                guardadas, a última viagem e os tempos do Sudoku.
-                <strong>Apagar tudo</strong>
-                limpa todos os dados da LiveTagus neste dispositivo, e a app
-                recomeça como na primeira visita.
-              </p>
-            </div>
-          </div>
-
-          <!-- ═══ BASTIDORES ═══════════════════════════════════════════════ -->
-          <div
-            id="content-tech"
-            class="tab-content hidden animate-fade-in space-y-10"
-            role="tabpanel"
-            aria-labelledby="tab-btn-tech"
-          >
-            <section class="space-y-5">
-              <h2 class="sb-h2" style="font-size: 1.5rem">
-                Como funciona a LiveTagus?
-              </h2>
-              <p class="sb-p">
-                O percurso dos dados, desde a linha até ao teu ecrã:
-              </p>
-              <div class="sb-flow">
+                  </dd>
+                </div>
                 <div>
-                  <h4>1. A origem</h4>
-                  <p class="sb-p" style="margin-top: 0.25rem">
-                    Dados públicos de circulação ferroviária: horários,
-                    passagens pelas estações e a posição dos comboios.
-                  </p>
+                  <dt>Abrir a estação onde estou</dt>
+                  <dd>
+                    Perto de uma estação da Fertagus, o mapa abre logo nela.
+                  </dd>
                 </div>
-                <div style="--c: #3b82f6">
-                  <h4 style="color: #3b82f6">2. A API LiveTagus</h4>
-                  <p class="sb-p" style="margin-top: 0.25rem">
-                    Um servidor na Europa junta tudo, calcula os atrasos e
-                    deteta comboios suprimidos e trajetos anormais (estações
-                    onde o comboio não vai parar).
-                  </p>
-                </div>
-                <div style="--c: #10b981">
-                  <h4 style="color: #10b981">3. O teu telemóvel</h4>
-                  <p class="sb-p" style="margin-top: 0.25rem">
-                    O site recebe os dados já limpos, desenha-os no ecrã e
-                    guarda o essencial para continuar a funcionar sem rede.
-                  </p>
-                </div>
-              </div>
-            </section>
+              </dl>
+              <button
+                type="button"
+                class="btn ghost"
+                data-action="open-settings"
+                data-tab="mapa"
+              >
+                Abrir Mapa
+              </button>
+            </div>
+          </section>
 
-            <hr class="sb-hr" />
+          <section class="sb-b" data-estacao="Repor e apagar">
+            <h2 class="sb-l">Repor e apagar</h2>
+            <p class="sb-c sb-p estreito">
+              <strong>Repor definições</strong>
+              volta tudo ao valor de origem, mas mantém as paragens e estações
+              guardadas, a última viagem e os tempos do Sudoku.
+              <strong>Apagar tudo</strong>
+              limpa todos os dados da LiveTagus neste dispositivo, e a app
+              recomeça como na primeira visita.
+            </p>
+          </section>
+        </div>
 
-            <section class="space-y-4">
-              <p class="sb-label">Stack tecnológica</p>
-              <div class="sb-stack sb-mono">
-                <div class="sb-card space-y-1">
-                  <p class="sb-label">Frontend</p>
-                  <p class="font-bold text-zinc-900 dark:text-white">Netlify</p>
-                  <p class="sb-p">
+        <!-- ═══ BASTIDORES ═══════════════════════════════════════════════ -->
+        <div
+          id="content-tech"
+          class="tab-content hidden"
+          role="tabpanel"
+          aria-labelledby="tab-btn-tech"
+        >
+          <section style="margin-bottom: 72px">
+            <h2 class="sb-h2">Como funciona a LiveTagus?</h2>
+            <p class="sb-p">
+              O percurso dos dados, desde a linha até ao teu ecrã:
+            </p>
+            <ol class="sb-flow">
+              <li>
+                <h3>1. A origem</h3>
+                <p>
+                  Dados públicos de circulação ferroviária: horários, passagens
+                  pelas estações e a posição dos comboios.
+                </p>
+              </li>
+              <li>
+                <h3>2. A API LiveTagus</h3>
+                <p>
+                  Um servidor na Europa junta tudo, calcula os atrasos e deteta
+                  comboios suprimidos e trajetos anormais (estações onde o
+                  comboio não vai parar).
+                </p>
+              </li>
+              <li>
+                <h3>3. O teu telemóvel</h3>
+                <p>
+                  O site recebe os dados já limpos, desenha-os no ecrã e guarda
+                  o essencial para continuar a funcionar sem rede.
+                </p>
+              </li>
+            </ol>
+          </section>
+
+          <section class="sb-b" data-estacao="Stack tecnológica">
+            <h2 class="sb-l">Stack tecnológica</h2>
+            <div class="sb-c">
+              <dl class="sb-stack">
+                <div>
+                  <dt>Frontend</dt>
+                  <dd class="forte">Netlify</dd>
+                  <dd>
                     HTML · Tailwind CSS · JavaScript sem frameworks · MapLibre
                     GL
-                  </p>
+                  </dd>
                 </div>
-                <div class="sb-card space-y-1">
-                  <p class="sb-label">Backend API</p>
-                  <p class="font-bold text-zinc-900 dark:text-white">
-                    Microsoft Azure · Europa
-                  </p>
-                  <p class="sb-p">Node.js · Express</p>
+                <div>
+                  <dt>Backend API</dt>
+                  <dd class="forte">Microsoft Azure · Europa</dd>
+                  <dd>Node.js · Express</dd>
                 </div>
-              </div>
+              </dl>
               <p class="sb-p">
                 O site e a API usam ligações cifradas com TLS pós-quântico.
               </p>
-            </section>
+            </div>
+          </section>
 
-            <hr class="sb-hr" />
-
-            <section class="space-y-4">
-              <p class="sb-label">Privacidade</p>
+          <section class="sb-b" data-estacao="Privacidade">
+            <h2 class="sb-l">Privacidade</h2>
+            <div class="sb-c">
               <p class="sb-p">
                 As estatísticas de utilização são
                 <strong>anónimas</strong>
@@ -1803,51 +1715,63 @@
                 painel é público, para qualquer pessoa ver o mesmo que nós.
                 Podes desligá-las nas Definições, em Geral.
               </p>
-              <div class="flex flex-wrap gap-3">
+              <div class="sb-acts">
                 <a
                   href="https://dashboard.simpleanalytics.com/livetagus.pt"
                   target="_blank"
                   rel="noopener"
-                  class="sb-btn"
+                  class="btn ghost"
                   data-sb-stats
                 >
-                  Ver as estatísticas →
+                  Ver as estatísticas
+                  <span class="seta" aria-hidden="true">→</span>
                 </a>
-                <a href="/privacidade" class="sb-btn">Termos e privacidade</a>
-              </div>
-            </section>
-
-            <hr class="sb-hr" />
-
-            <section class="space-y-4">
-              <p class="sb-label">Desempenho</p>
-              <p class="sb-p">
-                Com mais quatro operadores, a versão 2 gasta menos bateria e
-                menos dados do que a anterior. Os números e as decisões por trás
-                estão na
-                <a href="/v2" class="sb-inline-link">página da versão 2</a>
-                .
-              </p>
-            </section>
-
-            <section class="space-y-6 pt-2">
-              <div class="text-center">
-                <a
-                  rel="noopener"
-                  href="https://github.com/simonsays16/livetagus"
-                  target="_blank"
-                  class="sb-btn is-solid"
-                >
-                  Ver o código no GitHub →
+                <a href="/privacidade" class="btn ghost">
+                  Termos e privacidade
                 </a>
               </div>
-              <div class="sb-tlinks sb-mono">
-                <a href="/license">LICENÇA MIT →</a>
-                <a href="/code_of_conduct">CÓDIGO DE CONDUTA →</a>
-                <a href="/roadmap">ROADMAP →</a>
+            </div>
+          </section>
+
+          <section class="sb-b" data-estacao="Desempenho">
+            <h2 class="sb-l">Desempenho</h2>
+            <p class="sb-c sb-p estreito">
+              Mesmo com as ligações de mais quatro operadores, a versão 2 gasta
+              menos bateria e menos dados do que a anterior. Os números e as
+              decisões por trás estão na
+              <a href="/v2">página da versão 2</a>
+              .
+            </p>
+          </section>
+
+          <section class="sb-b" data-estacao="Código">
+            <h2 class="sb-l">Código</h2>
+            <div class="sb-c">
+              <a
+                rel="noopener"
+                href="https://github.com/simonsays16/livetagus"
+                target="_blank"
+                class="btn"
+              >
+                Ver o código no GitHub
+                <span class="seta" aria-hidden="true">→</span>
+              </a>
+              <div class="sb-tlinks">
+                <a href="/license">
+                  Licença MIT
+                  <span class="seta" aria-hidden="true">→</span>
+                </a>
+                <a href="/code_of_conduct">
+                  Código de conduta
+                  <span class="seta" aria-hidden="true">→</span>
+                </a>
+                <a href="/roadmap">
+                  Roadmap
+                  <span class="seta" aria-hidden="true">→</span>
+                </a>
               </div>
-            </section>
-          </div>
+            </div>
+          </section>
         </div>
       </div>
     </main>

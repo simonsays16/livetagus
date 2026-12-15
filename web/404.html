@@ -9,10 +9,9 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>404 | Comboio Perdido - LiveTagus</title>
+    <meta name="theme-color" content="#09090b" />
+    <title>404 | Comboio suprimido - LiveTagus</title>
     <link href="/assets/css/output.css" rel="stylesheet" />
-    <script src="/assets/js/shared/menu.js" defer></script>
-    <link rel="preconnect" href="https://cdn.tailwindcss.com" />
     <link
       rel="preload"
       href="/assets/fonts/inter-normal-variavel-v20-latin.woff2"
@@ -21,60 +20,177 @@
       crossorigin
     />
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="/assets/css/swiss.css" />
+    <script src="/assets/js/shared/menu.js" defer></script>
+    <!-- mostra o caminho pedido, riscado · CSP: script-src 'self' -->
+    <script src="/assets/js/pages/pagina-404.js" defer></script>
+
+    <!-- ============================================================
+         LIVETAGUS · 404 "Comboio suprimido", em Swiss design.
+         A página pedida aparece como no painel de detalhes quando um
+         comboio não passa numa estação: riscada, a âmbar. Servida em
+         qualquer caminho, por isso tudo com endereços absolutos.
+         ============================================================ -->
+    <style>
+      .p404 {
+        flex-grow: 1;
+        padding: 112px 0 96px;
+      }
+      @media (min-width: 768px) {
+        .p404 {
+          padding-top: 132px;
+        }
+      }
+      .p404 .hero-t {
+        margin-bottom: 40px;
+      }
+
+      /* percurso: partida e a paragem suprimida */
+      .p404-tl {
+        list-style: none;
+        margin: 48px 0 0;
+        padding: 0;
+        border-top: 1px solid var(--fg);
+      }
+      @media (min-width: 900px) {
+        .p404-tl {
+          grid-column: 1 / 8;
+        }
+      }
+      .p404-tl li {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 0 16px 30px;
+        border-bottom: 1px solid var(--hair);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .p404-tl li::before {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--fg);
+      }
+      .p404-tl li:first-child::before {
+        top: 50%;
+      }
+      .p404-tl li:last-child::before {
+        bottom: 50%;
+      }
+      .p404-tl li::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 50%;
+        width: 12px;
+        height: 12px;
+        margin-top: -6px;
+        border: 2px solid var(--fg);
+        border-radius: 50%;
+        background: var(--bg);
+      }
+      .p404-tl li:first-child::after {
+        background: var(--fg);
+      }
+      .p404-tl li.sup::after {
+        border-color: var(--amber);
+      }
+      .p404-tl .nm {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .p404-tl li.sup .nm {
+        color: var(--faint);
+        text-decoration: line-through;
+        text-decoration-color: var(--amber);
+        text-decoration-thickness: 2px;
+      }
+      .p404-tl .tag {
+        display: block;
+        margin-top: 2px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--amber);
+      }
+      .p404-tl .t {
+        flex: none;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--faint);
+      }
+
+      /* outros destinos */
+      .p404-alt {
+        margin-top: 72px;
+      }
+      .p404-alt .it-k {
+        margin-bottom: 12px;
+      }
+    </style>
   </head>
 
   <body
-    class="bg-white text-zinc-900 dark:bg-[#09090b] dark:text-white overflow-x-hidden transition-colors duration-500 flex flex-col min-h-screen"
+    class="bg-white text-zinc-900 dark:bg-[#09090b] dark:text-white overflow-x-hidden flex flex-col min-h-screen"
   >
     <div id="global-nav"></div>
 
-    <main
-      class="flex-grow flex flex-col items-center justify-center px-6 relative pt-20"
-    >
-      <div
-        class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[60vw] h-[60vh] bg-red-500/10 dark:bg-red-900/10 rounded-full blur-[120px] pointer-events-none z-0"
-      ></div>
-
-      <div class="relative z-10 text-center max-w-2xl">
-        <h1
-          class="text-[120px] md:text-[180px] font-thin leading-none tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-zinc-300 to-transparent dark:from-zinc-700 dark:to-transparent select-none animate-float"
-        >
-          404
-        </h1>
-
-        <h2
-          class="text-2xl md:text-4xl font-light tracking-tight mb-4 mt-[-20px]"
-        >
-          Ups! Este comboio descarrilou.
-        </h2>
-
-        <p
-          class="text-zinc-500 dark:text-zinc-400 font-light mb-10 text-lg leading-relaxed"
-        >
-          A página que procuras não existe.
+    <main class="p404">
+      <div class="sw g">
+        <p class="hero-k">
+          <span>Erro 404</span>
+          <span>Página não encontrada</span>
+        </p>
+        <h1 class="hero-t">
+          Comboio
           <br />
-          Volta à página principal
+          <span>suprimido</span>
+        </h1>
+        <p class="hero-lead">
+          A página que procuras não existe. Escolhe outro destino.
         </p>
 
-        <a
-          href="/app"
-          class="inline-flex items-center w-72 justify-center px-8 py-4 mb-2 border border-zinc-200 dark:border-white/20 text-zinc-900 dark:text-white hover:bg-zinc-100 dark:hover:bg-white/5 font-medium text-sm uppercase tracking-widest transition-all rounded-sm group"
-        >
-          <span class="mr-2 group-hover:-translate-x-1 transition-transform">
-            ←
-          </span>
-          Voltar ao Tempo Real
-        </a>
-        <br />
-        <a
-          href="/"
-          class="inline-flex items-center w-72 justify-center px-8 py-4 mb-8 border border-zinc-200 dark:border-white/20 text-zinc-900 dark:text-white hover:bg-zinc-100 dark:hover:bg-white/5 font-medium text-sm uppercase tracking-widest transition-all rounded-sm group"
-        >
-          <span class="mr-2 group-hover:-translate-x-1 transition-transform">
-            ←
-          </span>
-          Voltar ao Início
-        </a>
+        <ol class="p404-tl" aria-label="Percurso">
+          <li>
+            <span class="nm">livetagus.pt</span>
+            <span class="t">Partida</span>
+          </li>
+          <li class="sup">
+            <span>
+              <span class="nm" id="p404-path">Esta página</span>
+              <span class="tag">Suprimido: esta página não existe</span>
+            </span>
+            <span class="t">404</span>
+          </li>
+        </ol>
+
+        <div class="p404-alt">
+          <span class="it-k">Outros destinos</span>
+          <div class="rows go">
+            <a class="row" href="/mapa">
+              <h2 class="row-t">Mapa</h2>
+              <p class="row-p">Os comboios a andar na linha em tempo real.</p>
+              <span class="row-go seta" aria-hidden="true">→</span>
+            </a>
+            <a class="row" href="/horarios">
+              <h2 class="row-t">Horários</h2>
+              <p class="row-p">
+                A tabela completa da Fertagus, mesmo sem rede.
+              </p>
+              <span class="row-go seta" aria-hidden="true">→</span>
+            </a>
+            <a class="row" href="/">
+              <h2 class="row-t">Início</h2>
+              <p class="row-p">A página principal da LiveTagus.</p>
+              <span class="row-go seta" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
       </div>
     </main>
 

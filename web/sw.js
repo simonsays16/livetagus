@@ -1,15 +1,17 @@
 // --- BEGIN VERSIONS ---
-const GLOBAL_VERSION = "livetagus-v.rc45.14122026";
+const GLOBAL_VERSION = "livetagus-v.rc64.15122026";
 const ASSETS_VERSIONS = {
-  "./index.html": "v.rc2.10122026",
+  "./index.html": "v.rc14.14122026",
   "./assets/js/pages/index.js": "v.rc6.25112026",
   "./assets/js/pages/index-home.js": "v.rc1.22062026",
-  "./assets/js/pages/home-map.js": "v.rc2.10122026",
+  "./assets/js/pages/home-map.js": "v.rc5.14122026",
+  "./assets/js/pages/index-ponte.js": "v.rc1.14122026",
+  "./assets/img/ponte-faixa.webp": "v.rc2.14122026",
   "./app.html": "v.rc8.10122026",
   "./assets/js/app/app-alerts.js": "v.rc1.10122026",
   "./assets/js/app/app-config.js": "v.rc1.10122026",
   "./assets/js/app/app-occupancy.js": "v.rc4.10122026",
-  "./assets/js/app/app-timefilter.js": "v.rc1.11122026",
+  "./assets/js/app/app-timefilter.js": "v.rc2.15122026",
   "./assets/js/shared/planear-searchbar.js": "v.rc2.23102026",
   "./assets/js/app/app-init.js": "v.rc4.25112026",
   "./assets/js/app/app-settings.js": "v.rc4.10122026",
@@ -17,22 +19,26 @@ const ASSETS_VERSIONS = {
   "./assets/js/app/app-ui.js": "v.rc2.11122026",
   "./assets/js/shared/detalhes-comboio.js": "v.rc1.11122026",
   "./assets/js/shared/api-v2.js": "v.rc1.10122026",
+  "./assets/js/shared/avisos-linha.js": "v.rc1.14122026",
   "./assets/js/shared/lucide-icons.js": "v.rc1.25062026",
   "./sudoku.html": "v.rc4.10122026",
   "./assets/js/pages/sudoku.js": "v.rc2.10122026",
   "./assets/js/pages/sudoku-train.js": "v.rc2.10122026",
-  "./horarios.html": "v.rc1.11122026",
-  "./assets/js/pages/horarios.js": "v.rc1.10122026",
+  "./horarios.html": "v.rc13.15122026",
+  "./assets/js/pages/horarios.js": "v.rc4.15122026",
+  "./assets/js/pages/horarios-pdf.js": "v.rc2.15122026",
   "./privacidade.html": "v.rc1.10122026",
   "./assets/js/shared/tabs.js": "v.rc1.24052026",
-  "./assets/js/shared/train-scrollbar.js": "v.rc1.10122026",
+  "./assets/js/shared/train-scrollbar.js": "v.rc2.14122026",
   "./assets/css/output.css": "v.rc1.23102026",
-  "./assets/fonts/fonts.css": "v.rc1.30092026",
+  "./assets/css/swiss.css": "v.rc5.14122026",
+  "./assets/fonts/fonts.css": "v.rc2.14122026",
+  "./assets/fonts/inter-setas-v4.woff2": "v.rc1.14122026",
   "./assets/fonts/inter-normal-variavel-v20-latin.woff2": "v.rc1.30092026",
   "./assets/fonts/jetbrains-mono-normal-variavel-v24-latin.woff2":
     "v.rc1.30092026",
-  "./assets/js/shared/menu.js": "v.rc6.11122026",
-  "./assets/js/settings/definicoes.js": "v.rc9.10122026",
+  "./assets/js/shared/menu.js": "v.rc11.15122026",
+  "./assets/js/settings/definicoes.js": "v.rc12.14122026",
   "./assets/js/settings/arranque.js": "v.rc6.10122026",
   "./assets/js/shared/offline.js": "v.rc1.24052026",
   "./assets/img/icon.svg": "v.rc1.24052026",
@@ -47,7 +53,7 @@ const ASSETS_VERSIONS = {
   "./data/json/feriados.json": "v.rc3.23102026",
   "./mapa.html": "v.rc2.14122026",
   "./assets/js/map/turf-lite.js": "v.rc1.14122026",
-  "./assets/js/map/mapa-config.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-config.js": "v.rc2.15122026",
   "./assets/js/map/mapa-geo.js": "v.rc1.14122026",
   "./assets/js/map/mapa-api.js": "v.rc1.14122026",
   "./assets/js/map/mapa-render.js": "v.rc1.14122026",
@@ -59,8 +65,8 @@ const ASSETS_VERSIONS = {
   "./assets/js/map/mapa-details.js": "v.rc1.14122026",
   "./assets/js/map/mapa-station.js": "v.rc1.14122026",
   "./assets/js/map/mapa-share.js": "v.rc1.14122026",
-  "./assets/js/map/mapa-alerts.js": "v.rc1.14122026",
-  "./assets/js/map/mapa-info.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-alerts.js": "v.rc2.15122026",
+  "./assets/js/map/mapa-info.js": "v.rc2.15122026",
   "./assets/js/map/mapa-search.js": "v.rc1.14122026",
   "./assets/js/map/mapa-perto.js": "v.rc1.14122026",
   "./assets/js/map/mapa.js": "v.rc1.14122026",
@@ -180,7 +186,10 @@ self.addEventListener("fetch", (event) => {
   if (
     event.request.url.includes("api.") ||
     event.request.url.includes("openstreetmap.org") ||
-    event.request.url.includes("openfreemap.org")
+    event.request.url.includes("openfreemap.org") ||
+    // Vídeo: direto à rede (pedidos com Range; o Safari não os aceita
+    // bem através do service worker)
+    event.request.url.includes("/assets/video/")
   )
     return;
 

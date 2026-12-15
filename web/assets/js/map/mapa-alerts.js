@@ -11,6 +11,9 @@
  *       - escondido                 → não há nada
  *   • Painel com todos os avisos/informações: o mesmo #details-panel dos
  *     outros painéis do mapa (mapa-info.js).
+ *   • Atualiza de 30 em 30 s (MAPA.ALERTS_REFRESH_MS) e sempre que o painel
+ *     de avisos abre (mapa-info.js chama refresh()). Pedidos sobrepostos
+ *     juntam-se num só.
  *   • Modo de Manutenção: enquanto a API marcar manutenção, o mapa fica
  *     PROIBIDO de pedir à API ao vivo (alucina nesse período). Mostra
  *     um popup bloqueante com o texto da manutenção e dois botões:
@@ -256,7 +259,19 @@
   }
 
   // ─── CICLO DE ATUALIZAÇÃO ────────────────────────────────────────────
-  async function refresh() {
+  // Um pedido de cada vez: se o painel abre a meio de um ciclo, espera
+  // pelo mesmo pedido em vez de fazer outro.
+  let emCurso = null;
+  function refresh() {
+    if (!emCurso) {
+      emCurso = atualizar().finally(() => {
+        emCurso = null;
+      });
+    }
+    return emCurso;
+  }
+
+  async function atualizar() {
     const { alerts, mode } = await fetchAvisos();
     state.alerts = alerts;
     state.mode = mode;
@@ -288,7 +303,7 @@
 
   function startPolling() {
     if (pollId) return;
-    const ms = (MAPA && MAPA.ALERTS_REFRESH_MS) || 90_000;
+    const ms = (MAPA && MAPA.ALERTS_REFRESH_MS) || 30_000;
     pollId = setInterval(refresh, ms);
   }
 

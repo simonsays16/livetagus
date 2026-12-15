@@ -39,11 +39,14 @@
     <script src="/assets/js/shared/menu.js" defer></script>
     <script src="/assets/js/pages/index.js" defer></script>
 
-    <link rel="icon" type="image/svg+xml" href="/assets/img/favicon-96x96.png" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/img/favicon-96x96.png"
+    />
     <link rel="alternate icon" href="/assets/img/favicon-96x96.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="./site.webmanifest" />
-    <link rel="stylesheet" href="./vendor/maplibre-gl@4.7.1.css" />
     <link href="/assets/css/output.css" rel="stylesheet" />
     <link
       rel="preload"
@@ -53,6 +56,9 @@
       crossorigin
     />
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="/assets/css/swiss.css" />
+    <!-- tiles e nomes do mini-mapa (o MapLibre vem de /vendor, à parte) -->
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
 
     <script type="application/ld+json">
       {
@@ -71,1040 +77,450 @@
     </script>
 
     <!-- ============================================================
-         LIVETAGUS · Art Direction
-         Scandinavian · Large-Type · Quiet Luxury · Premium Minimal
-         Todo o sistema visual vive aqui, em CSS próprio, para render
-         de forma idêntica com ou sem rebuild do Tailwind.
+         LIVETAGUS · homepage em Swiss design.
+         Base em /assets/css/swiss.css (grelha, tipografia, réguas);
+         aqui só o que é desta página: mapa, demos. Avisos: avisos-linha.js.
+         Ids que o index.js usa: main-btn, main-btn-text,
+         installing-msg, installed-msg e os da demo (o web-hint saiu;
+         o index.js já o trata como opcional).
+         data-estacao: paragens da scrollbar-comboio (train-scrollbar.js).
          ============================================================ -->
     <style>
-      :root {
-        --bg: #ffffff;
-        --bg-soft: #fafafa;
-        --surface: #ffffff;
-        --surface-2: #fbfbfb;
-        --inset: #f4f4f5;
-        --hairline: rgba(9, 9, 11, 0.08);
-        --hairline-strong: rgba(9, 9, 11, 0.14);
-        --text: #18181b;
-        --text-soft: #52525b;
-        --text-faint: #a1a1aa;
-        --accent: #2563eb;
-        --shadow:
-          0 1px 2px rgba(9, 9, 11, 0.05), 0 12px 30px -22px rgba(9, 9, 11, 0.25);
-        --ft-green: #046a38;
-        --ft-yellow: #ffe900;
-        --ft-red: #da291c;
-        --ease: cubic-bezier(0.16, 1, 0.3, 1);
-        --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
-
-        /* verde do marcador (usado pela tile da marca; a scrollbar-comboio
-           é agora um módulo standalone: train-scrollbar.js) */
-        --rail-green: #10b981;
-        --rail-green-glow: rgba(16, 185, 129, 0.45);
-      }
-      html.dark {
-        --bg: #09090b;
-        --bg-soft: #0b0b0d;
-        --surface: rgba(255, 255, 255, 0.022);
-        --surface-2: rgba(255, 255, 255, 0.04);
-        --inset: rgba(255, 255, 255, 0.04);
-        --hairline: rgba(255, 255, 255, 0.08);
-        --hairline-strong: rgba(255, 255, 255, 0.16);
-        --text: #ffffff;
-        --text-soft: #a1a1aa;
-        --text-faint: #52525b;
-        --accent: #3b82f6;
-        --shadow:
-          0 1px 0 rgba(255, 255, 255, 0.03) inset,
-          0 24px 60px -40px rgba(0, 0, 0, 0.9);
+      /* ---------- AVISOS (avisos-linha.js) ---------- */
+      /* com avisos, o topo já não precisa de afastar-se do menu */
+      .lt-av:not([hidden]) + .hero {
+        padding-top: 48px;
       }
 
-      html {
-        scroll-behavior: smooth;
+      /* ---------- TOPO ---------- */
+      .live {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
       }
-      body {
-        font-family: "Inter", sans-serif;
-        background: var(--bg);
-        color: var(--text);
-        -webkit-font-smoothing: antialiased;
-        text-rendering: optimizeLegibility;
+      .live i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #10b981;
       }
-      ::selection {
-        background: color-mix(in srgb, var(--accent) 26%, transparent);
+      @media (prefers-reduced-motion: no-preference) {
+        .live i {
+          animation: live 2s ease-in-out infinite;
+        }
       }
-      *:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 3px;
-        border-radius: 2px;
+      @keyframes live {
+        50% {
+          opacity: 0.3;
+        }
       }
-
-      .mono {
-        font-family: "JetBrains Mono", monospace;
+      /* número de comboios (home-map.js): rola ao mudar */
+      .hm-n {
+        display: inline-block;
+        font-variant-numeric: tabular-nums;
       }
-
-      .spin {
-        animation: spin 1s linear infinite;
+      @media (prefers-reduced-motion: no-preference) {
+        .hm-n.sobe {
+          animation: hm-sobe 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .hm-n.desce {
+          animation: hm-desce 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+      }
+      @keyframes hm-sobe {
+        from {
+          transform: translateY(0.6em);
+          opacity: 0;
+        }
+      }
+      @keyframes hm-desce {
+        from {
+          transform: translateY(-0.6em);
+          opacity: 0;
+        }
+      }
+      /* falha na API, na IP ou na TML (home-map.js) */
+      .live.falha i {
+        background: #f59e0b;
+      }
+      /* régua do topo à largura toda, com o título logo por baixo; a
+         contagem fica colada à régua, à direita */
+      .hero .hero-k {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        row-gap: 6px;
+      }
+      .hero .hero-k + .hero-t {
+        margin-top: 28px;
+      }
+      /* com espaço ao lado de "Fertagus", a contagem sai do fluxo e fica à
+         altura da primeira linha do título */
+      @media (min-width: 640px) {
+        .hero .hero-k {
+          position: relative;
+        }
+        .hero .hero-k .live {
+          position: absolute;
+          top: 12px;
+          right: 0;
+        }
+        .hero .hero-k + .hero-t {
+          margin-top: 36px;
+        }
+      }
+      .hero .hero-k span {
+        white-space: nowrap;
+      }
+      .hero .hero-k span:last-child {
+        color: var(--fg);
+      }
+      /* mini planeador no topo: o mesmo componente, só estações */
+      .hero-sb {
+        margin: 40px 0 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--fg);
+      }
+      /* computador: entrada e botões à esquerda, planeador à direita; os
+         botões alinham pelo fundo com o "Pesquisar viagens" */
+      @media (min-width: 900px) {
+        .hero .hero-lead {
+          grid-row: 3;
+        }
+        .hero-sb {
+          grid-column: 9 / 13;
+          grid-row: 3 / span 2;
+          align-self: start;
+          margin-top: 0;
+        }
+        .hero .hero-cta {
+          grid-column: 1 / 8;
+          grid-row: 4;
+          align-self: end;
+          margin-top: 40px;
+        }
+      }
+      .hero-sb .it-k {
+        margin-bottom: 14px;
+      }
+      .hero-sb .lt-sb-cta {
+        margin-top: 20px !important;
+      }
+      .btn[hidden],
+      .btn.hidden {
+        display: none;
+      }
+      .install {
+        grid-column: 1 / -1;
+        margin-top: 16px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--soft);
+      }
+      .install p {
+        margin: 0;
+      }
+      .install-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        color: var(--fg);
+      }
+      .install-row svg {
+        width: 14px;
+        height: 14px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .spin {
+          animation: spin 1.2s linear infinite;
+        }
       }
       @keyframes spin {
-        from {
-          transform: rotate(0);
-        }
         to {
           transform: rotate(360deg);
         }
       }
 
-      /* ---------- LAYOUT SHELL ---------- */
-      .lt-wrap {
+      /* ---------- PONTE (index-ponte.js) ----------
+         Faixa de vídeo de uma ponta à outra do ecrã, baixa e larga. */
+      .ponte {
+        margin: 0 0 104px;
+      }
+      .ponte-v {
+        position: relative;
+        background: var(--panel);
+      }
+      .ponte video {
+        display: block;
         width: 100%;
-        max-width: 1180px;
-        margin: 0 auto;
-        padding: 0 22px;
+        height: clamp(120px, 15.6vw, 300px);
+        object-fit: cover;
+        object-position: 50% 45%;
+      }
+      /* alinhado à margem esquerda do conteúdo (a direita é da
+         scrollbar-comboio) */
+      .ponte-btn {
+        position: absolute;
+        left: 20px;
+        bottom: 12px;
+        padding: 6px 10px;
+        border: 0;
+        background: rgba(10, 10, 10, 0.72);
+        color: #fff;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s;
+      }
+      .ponte-btn:hover {
+        background: var(--accent);
       }
       @media (min-width: 768px) {
-        .lt-wrap {
-          padding: 0 36px;
+        .ponte-btn {
+          left: max(40px, calc((100% - 1280px) / 2 + 40px));
         }
       }
-      /* folga ligeira à direita p/ o comboio (desktop); o mobile usa uma
-         barra de 4px colada à margem, por isso não precisa de goteira */
-      @media (min-width: 768px) and (max-width: 1340px) {
-        .lt-wrap {
-          padding-right: 44px;
-        }
+      .ponte figcaption {
+        margin-top: 10px;
+        font-size: 14px;
+        color: var(--faint);
       }
 
-      /* ============================================================
-         HERO
-         ============================================================ */
-      .lt-hero {
+      /* ---------- MAPA ---------- */
+      .wide {
+        margin-top: 8px;
+      }
+      #home-map-card {
         position: relative;
-        min-height: 100svh;
-        display: flex;
-        align-items: center;
-        padding: 132px 0 64px;
-        overflow: hidden;
-      }
-      /* glow ambiente (só dark) */
-      .lt-hero-glow {
-        position: absolute;
-        top: 38%;
-        left: 50%;
-        width: 78vw;
-        height: 60vh;
-        transform: translate(-50%, -50%);
-        background: radial-gradient(
-          circle,
-          color-mix(in srgb, var(--accent) 16%, transparent),
-          transparent 60%
-        );
-        filter: blur(120px);
-        pointer-events: none;
-        z-index: 0;
-        display: none;
-      }
-      html.dark .lt-hero-glow {
         display: block;
-      }
-
-      .lt-hero-inner {
-        position: relative;
-        z-index: 2;
-        max-width: 880px;
-      }
-      @keyframes ping {
-        0% {
-          box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
-        }
-        70%,
-        100% {
-          box-shadow: 0 0 0 9px transparent;
-        }
-      }
-
-      .lt-title {
-        font-weight: 300;
-        font-size: clamp(3rem, 10.2vw, 8.4rem);
-        line-height: 0.9;
-        letter-spacing: -0.045em;
-        margin: 0;
-      }
-      .lt-title .strong {
-        font-weight: 600;
-        white-space: nowrap;
-      }
-      .lt-title .accent {
-        color: var(--text);
-      }
-      /* o ponto final É o sistema, ao vivo */
-      .lt-title-dot {
-        display: inline-block;
-        width: 0.16em;
-        height: 0.16em;
-        border-radius: 50%;
-        background: var(--accent);
-        vertical-align: 0.06em;
-        margin-left: 0.1em;
-        box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent);
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .lt-title-dot {
-          animation: ping 2.4s var(--ease) infinite;
-        }
-      }
-
-      /* máscara de revelação por linha */
-      .lt-line {
-        display: block;
+        height: clamp(400px, 52vw, 620px);
         overflow: hidden;
-      }
-      .lt-line__i {
-        display: inline-block;
-        will-change: transform;
-        margin-bottom: 17px;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .lt-line__i {
-          transform: translateY(112%);
-          animation: lineUp 0.95s var(--ease) forwards;
-        }
-        .lt-line:nth-of-type(1) .lt-line__i {
-          animation-delay: 0.06s;
-        }
-        .lt-line:nth-of-type(2) .lt-line__i {
-          animation-delay: 0.16s;
-        }
-      }
-      @keyframes lineUp {
-        to {
-          transform: translateY(0);
-        }
-      }
-
-      /* filete tricolor Fertagus, desenha-se no load */
-      .lt-rule {
-        height: 2px;
-        width: 132px;
-        max-width: 60vw;
-        margin: 34px 0 30px;
-        background: linear-gradient(
-          90deg,
-          var(--ft-green),
-          var(--ft-yellow) 52%,
-          var(--ft-red)
-        );
-        border-radius: 2px;
-        transform-origin: left center;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .lt-rule {
-          transform: scaleX(0);
-          animation: ruleIn 1s var(--ease) 0.5s forwards;
-        }
-      }
-      @keyframes ruleIn {
-        to {
-          transform: scaleX(1);
-        }
-      }
-
-      .lt-lede {
-        max-width: 32rem;
-        font-size: clamp(1rem, 1.4vw, 1.2rem);
-        line-height: 1.6;
-        color: var(--text-soft);
-        font-weight: 400;
-      }
-      .lt-lede b {
-        color: var(--text);
-        font-weight: 500;
-      }
-
-      .lt-fade {
-        opacity: 0;
-        animation: fadeUp 0.9s var(--ease) forwards;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .lt-fade {
-          opacity: 1;
-          animation: none;
-        }
-      }
-      @keyframes fadeUp {
-        from {
-          opacity: 0;
-          transform: translateY(16px);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
-      .d1 {
-        animation-delay: 0.5s;
-      }
-      .d2 {
-        animation-delay: 0.62s;
-      }
-
-      /* ---------- BOTÕES ---------- */
-      .lt-cta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        align-items: center;
-        margin-top: 38px;
-      }
-      .lt-btn {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        height: 54px;
-        padding: 0 30px;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        cursor: pointer;
-        overflow: hidden;
-        transition:
-          transform 0.45s var(--ease),
-          border-color 0.4s var(--ease),
-          background 0.4s var(--ease);
+        border: 1px solid var(--fg);
+        background: var(--panel);
+        color: inherit;
         text-decoration: none;
-        border: 1px solid transparent;
       }
-      .lt-btn--solid {
-        background: var(--text);
-        color: var(--bg);
-      }
-      .lt-btn--solid span,
-      .lt-btn--solid #main-btn-text {
-        position: relative;
-        z-index: 1;
-      }
-      .lt-btn--solid .lt-btn__fill {
-        position: absolute;
-        inset: 0;
-        z-index: 0;
+      #home-map-card:hover .map-go {
         background: var(--accent);
-        transform: scaleX(0);
-        transform-origin: left center;
-        transition: transform 0.5s var(--ease);
+        color: #fff;
       }
-      @media (hover: hover) {
-        .lt-btn--solid:hover {
-          transform: translateY(-2px);
-          color: #fff;
-        }
-        .lt-btn--solid:hover .lt-btn__fill {
-          transform: scaleX(1);
-        }
-        html.dark .lt-btn--solid:hover {
-          color: #fff;
-        }
-      }
-      .lt-btn--ghost {
-        background: transparent;
-        color: var(--text);
-        border-color: var(--hairline-strong);
-      }
-      @media (hover: hover) {
-        .lt-btn--ghost:hover {
-          transform: translateY(-2px);
-          background: var(--inset);
-          border-color: var(--text-faint);
-        }
-      }
-      .lt-hint {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--text-faint);
-        margin: 16px 0 0;
-      }
-
-      /* mensagens de instalação PWA */
-      #installing-msg,
-      #installed-msg {
-        max-width: 320px;
-        margin-top: 14px;
-      }
-      .lt-install-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: var(--text);
-        margin-bottom: 8px;
-      }
-      .lt-install-row span {
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-      }
-      .lt-install-p {
-        font-size: 11px;
-        line-height: 1.6;
-        color: var(--text-soft);
-      }
-
-      /* ============================================================
-         BENTO
-         ============================================================ */
-      .lt-section {
-        padding: 56px 0 110px;
-        position: relative;
-      }
-      .lt-section-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 16px;
-        flex-wrap: wrap;
-        margin-bottom: 26px;
-      }
-      .lt-section-title {
-        font-size: clamp(1.6rem, 4vw, 2.6rem);
-        font-weight: 300;
-        letter-spacing: -0.03em;
-        line-height: 1;
-        margin: 0;
-      }
-      .lt-section-title b {
-        font-weight: 600;
-      }
-
-      .lt-bento {
-        display: grid;
-        gap: 14px;
-        grid-template-columns: 1fr;
-      }
-      @media (min-width: 680px) {
-        .lt-bento {
-          grid-template-columns: repeat(2, 1fr);
-        }
-        .c-sched,
-        .c-map,
-        .c-load {
-          grid-column: 1 / -1;
-        }
-      }
-      @media (min-width: 1024px) {
-        .lt-bento {
-          grid-template-columns: repeat(6, 1fr);
-          grid-auto-rows: minmax(158px, auto);
-          grid-template-areas:
-            "map  map  map  sched  sched  sched "
-            "map  map  map load  load  load"
-            "free  priv  priv  speed  prec  prec";
-        }
-        .c-sched {
-          grid-area: sched;
-        }
-        .c-map {
-          grid-area: map;
-        }
-        .c-load {
-          grid-area: load;
-        }
-        .c-prec {
-          grid-area: prec;
-        }
-        .c-priv {
-          grid-area: priv;
-        }
-        .c-speed {
-          grid-area: speed;
-        }
-        .c-free {
-          grid-area: free;
-        }
-        .c-brand {
-          grid-area: brand;
-        }
-      }
-
-      .lt-cell {
-        position: relative;
-        isolation: isolate;
-        border: 1px solid var(--hairline);
-        background: var(--surface);
-        border-radius: 24px;
-        padding: 24px;
-        overflow: hidden;
-        box-shadow: var(--shadow);
-        transition:
-          transform 0.55s var(--ease),
-          border-color 0.5s var(--ease),
-          background 0.5s var(--ease);
-        display: flex;
-        flex-direction: column;
-      }
-      .lt-cell > * {
-        position: relative;
-        z-index: 1;
-      }
-      @media (hover: hover) {
-        .lt-cell:hover {
-          transform: translateY(-4px);
-          border-color: var(--hairline-strong);
-        }
-      }
-      /* spotlight do cursor (apenas nos grandes) */
-      .lt-spot::before {
-        content: "";
+      #home-map {
         position: absolute;
         inset: 0;
-        z-index: 0;
-        border-radius: inherit;
-        background: radial-gradient(
-          420px circle at var(--mx, 50%) var(--my, 50%),
-          color-mix(in srgb, var(--accent) 13%, transparent),
-          transparent 62%
-        );
-        opacity: 0;
-        transition: opacity 0.45s var(--ease);
-        pointer-events: none;
       }
-      @media (hover: hover) {
-        .lt-spot:hover::before {
-          opacity: 1;
-        }
-      }
-
-      .lt-chip {
-        display: inline-flex;
+      #home-map-skeleton {
+        position: absolute;
+        inset: 0;
+        display: flex;
         align-items: center;
         justify-content: center;
-        width: 38px;
-        height: 38px;
-        border-radius: 11px;
-        background: color-mix(in srgb, var(--accent) 12%, transparent);
-        color: var(--accent);
-        flex: none;
-      }
-      .lt-chip.emerald {
-        background: rgba(16, 185, 129, 0.12);
-        color: #10b981;
-      }
-      .lt-chip.amber {
-        background: rgba(245, 158, 11, 0.12);
-        color: #f59e0b;
-      }
-      .lt-chip svg {
-        width: 19px;
-        height: 19px;
-      }
-
-      .lt-cell-head {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 18px;
-      }
-      .lt-cell-head h3 {
-        font-size: 12px;
+        font-size: 14px;
         font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--text);
+        color: var(--faint);
+        transition: opacity 0.4s;
+      }
+      .map-go {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        z-index: 2;
+        padding: 12px 18px;
+        background: var(--fg);
+        color: var(--bg);
+        font-size: 16px;
+        font-weight: 600;
+        transition: background-color 0.15s;
+      }
+      .map-foot {
+        display: grid;
+        gap: 16px 24px;
+        margin-top: 16px;
+      }
+      @media (min-width: 900px) {
+        .map-foot {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: start;
+        }
+      }
+      .leg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 24px;
         margin: 0;
-        line-height: 1.1;
-      }
-      .lt-cell-head p {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 10px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--text-faint);
-        margin: 3px 0 0;
-      }
-      .lt-cell-body {
-        font-size: 12px;
-        line-height: 1.65;
-        color: var(--text-soft);
-      }
-      .lt-cell-body b {
-        color: var(--text);
+        padding: 0;
+        list-style: none;
+        font-size: 14px;
         font-weight: 500;
       }
-
-      /* tiles de stat compactos */
-      .lt-stat {
-        justify-content: space-between;
-        min-height: 158px;
-      }
-      .lt-stat .lt-stat-label {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 10px;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-        color: var(--text-faint);
-      }
-      .lt-stat .lt-stat-h {
-        font-size: clamp(1.15rem, 2vw, 1.5rem);
-        font-weight: 300;
-        letter-spacing: -0.02em;
-        color: var(--text);
-        margin: 12px 0 8px;
-        line-height: 1;
-      }
-      .lt-stat .lt-stat-p {
-        font-size: 11.5px;
-        line-height: 1.55;
-        color: var(--text-soft);
-      }
-
-      /* ---------- TILE: HORÁRIO INTELIGENTE ---------- */
-      .lt-sched-card {
-        margin-top: auto;
-        background: var(--bg-soft);
-        border: 1px solid var(--hairline);
-        border-radius: 16px;
-        padding: 17px 18px 18px;
-        position: relative;
-        overflow: hidden;
-      }
-      html.dark .lt-sched-card {
-        background: rgba(255, 255, 255, 0.03);
-      }
-
-      .lt-sched-head {
-        display: flex;
+      .leg li {
+        display: inline-flex;
         align-items: center;
         gap: 8px;
       }
-      .lt-sched-live {
-        width: 7px;
-        height: 7px;
+      .leg i {
+        width: 14px;
+        height: 14px;
         border-radius: 50%;
-        flex: none;
-        background: var(--accent);
+        border: 3px solid var(--c);
       }
-      @media (prefers-reduced-motion: no-preference) {
-        .lt-sched-live {
-          animation: ping 2.4s var(--ease) infinite;
-          box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
-        }
+      .credit {
+        margin: 0;
+        font-size: 14px;
+        color: var(--faint);
+      }
+      .credit a {
+        color: inherit;
+      }
+
+      /* ---------- O QUE PODES FAZER: .rows.go (swiss.css) ---------- */
+
+      /* ---------- DEMO: HORÁRIO INTELIGENTE ---------- */
+      .demo {
+        border: 1px solid var(--fg);
+        background: var(--panel);
+        padding: 18px 20px 20px;
+        margin-top: 24px;
       }
       #demo-greeting {
         margin: 0;
-        font-size: 11px;
-        color: var(--text-faint);
-        font-family: "JetBrains Mono", monospace;
-        letter-spacing: 0.03em;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--faint);
       }
-
-      .lt-sched-row {
-        margin-top: 12px;
+      .sched-row {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: 12px;
+        gap: 16px;
+        margin-top: 10px;
       }
       #demo-clock {
-        font-family: "JetBrains Mono", monospace;
-        font-weight: 600;
-        font-size: 2.15rem;
-        line-height: 1;
-        letter-spacing: -0.02em;
-        color: var(--text);
+        font-size: clamp(2.6rem, 5vw, 3.6rem);
+        font-weight: 750;
+        letter-spacing: -0.05em;
+        line-height: 0.9;
         font-variant-numeric: tabular-nums;
-        transition: opacity 0.3s var(--ease-soft);
+        transition: opacity 0.3s;
       }
-      .lt-sched-dir {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-      }
-      .lt-sched-arrow {
-        color: var(--text-faint);
-        display: grid;
-        place-items: center;
-      }
-      .lt-sched-arrow svg {
-        width: 16px;
-        height: 16px;
-        display: block;
-      }
-      .lt-sched-sentido {
-        font-size: 10px;
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: var(--text-faint);
-        font-family: "JetBrains Mono", monospace;
-      }
-      #demo-direction {
-        transition: opacity 0.3s var(--ease-soft);
-        white-space: nowrap;
-        font-family: "JetBrains Mono", monospace;
-      }
-
-      /* mini-rota decorativa (origem → destino) */
-      .lt-sched-route {
-        margin-top: 16px;
+      .sched-dir {
         display: flex;
         align-items: center;
         gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--faint);
       }
-      .lt-sched-route .o {
-        width: 9px;
-        height: 9px;
-        border-radius: 50%;
-        background: var(--accent);
-        flex: none;
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
+      #demo-direction {
+        border-radius: 0 !important;
+        padding: 4px 8px !important;
+        font-size: 14px !important;
+        letter-spacing: 0 !important;
+        text-transform: none !important;
+        transition: opacity 0.3s;
       }
-      .lt-sched-route .rail {
-        flex: 1;
+      .sched-route {
+        position: relative;
         height: 2px;
-        border-radius: 2px;
-        background: linear-gradient(
-          to right,
-          var(--accent),
-          var(--hairline-strong)
-        );
+        margin-top: 18px;
+        background: var(--track);
       }
-      .lt-sched-route .dest {
-        width: 9px;
-        height: 9px;
+      .sched-route::before,
+      .sched-route::after {
+        content: "";
+        position: absolute;
+        top: -4px;
+        width: 10px;
+        height: 10px;
         border-radius: 50%;
-        flex: none;
-        border: 2px solid var(--text-faint);
-        background: var(--bg);
+        background: var(--fg);
+      }
+      .sched-route::before {
+        left: 0;
+      }
+      .sched-route::after {
+        right: 0;
+        background: var(--panel);
+        border: 2px solid var(--fg);
       }
 
-      /* ---------- TILE: LOTAÇÃO ---------- */
-      .lt-train-stage {
-        height: 56px;
-        border-radius: 14px;
-        background: var(--inset);
+      /* ---------- DEMO: LOTAÇÃO ---------- */
+      .stage {
         display: flex;
         align-items: center;
         justify-content: center;
-        overflow: hidden;
-        margin: 4px 0 16px;
-      }
-      .lt-load-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 12px;
-        gap: 12px;
-      }
-      #demo-title {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        font-weight: 500;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--text);
-        font-style: italic;
-        transition: all 0.4s var(--ease);
-      }
-      #status-badge {
-        padding: 4px 9px;
-        border-radius: 7px;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        transition: all 0.4s var(--ease);
-      }
-      .lt-disclaimer {
-        font-size: 9.5px;
-        line-height: 1.6;
-        color: var(--text-faint);
-        margin-top: 10px;
-      }
-      .lt-disclaimer a {
-        color: var(--text-soft);
-        text-decoration: underline;
-        text-underline-offset: 2px;
-      }
-
-      /* carruagens — comportamento preservado p/ index.js */
-      .car-v2 {
-        width: 1.6rem;
-        height: 1.05rem;
-        border-radius: 0.28rem;
-        flex-shrink: 0;
-        background: var(--hairline-strong);
-        transition:
-          width 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-          margin-left 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-          opacity 0.4s ease,
-          background 0.3s;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+        height: 64px;
       }
       #train-wrapper-v2 {
         display: flex;
         gap: 4px;
         align-items: center;
       }
+      .car-v2 {
+        width: 1.75rem;
+        height: 1.1rem;
+        flex-shrink: 0;
+        background: var(--track);
+        transition:
+          width 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+          margin-left 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.4s ease,
+          background-color 0.3s;
+      }
       .extra-v2.collapsed {
         width: 0 !important;
         opacity: 0 !important;
         margin-left: -0.25rem !important;
-        pointer-events: none;
       }
       .dimmed-v2 {
-        background: #e4e4e7 !important;
-        opacity: 0.4;
-        box-shadow: none;
+        background: var(--track) !important;
+        opacity: 0.6;
       }
-      html.dark .dimmed-v2 {
-        background: #27272a !important;
-        opacity: 0.45;
-      }
-
       .car-v2.bg-emerald-500 {
         background: #10b981 !important;
-        box-shadow: none;
       }
       .car-v2.bg-red-500 {
         background: #ef4444 !important;
-        box-shadow: none;
       }
-
-      /* ---------- TILE: MAPA ---------- */
-      .lt-cell-map {
-        padding: 0;
-        min-height: 400px;
-        position: relative;
-        overflow: hidden;
-        background: var(--surface-2);
-        text-decoration: none;
-      }
-      /* grelha de "ruas" muito ténue (sem imagens) */
-      .lt-cell-map::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background:
-          repeating-linear-gradient(
-            0deg,
-            var(--hairline) 0 1px,
-            transparent 1px 40px
-          ),
-          repeating-linear-gradient(
-            90deg,
-            var(--hairline) 0 1px,
-            transparent 1px 40px
-          );
-        -webkit-mask-image: radial-gradient(
-          120% 90% at 78% 30%,
-          #000 30%,
-          transparent 86%
-        );
-        mask-image: radial-gradient(
-          120% 90% at 78% 30%,
-          #000 30%,
-          transparent 86%
-        );
-        opacity: 0.7;
-      }
-      .lt-map-inner {
-        position: relative;
-        z-index: 1;
-        padding: 22px;
+      .load-row {
         display: flex;
-        flex-direction: column;
-        height: 100%;
-        min-height: inherit;
-      }
-      .lt-map-live {
-        align-self: flex-start;
-        display: inline-flex;
         align-items: center;
-        gap: 7px;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 10px;
-        font-weight: 500;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: #fff;
-        background: rgba(9, 9, 11, 0.55);
-        padding: 6px 11px;
-        border-radius: 99px;
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-      }
-      .lt-map-live .o {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #34d399;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .lt-map-live .o {
-          animation: ping 2.4s var(--ease) infinite;
-          box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6);
-        }
-      }
-      .lt-map-foot {
-        margin-top: auto;
-        display: flex;
-        align-items: flex-end;
         justify-content: space-between;
         gap: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--hair);
       }
-      .lt-map-foot h3 {
-        color: var(--text);
-        font-size: 1.05rem;
-        font-weight: 500;
-        letter-spacing: -0.02em;
-        margin: 0;
+      #demo-title {
+        font-size: 16px;
+        font-weight: 650;
       }
-      .lt-map-foot p {
-        color: var(--text-soft);
-        font-size: 11.5px;
-        margin: 4px 0 0;
+      #status-badge {
+        border-radius: 0 !important;
+        padding: 4px 8px !important;
+        font-size: 14px !important;
+        letter-spacing: 0 !important;
+        text-transform: none !important;
       }
-      .lt-map-arrow {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        flex: none;
-        display: grid;
-        place-items: center;
-        background: var(--text);
-        color: var(--bg);
-        transition: transform 0.45s var(--ease);
+      .note {
+        margin: 14px 0 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--faint);
       }
-      @media (hover: hover) {
-        .lt-cell-map:hover .lt-map-arrow {
-          transform: translate(3px, -3px);
-        }
+      .note a {
+        color: inherit;
       }
-
-      /* ---------- TILE: MARCA / COMBOIO ---------- */
-      .lt-cell-brand {
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        gap: 12px;
-        min-height: 158px;
+      .ok {
+        color: #059669;
       }
-      /* marcador verde (igual ao do comboio-scrollbar), sem imagens */
-      .lt-brand-marker {
-        position: relative;
-        width: 46px;
-        height: 46px;
-        display: grid;
-        place-items: center;
-        border-radius: 50%;
-        background: var(--bg);
-        border: 2.5px solid var(--rail-green);
-        box-shadow:
-          0 0 0 2px color-mix(in srgb, var(--bg) 85%, transparent),
-          0 0 16px var(--rail-green-glow),
-          0 1px 6px rgba(0, 0, 0, 0.18);
+      .bad {
+        color: #dc2626;
       }
-      .lt-brand-marker svg {
-        width: 24px;
-        height: 24px;
-        display: block;
+      html.dark .ok {
+        color: #34d399;
       }
-      .lt-cell-brand p {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 9.5px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--text-faint);
-      }
-
-      /* reveal on scroll */
-      .lt-js [data-reveal] {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .lt-js [data-reveal] {
-          transition:
-            opacity 0.75s var(--ease),
-            transform 0.75s var(--ease);
-          transition-delay: var(--d, 0s);
-        }
-      }
-      [data-reveal].is-in {
-        opacity: 1;
-        transform: none;
-      }
-      /* ============================================================
-         MAPA AO VIVO NA HOMEPAGE  ·  preenchido por home-map.js
-         (a scrollbar-comboio é agora um módulo à parte: train-scrollbar.js)
-         ============================================================ */
-      /* canvas do mapa (por baixo das sobreposições) */
-      #home-map {
-        position: absolute;
-        inset: 0;
-        z-index: 0;
-      }
-      /* a grelha de "ruas" decorativa só faz sentido sem mapa real */
-      #home-map-card.lt-cell-map::before {
-        display: none;
-      }
-
-      /* skeleton / carregamento */
-      #home-map-skeleton {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        background: var(--surface-2);
-        color: var(--text-soft);
-        font-family: "JetBrains Mono", monospace;
-        font-size: 12px;
-        font-weight: 500;
-        transition: opacity 0.4s var(--ease);
-      }
-      .lt-map-spin {
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        border: 2px solid var(--hairline-strong);
-        border-top-color: var(--rail-green);
-        animation: spin 1s linear infinite;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .lt-map-spin {
-          animation: none;
-        }
-      }
-
-      /* scrim inferior p/ legibilidade do texto sobre os tiles */
-      #home-map-card::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: 46%;
-        z-index: 0;
-        pointer-events: none;
-        background: linear-gradient(to top, rgba(0, 0, 0, 0.5), transparent);
-      }
-      /* texto da legenda passa a branco sobre o mapa */
-      #home-map-card .lt-map-foot h3 {
-        color: #fff;
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
-      }
-      #home-map-card .lt-map-foot p {
-        color: rgba(255, 255, 255, 0.85);
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-      }
-      #home-map-card .lt-map-arrow {
-        background: #fff;
-        color: #09090b;
+      html.dark .bad {
+        color: #f87171;
       }
     </style>
   </head>
@@ -1115,386 +531,349 @@
     <div id="global-nav"></div>
 
     <main>
-      <!-- ===================== HERO ===================== -->
-      <section class="lt-hero">
-        <div class="lt-hero-glow"></div>
+      <!-- ============ AVISOS DA LINHA (avisos-linha.js preenche) ============ -->
+      <section id="avisos" hidden></section>
 
-        <div class="lt-wrap">
-          <div class="lt-hero-inner">
-            <h1 class="lt-title">
-              <span class="lt-line">
-                <span class="lt-line__i">Fertagus em</span>
-              </span>
-              <span class="lt-line">
-                <span class="lt-line__i strong accent">
-                  TEMPO REAL
-                  <span class="lt-title-dot"></span>
-                </span>
-              </span>
-            </h1>
-
-            <div class="lt-rule" aria-hidden="true"></div>
-
-            <p class="lt-lede lt-fade d1">
-              Com a
-              <b>LiveTagus</b>
-              podes seguir cada comboio da Fertagus no mapa, em tempo real, com
-              <b>estimativas de atraso</b>
-              . Sem anúncios. Sem registo.
-              <!--e avisos de supressão-->
+      <!-- ===================== TOPO ===================== -->
+      <section class="hero" data-estacao="Início">
+        <div class="sw g">
+          <p class="hero-k">
+            <span class="live">
+              <i aria-hidden="true"></i>
+              <span data-hm-count>Em direto</span>
+            </span>
+          </p>
+          <h1 class="hero-t">
+            Fertagus
+            <br />
+            <span>em tempo real</span>
+          </h1>
+          <p class="hero-lead">
+            Com a
+            <b>LiveTagus</b>
+            podes seguir cada comboio da Fertagus no mapa, em tempo real, com
+            <b>estimativas de atraso</b>
+            .
+          </p>
+          <!-- mini planeador (planear-searchbar.js, data-compact): só
+               De/Para; a data e a hora ficam no planeador de baixo -->
+          <div class="hero-sb">
+            <span class="it-k">Planear viagem</span>
+            <div data-lt-searchbar data-compact="true"></div>
+          </div>
+          <div class="hero-cta">
+            <!-- Botão contextual (instalar / tempo real) — controlado pelo index.js -->
+            <button id="main-btn" class="btn hidden" type="button">
+              <span id="main-btn-text">Instalar WebApp</span>
+            </button>
+            <a class="btn ghost" href="/mapa">
+              Abrir mapa
+              <span class="seta" aria-hidden="true">→</span>
+            </a>
+          </div>
+          <div id="installing-msg" class="install hidden">
+            <p class="install-row">
+              <svg
+                class="spin"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 6v6l4 2"></path>
+              </svg>
+              A preparar instalação…
             </p>
-
-            <div class="lt-cta lt-fade d2">
-              <!-- Botão contextual (PWA / Tempo Real) — controlado pelo index.js -->
-              <button
-                id="main-btn"
-                class="lt-btn lt-btn--solid hidden group"
-                aria-label="Ação Principal"
-              >
-                <span id="main-btn-text">Instalar WebApp</span>
-                <span class="lt-btn__fill" aria-hidden="true"></span>
-              </button>
-
-              <!-- CTA sempre visível: a funcionalidade ativa é o Mapa -->
-              <a
-                href="./mapa"
-                class="lt-btn lt-btn--solid group"
-                aria-label="Abrir o Mapa em direto"
-              >
-                <span>Abrir Mapa</span>
-                <span class="lt-btn__fill" aria-hidden="true"></span>
-              </a>
-
-              <!-- Abrir App no navegador - DESATIVADO PROVISORIO
-              <a
-                id="browser-btn"
-                href="./app"
-                class="lt-btn lt-btn--ghost"
-                aria-label="Abrir LiveTagus no Navegador"
-              >
-                Abrir App
-              </a> -->
-            </div>
-
-            <div id="installing-msg" class="hidden">
-              <div class="lt-install-row">
-                <svg
-                  class="w-3 h-3 spin"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <path d="M12 6v6l4 2"></path>
-                </svg>
-                <span>A preparar instalação…</span>
-              </div>
-              <p class="lt-install-p">
-                A aplicação vai aparecer no menu principal do telemóvel. Abre-a
-                por lá.
-              </p>
-            </div>
-
-            <div id="installed-msg" class="hidden">
-              <p
-                class="lt-install-p"
-                style="display: flex; gap: 7px; align-items: flex-start"
-              >
-                <span style="color: #10b981; font-weight: 700">✓</span>
-                <span>
-                  Aplicação instalada. Acede pelo
-                  <b>menu principal</b>
-                  .
-                </span>
-              </p>
-            </div>
-
-            <p id="web-hint" class="lt-hint">Rápida · Leve · Prática</p>
+            <p>
+              A aplicação vai aparecer no menu principal do telemóvel. Abre-a
+              por lá.
+            </p>
+          </div>
+          <div id="installed-msg" class="install hidden">
+            <p class="install-row">
+              <span class="ok" aria-hidden="true">✓</span>
+              Aplicação instalada. Acede pelo menu principal.
+            </p>
           </div>
         </div>
       </section>
 
-      <section class="lt-section">
-        <div class="lt-wrap">
-          <div class="lt-section-head">
-            <h2 class="lt-section-title">
-              Planeia a tua
-              <b>viagem.</b>
-            </h2>
-          </div>
-          <div id="lt-searchbar"></div>
+      <!-- ===================== PONTE (index-ponte.js) ===================== -->
+      <figure id="ponte" class="ponte">
+        <div class="ponte-v">
+          <video
+            muted
+            loop
+            playsinline
+            preload="none"
+            disablepictureinpicture
+            poster="/assets/img/ponte-faixa.webp"
+            aria-hidden="true"
+          >
+            <!-- telemóvel: 1280×280 · ecrãs maiores: 1920×420 -->
+            <source
+              media="(max-width: 767px)"
+              src="/assets/video/ponte-faixa-av1.mp4"
+              type='video/mp4; codecs="av01.0.04M.10"'
+            />
+            <source
+              media="(max-width: 767px)"
+              src="/assets/video/ponte-faixa-h264.mp4"
+              type="video/mp4"
+            />
+            <source
+              src="/assets/video/ponte-faixa-1920-av1.mp4"
+              type='video/mp4; codecs="av01.0.08M.10"'
+            />
+            <source
+              src="/assets/video/ponte-faixa-1920-h264.mp4"
+              type="video/mp4"
+            />
+          </video>
+          <button class="ponte-btn" type="button">Pausa</button>
         </div>
-      </section>
+        <figcaption class="sw">Ponte 25 de Abril.</figcaption>
+      </figure>
 
-      <!-- ===================== BENTO ===================== -->
-      <section class="lt-section">
-        <div class="lt-wrap">
-          <div class="lt-section-head">
-            <h2 class="lt-section-title">
-              Pensada ao
-              <b>detalhe.</b>
-            </h2>
+      <!-- ===================== 01 · MAPA (home-map.js) ===================== -->
+      <section class="sec l" data-estacao="Mapa ao vivo">
+        <div class="sw g">
+          <div class="sec-h">
+            <span class="sec-k">Mapa ao vivo</span>
           </div>
-
-          <div class="lt-bento">
-            <!-- MAPA AO VIVO (home-map.js: lazy MapLibre + posições reais) -->
+          <div class="sec-b">
+            <h2 class="sec-t">Posição e atraso de cada comboio</h2>
+          </div>
+          <div class="wide">
             <a
-              href="./mapa"
+              href="/mapa"
               id="home-map-card"
-              class="lt-cell lt-cell-map lt-spot c-map"
-              data-reveal
-              style="--d: 0s"
               aria-label="Abrir o mapa em direto"
             >
               <div id="home-map"></div>
-              <div id="home-map-skeleton">
-                <span class="lt-map-spin"></span>
-                <span>A carregar mapa…</span>
-              </div>
-              <div class="lt-map-inner">
-                <span class="lt-map-live">
-                  <span class="o"></span>
-                  Em direto
-                </span>
-                <div class="lt-map-foot">
-                  <div>
-                    <h3>Mapa ao vivo</h3>
-                    <p>Cada comboio, posição real, atualizado ao segundo.</p>
-                  </div>
-                  <span class="lt-map-arrow" aria-hidden="true">
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M7 17 17 7" />
-                      <path d="M7 7h10v10" />
-                    </svg>
-                  </span>
-                </div>
-              </div>
+              <div id="home-map-skeleton">A carregar o mapa…</div>
+              <span class="map-go">
+                Abrir o mapa
+                <span class="seta" aria-hidden="true">→</span>
+              </span>
             </a>
-
-            <!-- HORÁRIO INTELIGENTE -->
-            <div class="lt-cell lt-spot c-sched" data-reveal style="--d: 0.06s">
-              <div class="lt-cell-head">
-                <span class="lt-chip">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                </span>
-                <div>
-                  <h3>Horário Inteligente</h3>
-                  <p>Sentido automático</p>
-                </div>
-              </div>
-
-              <p class="lt-cell-body" style="margin-bottom: 18px">
-                A app já sabe para onde vais. De manhã, sugere o sentido
-                <b>Lisboa</b>
-                ; à tarde, o percurso para a
-                <b>Margem Sul</b>
-                está pronto à partida. Ativa nas definições.
-              </p>
-
-              <div id="schedule-demo" class="lt-sched-card">
-                <div class="lt-sched-head">
-                  <span class="lt-sched-live" aria-hidden="true"></span>
-                  <p id="demo-greeting">Bom dia! Sugestão:</p>
-                </div>
-                <div class="lt-sched-row">
-                  <span id="demo-clock">08:32</span>
-                  <span class="lt-sched-dir">
-                    <span class="lt-sched-arrow" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M5 12h14" />
-                        <path d="m13 6 6 6-6 6" />
-                      </svg>
-                    </span>
-                    <span class="lt-sched-sentido">Sentido</span>
-                    <span
-                      id="demo-direction"
-                      class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white uppercase"
-                    >
-                      Lisboa
-                    </span>
-                  </span>
-                </div>
-                <div class="lt-sched-route" aria-hidden="true">
-                  <span class="o"></span>
-                  <span class="rail"></span>
-                  <span class="dest"></span>
-                </div>
-              </div>
-            </div>
-
-            <!-- LOTAÇÃO -->
-            <div class="lt-cell c-load" data-reveal style="--d: 0.12s">
-              <div class="lt-cell-head">
-                <span class="lt-chip emerald">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="m12 14 4-4" />
-                    <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-                  </svg>
-                </span>
-                <div>
-                  <h3>Lotação &amp; Tamanho</h3>
-                  <p>Decisões em segundos</p>
-                </div>
-              </div>
-
-              <div class="lt-train-stage">
-                <div id="train-wrapper-v2">
-                  <div class="car-v2"></div>
-                  <div class="car-v2 extra-v2"></div>
-                  <div class="car-v2"></div>
-                  <div class="car-v2 extra-v2"></div>
-                  <div class="car-v2"></div>
-                  <div class="car-v2 extra-v2"></div>
-                  <div class="car-v2"></div>
-                  <div class="car-v2 extra-v2"></div>
-                </div>
-              </div>
-
-              <div class="lt-load-row">
-                <span id="demo-title">--</span>
-                <span id="status-badge">--</span>
-              </div>
-
-              <p class="lt-cell-body">
-                Apanhaste um comboio
-                <b style="color: #ef4444">curto e cheio</b>
-                ? Espera pelo próximo, que costuma ser
-                <b style="color: #10b981">longo e livre</b>
-                .
-              </p>
-              <p class="lt-disclaimer">
-                Estimativa baseada no histórico oficial da Fertagus. Não em
-                tempo real. Disponível agora todo o dia.
-                <a href="/sobre?tab=occ" aria-label="Detalhes sobre a Ocupação">
-                  Fonte
+            <div class="map-foot">
+              <ul class="leg" aria-label="Cor do comboio">
+                <li style="--c: #10b981">
+                  <i></i>
+                  Até 3 min de atraso
+                </li>
+                <li style="--c: #f59e0b">
+                  <i></i>
+                  3 a 9 min
+                </li>
+                <li style="--c: #ef4444">
+                  <i></i>
+                  10 min ou mais
+                </li>
+                <li style="--c: #f97316">
+                  <i></i>
+                  Perturbação
+                </li>
+              </ul>
+              <p class="credit">
+                ©
+                <a
+                  href="https://openfreemap.org"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  OpenFreeMap
                 </a>
-                .
+                ©
+                <a
+                  href="https://www.openmaptiles.org/"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  OpenMapTiles
+                </a>
+                ©
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  OpenStreetMap
+                </a>
               </p>
             </div>
+          </div>
+        </div>
+      </section>
 
-            <!-- PRECISÃO -->
-            <div class="lt-cell lt-stat c-prec" data-reveal style="--d: 0.16s">
-              <span class="lt-stat-label">Precisão</span>
-              <div>
-                <h3 class="lt-stat-h">Dados oficiais</h3>
-                <p class="lt-stat-p">
-                  Posições e estimativas a partir da infraestrutura e gps dos
+      <!-- ===================== 02 · PLANEAR ===================== -->
+      <section class="sec t" data-estacao="Trajetos">
+        <div class="sw g">
+          <div class="sec-h">
+            <span class="sec-k">Trajetos</span>
+          </div>
+          <div class="sec-b">
+            <h2 class="sec-t">Planeia a tua viagem</h2>
+            <div id="lt-searchbar"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== 03 · FERRAMENTAS ===================== -->
+      <section class="sec" data-estacao="Páginas">
+        <div class="sw g">
+          <div class="sec-h">
+            <span class="sec-k">Páginas</span>
+          </div>
+          <div class="sec-b">
+            <h2 class="sec-t">Mapa, trajetos, estações e horários</h2>
+            <div class="rows go">
+              <a class="row" href="/mapa">
+                <h3 class="row-t">Mapa</h3>
+                <p class="row-p">
+                  Cada comboio na linha, em tempo real, com a cor do atraso.
+                </p>
+                <span class="row-go seta" aria-hidden="true">→</span>
+              </a>
+              <a class="row" href="/app">
+                <h3 class="row-t">Trajetos</h3>
+                <p class="row-p">
+                  De onde partes, para onde vais e a que horas: os comboios que
+                  te servem.
+                </p>
+                <span class="row-go seta" aria-hidden="true">→</span>
+              </a>
+              <a class="row" href="/estacao/">
+                <h3 class="row-t">Estações</h3>
+                <p class="row-p">As próximas partidas de cada estação.</p>
+                <span class="row-go seta" aria-hidden="true">→</span>
+              </a>
+              <a class="row" href="/horarios">
+                <h3 class="row-t">Horários</h3>
+                <p class="row-p">
+                  A tabela completa da Fertagus, mesmo sem rede.
+                </p>
+                <span class="row-go seta" aria-hidden="true">→</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== 04 · AO DETALHE ===================== -->
+      <section class="sec" data-estacao="Ao detalhe">
+        <div class="sw g">
+          <div class="sec-h">
+            <span class="sec-k">Ao detalhe</span>
+          </div>
+          <div class="sec-b">
+            <h2 class="sec-t">Horário inteligente e lotação</h2>
+            <div class="cols c2">
+              <div class="it">
+                <span class="it-k">Sentido automático</span>
+                <h3 class="it-t">Horário inteligente</h3>
+                <p class="it-p">
+                  A app já sabe para onde vais. De manhã, sugere o sentido
+                  <b>Lisboa</b>
+                  ; à tarde, o percurso para a
+                  <b>Margem Sul</b>
+                  está pronto à partida. Ativa nas definições.
+                </p>
+                <div id="schedule-demo" class="demo" aria-hidden="true">
+                  <p id="demo-greeting">Bom dia! Sugestão:</p>
+                  <div class="sched-row">
+                    <span id="demo-clock">08:32</span>
+                    <span class="sched-dir">
+                      Sentido
+                      <span
+                        id="demo-direction"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white uppercase"
+                      >
+                        Lisboa
+                      </span>
+                    </span>
+                  </div>
+                  <div class="sched-route"></div>
+                </div>
+              </div>
+              <div class="it">
+                <span class="it-k">Lotação e tamanho</span>
+                <h3 class="it-t">Decide em segundos</h3>
+                <p class="it-p">
+                  Apanhaste um comboio
+                  <b class="bad">curto e cheio</b>
+                  ? Espera pelo próximo, que costuma ser
+                  <b class="ok">longo e livre</b>
+                  .
+                </p>
+                <div class="demo" aria-hidden="true">
+                  <div class="stage">
+                    <div id="train-wrapper-v2">
+                      <div class="car-v2"></div>
+                      <div class="car-v2 extra-v2"></div>
+                      <div class="car-v2"></div>
+                      <div class="car-v2 extra-v2"></div>
+                      <div class="car-v2"></div>
+                      <div class="car-v2 extra-v2"></div>
+                      <div class="car-v2"></div>
+                      <div class="car-v2 extra-v2"></div>
+                    </div>
+                  </div>
+                  <div class="load-row">
+                    <span id="demo-title">--</span>
+                    <span id="status-badge">--</span>
+                  </div>
+                </div>
+                <p class="note">
+                  Estimativa baseada no histórico oficial da Fertagus. Não em
+                  tempo real. Disponível agora todo o dia.
+                  <a href="/sobre?tab=occ">Fonte</a>
+                  .
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== PRINCÍPIOS ===================== -->
+      <section class="sec" data-estacao="Princípios">
+        <div class="sw g">
+          <div class="sec-h">
+            <span class="sec-k">Princípios</span>
+          </div>
+          <div class="sec-b">
+            <h2 class="sec-t">Sem anúncios, sem contas</h2>
+            <div class="cols c4">
+              <div class="it">
+                <span class="it-k">Precisão</span>
+                <h3 class="it-t">Dados oficiais</h3>
+                <p class="it-p">
+                  Posições e estimativas a partir da infraestrutura e do GPS dos
                   comboios.
                 </p>
               </div>
-            </div>
-
-            <!-- PRIVACIDADE -->
-            <div class="lt-cell lt-stat c-priv" data-reveal style="--d: 0.2s">
-              <span class="lt-stat-label">Privacidade</span>
-              <div>
-                <h3 class="lt-stat-h">Tudo no teu telemóvel</h3>
-                <p class="lt-stat-p">
-                  Sem contas, sem tracking, com privacidade. Nada sai do
-                  dispositivo.
+              <div class="it">
+                <span class="it-k">Privacidade</span>
+                <h3 class="it-t">Tudo no teu telemóvel</h3>
+                <p class="it-p">
+                  Sem contas, sem tracking. Nada sai do dispositivo.
                 </p>
               </div>
-            </div>
-
-            <!-- VELOCIDADE -->
-            <div class="lt-cell lt-stat c-speed" data-reveal style="--d: 0.24s">
-              <span class="lt-stat-label">Velocidade</span>
-              <div>
-                <h3 class="lt-stat-h">Rápida</h3>
-                <p class="lt-stat-p">Feita para a rede móvel.</p>
+              <div class="it">
+                <span class="it-k">Velocidade</span>
+                <h3 class="it-t">Rápida</h3>
+                <p class="it-p">Feita para a rede móvel.</p>
+              </div>
+              <div class="it">
+                <span class="it-k">Público</span>
+                <h3 class="it-t">Gratuita</h3>
+                <p class="it-p">Sem anúncios, nem registos.</p>
               </div>
             </div>
-
-            <!-- GRATUITO -->
-            <div class="lt-cell lt-stat c-free" data-reveal style="--d: 0.28s">
-              <span class="lt-stat-label">Público</span>
-              <div>
-                <h3 class="lt-stat-h">Gratuito</h3>
-                <p class="lt-stat-p">Sem anúncios, nem registos.</p>
-              </div>
-            </div>
-
-            <!-- MARCA 
-            <div
-              class="lt-cell lt-cell-brand c-brand"
-              data-reveal
-              style="--d: 0.32s"
-            >
-              <span class="lt-brand-marker" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M7 4.5h10a2 2 0 0 1 2 2V15a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 15V6.5a2 2 0 0 1 2-2Z"
-                    style="fill: var(--rail-green); opacity: 0.16"
-                  />
-                  <path
-                    d="M7 4.5h10a2 2 0 0 1 2 2V15a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 15V6.5a2 2 0 0 1 2-2Z"
-                    style="stroke: var(--rail-green)"
-                    stroke-width="1.5"
-                  />
-                  <rect
-                    x="7.5"
-                    y="7.5"
-                    width="9"
-                    height="4"
-                    rx="1"
-                    style="fill: var(--rail-green)"
-                  />
-                  <circle
-                    cx="8.5"
-                    cy="14.5"
-                    r="1"
-                    style="fill: var(--rail-green)"
-                  />
-                  <circle
-                    cx="15.5"
-                    cy="14.5"
-                    r="1"
-                    style="fill: var(--rail-green)"
-                  />
-                  <path
-                    d="m7.5 19-1.2 1.6M16.5 19l1.2 1.6"
-                    style="stroke: var(--rail-green)"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                  />
-                </svg>
-              </span>
-              <p>Comboio da Ponte</p>
-            </div>-->
           </div>
         </div>
       </section>
@@ -1502,15 +881,16 @@
 
     <div id="global-footer"></div>
 
-    <!-- Melhorias da homepage (reveal, spotlight) · CSP: script-src 'self' -->
-    <script src="/assets/js/pages/index-home.js" defer></script>
     <!-- Scrollbar-comboio standalone (auto-injeta CSS+DOM) -->
     <script src="/assets/js/shared/train-scrollbar.js" defer></script>
-    <!-- Mini-mapa ao vivo (lazy MapLibre + posições reais) -->
+    <!-- Avisos da linha em destaque (precisa do LTApi) -->
+    <script src="/assets/js/shared/api-v2.js" defer></script>
+    <script src="/assets/js/shared/avisos-linha.js" defer></script>
+    <!-- Vídeo da ponte: toca só no ecrã e com movimento permitido -->
+    <script src="/assets/js/pages/index-ponte.js" defer></script>
+    <!-- Mini-mapa ao vivo (carrega o MapLibre de /vendor quando é preciso) -->
     <script src="/assets/js/pages/home-map.js" defer></script>
 
     <script src="/assets/js/shared/planear-searchbar.js"></script>
-
-    <script src="./vendor/maplibre-gl@4.7.1.min.js" defer></script>
   </body>
 </html>

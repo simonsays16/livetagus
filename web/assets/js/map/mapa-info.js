@@ -382,7 +382,12 @@
 
   window.MapaInfo = {
     openLegenda: () => open("legenda"),
-    openAvisos: () => open("avisos"),
+    // abre já com o que há e pede os avisos de novo (mapa-alerts.js);
+    // quando chegam, refreshAvisos() atualiza o painel aberto
+    openAvisos: () => {
+      open("avisos");
+      if (window.MapaAlerts) window.MapaAlerts.refresh();
+    },
     close,
     isOpen: (tipo) => (tipo ? aberto === tipo : !!aberto),
     refreshAvisos,

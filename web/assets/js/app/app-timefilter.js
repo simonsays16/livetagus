@@ -17,6 +17,11 @@
  * a API só devolve o dia operacional corrente, por isso qualquer outro dia é
  * servido a partir dos JSON estáticos, com o estado forçado a "offline".
  *
+ * DATA ESCOLHIDA = DIA CIVIL (como na searchbar e nos links partilhados):
+ * "15 dez, 01:03" é mesmo dia 15 à 01:03, ou seja, a madrugada do dia
+ * operacional 14. A lista junta esse dia operacional e o seguinte, para que
+ * depois do último comboio da noite apareçam os primeiros da manhã.
+ *
  * Depende de: app-config.js (FERTAGUS_STATIONS, DB_*, isWeekendOrHoliday,
  *             activeTab, fertagusOrigin, fertagusDest)
  */
@@ -54,6 +59,33 @@
     return ymd(d);
   }
 
+  /** Dia civil de hoje (o da searchbar e dos links). */
+  function civilYMD() {
+    return ymd(new Date());
+  }
+
+  function shiftYMD(s, delta) {
+    const [Y, M, D] = s.split("-").map(Number);
+    const d = new Date(Y, M - 1, D);
+    d.setDate(d.getDate() + delta);
+    return ymd(d);
+  }
+
+  /** "HH:MM" no dia CIVIL indicado (sem a regra da madrugada). */
+  function civilDate(hhmm, dateStr) {
+    if (!hhmm || !dateStr) return null;
+    const [Y, M, D] = dateStr.split("-").map(Number);
+    const [h, m] = String(hhmm).split(":").map(Number);
+    if (isNaN(Y) || isNaN(h)) return null;
+    return new Date(Y, M - 1, D, h, m, 0, 0);
+  }
+
+  /** Dia operacional de uma data/hora civil (antes das 03:00 → dia anterior). */
+  function opYMD(dateStr, hhmm) {
+    const h = parseInt(String(hhmm || "").split(":")[0], 10);
+    return h < 3 ? shiftYMD(dateStr, -1) : dateStr;
+  }
+
   function maxYMD() {
     const d = new Date();
     d.setDate(d.getDate() + MAX_DAYS_AHEAD);
@@ -88,27 +120,31 @@
   const AGORA_MARGEM_MS = 60 * 1000;
   function coincideComAgora(mode, time, dateStr) {
     if (mode === "arr") return false;
-    const hoje = todayYMD();
+    const hoje = civilYMD();
     if ((dateStr || hoje) !== hoje) return false;
-    const alvo = timeOnDate(time, hoje);
+    const alvo = civilDate(time, hoje);
     // Ao minuto: às 08:20:45, 08:19, 08:20 e 08:21 contam como agora.
     const agora = Math.floor(Date.now() / 60000) * 60000;
     return !!alvo && Math.abs(alvo.getTime() - agora) <= AGORA_MARGEM_MS;
   }
 
   function isOtherDay() {
-    return state.active && state.dateStr && state.dateStr !== todayYMD();
+    return (
+      state.active &&
+      !!state.dateStr &&
+      opYMD(state.dateStr, state.time) !== todayYMD()
+    );
   }
 
-  /** Data-alvo completa (Date) do filtro atual. */
+  /** Data-alvo completa (Date) do filtro atual (dia civil + hora). */
   function targetDate() {
-    return timeOnDate(state.time, state.dateStr || todayYMD());
+    return civilDate(state.time, state.dateStr || civilYMD());
   }
 
   // ─── ETIQUETA DO BOTÃO ─────────────────────────────────────────────────────
 
   function dayLabel(dateStr) {
-    const t = todayYMD();
+    const t = civilYMD();
     if (dateStr === t) return null; // hoje → não mostra o dia
     const [Y, M, D] = dateStr.split("-").map(Number);
     const d = new Date(Y, M - 1, D);
@@ -243,9 +279,31 @@
     });
   }
 
-  /** Lista final quando o filtro está ativo. */
+  /**
+   * Lista final quando o filtro está ativo: o dia operacional da hora
+   * escolhida. Em "Partir", se faltarem poucos comboios até ao fim desse dia
+   * (fim da noite, madrugada), junta-se o dia seguinte: depois do último
+   * comboio da noite vêm os primeiros da manhã, em vez de parar no último.
+   * Os ids repetem-se de dia para dia: fica só a primeira vez (os cartões e
+   * os detalhes são por id).
+   */
+  const JUNTAR_SE_MENOS_DE = 10;
   function buildFiltered() {
-    return anchor(buildDayList(state.dateStr || todayYMD()));
+    const dia = opYMD(state.dateStr || civilYMD(), state.time);
+    let lista = buildDayList(dia);
+    const alvo = targetDate();
+    if (state.mode !== "arr" && alvo) {
+      const faltam = lista.filter((t) => t.effectiveDate >= alvo).length;
+      if (faltam < JUNTAR_SE_MENOS_DE)
+        lista = lista.concat(buildDayList(shiftYMD(dia, 1)));
+    }
+    const vistos = new Set();
+    return anchor(lista).filter((t) => {
+      const k = String(t.id);
+      if (vistos.has(k)) return false;
+      vistos.add(k);
+      return true;
+    });
   }
 
   // ─── PAINEL ────────────────────────────────────────────────────────────────
@@ -300,7 +358,7 @@
     // Ao abrir sem filtro ativo, parte da hora atual / hoje.
     if (!state.active) {
       state.time = nowHM();
-      state.dateStr = todayYMD();
+      state.dateStr = civilYMD();
       state.mode = "dep";
     }
     panel.classList.remove("hidden");
@@ -330,7 +388,7 @@
 
   function apply() {
     state.active = true;
-    if (!state.dateStr) state.dateStr = todayYMD();
+    if (!state.dateStr) state.dateStr = civilYMD();
     if (!state.time) state.time = nowHM();
     refreshButtonLabel();
     closePanel();
@@ -343,7 +401,7 @@
     state.active = false;
     state.mode = "dep";
     state.time = nowHM();
-    state.dateStr = todayYMD();
+    state.dateStr = civilYMD();
     clearHash();
     refreshButtonLabel();
     closePanel();
@@ -403,7 +461,7 @@
     if (d.timeStr) state.time = d.timeStr;
     if (d.dateStr) {
       let v = d.dateStr;
-      if (v < todayYMD()) v = todayYMD();
+      if (v < civilYMD()) v = civilYMD();
       if (v > maxYMD()) v = maxYMD();
       state.dateStr = v;
     }
@@ -470,8 +528,8 @@
     if (timeOk || dateOk) {
       state.mode = mode === "arr" ? "arr" : "dep";
       state.time = timeOk ? time : nowHM();
-      let d = dateOk ? date : todayYMD();
-      if (d < todayYMD()) d = todayYMD();
+      let d = dateOk ? date : civilYMD();
+      if (d < civilYMD()) d = civilYMD();
       if (d > maxYMD()) d = maxYMD();
       state.dateStr = d;
       // Link para "partir agora" (±1 min): fica em tempo real.
@@ -511,6 +569,8 @@
     /** Chamado pelo switchTab/troca de estações: reconstrói se estiver ativo. */
     refresh: rerender,
     _todayYMD: todayYMD,
+    _civilYMD: civilYMD,
+    _opYMD: opYMD,
     _timeOnDate: timeOnDate,
     _anchorIndex: anchorIndex,
   };

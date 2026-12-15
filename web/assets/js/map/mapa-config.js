@@ -22,7 +22,7 @@
 
     // ─── AVISOS / MANUTENÇÃO ───────────────────────────────────────────
     HORARIOS_URL: "./horarios",
-    ALERTS_REFRESH_MS: 90_000,
+    ALERTS_REFRESH_MS: 30_000, // e sempre que o painel de avisos abre
 
     // ─── INTERVALOS ────────────────────────────────────────────────────
     API_REFRESH_MS: 15_000,

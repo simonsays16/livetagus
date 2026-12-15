@@ -1,0 +1,674 @@
+/* ============================================================
+ * swiss.css · LiveTagus
+ * Base partilhada das páginas em Swiss design (index, v2, ...).
+ * Grelha de 12 colunas, texto alinhado à esquerda, Inter em poucos
+ * pesos, preto/branco + um acento, réguas em vez de cartões.
+ * Cada página acrescenta só o que é dela, num <style> próprio.
+ *
+ * Regras da casa:
+ * · texto em três tamanhos: 14 (etiquetas, notas), 16 (texto),
+ *   20 (entrada, subtítulos). Os títulos grandes são à parte.
+ * · etiquetas em caixa normal, sem maiúsculas.
+ * · um acento azul (--accent): segunda linha do título, etiquetas de
+ *   secção, números em destaque e estados (hover, ativo, foco).
+ * ============================================================ */
+:root {
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --soft: #3f3f46;
+  --faint: #71717a;
+  --hair: rgba(10, 10, 10, 0.14);
+  --track: rgba(10, 10, 10, 0.12);
+  --panel: #f4f4f5;
+  --accent: #2563eb;
+  --amber: #d97706;
+}
+html.dark {
+  --bg: #09090b;
+  --fg: #fafafa;
+  --soft: #b4b4bb;
+  --faint: #8b8b94;
+  --hair: rgba(255, 255, 255, 0.16);
+  --track: rgba(255, 255, 255, 0.14);
+  --panel: #131316;
+  --accent: #3b82f6;
+  --amber: #f59e0b;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* transição entre páginas (Chrome 126+, Safari 18.2+; os outros
+   mudam de página como sempre). Só entre páginas com este ficheiro. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.16s;
+  }
+}
+
+/* títulos sem palavras sozinhas; parágrafos sem viúvas */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+body {
+  font-family: "Inter", sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.c {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.9em;
+}
+.n {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- GRELHA ---------- */
+.sw {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+@media (min-width: 768px) {
+  .sw {
+    padding: 0 40px;
+  }
+}
+.g {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 16px;
+}
+.g > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .g {
+    column-gap: 24px;
+  }
+}
+
+/* ---------- TOPO ---------- */
+.hero {
+  padding: 112px 0 96px;
+}
+@media (min-width: 768px) {
+  .hero {
+    padding-top: 132px;
+  }
+}
+.hero-k {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 2px solid var(--fg);
+  padding-top: 12px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.hero-k span:last-child {
+  color: var(--faint);
+}
+.hero-t {
+  font-size: clamp(3.4rem, 13vw, 11.5rem);
+  font-weight: 750;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+  margin: 44px 0 60px;
+  margin-left: -0.05em;
+}
+.hero-t span {
+  color: var(--accent);
+}
+.hero-lead {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--soft);
+  margin: 0;
+}
+.hero-lead b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.hero-ops {
+  margin-top: 40px;
+}
+@media (min-width: 900px) {
+  .hero-lead {
+    grid-column: 1 / 8;
+  }
+  .hero-ops {
+    grid-column: 9 / 13;
+    margin-top: 0;
+  }
+}
+.ops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ops li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 16px;
+  font-weight: 500;
+}
+.ops li:last-child {
+  border-bottom: 1px solid var(--hair);
+}
+.ops img,
+.ligs img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--hair);
+  flex: none;
+}
+.hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 48px;
+}
+/* no telemóvel, os botões do topo ocupam a largura toda */
+@media (max-width: 639px) {
+  .hero-cta .btn {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+}
+
+/* ---------- BOTÕES ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 2px solid var(--fg);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--fg);
+}
+.btn.ghost:hover {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+.lnk {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: color 0.15s;
+}
+.lnk:hover {
+  color: var(--accent);
+}
+/* seta que anda um pouco ao passar por cima */
+.seta {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+a:hover .seta,
+a:focus-visible .seta,
+button:hover .seta {
+  transform: translateX(3px);
+}
+a:hover .seta.b,
+a:focus-visible .seta.b {
+  transform: translateY(3px);
+}
+a:hover .seta.c,
+a:focus-visible .seta.c {
+  transform: translateY(-3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .seta {
+    transition: none;
+  }
+}
+
+/* ---------- SECÇÕES ---------- */
+/* espaço depois de cada secção: .t junta secções que andam juntas,
+   .l dá ar depois de uma secção pesada */
+.sec {
+  padding-bottom: 88px;
+}
+.sec.t {
+  padding-bottom: 56px;
+}
+.sec.l {
+  padding-bottom: 120px;
+}
+@media (min-width: 768px) {
+  .sec {
+    padding-bottom: 112px;
+  }
+  .sec.t {
+    padding-bottom: 72px;
+  }
+  .sec.l {
+    padding-bottom: 160px;
+  }
+}
+/* régua de secção: item da grelha, fica à largura do conteúdo */
+.sec > .g::before {
+  content: "";
+  grid-column: 1 / -1;
+  height: 2px;
+  background: var(--fg);
+  margin-bottom: 14px;
+}
+.sec-h {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.sec-k {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+@media (min-width: 900px) {
+  .sec-h {
+    grid-column: 1 / 4;
+    flex-direction: column;
+    gap: 12px;
+    align-self: start;
+    position: sticky;
+    top: 96px;
+    margin: 0;
+  }
+  .sec-b {
+    grid-column: 4 / 13;
+  }
+}
+.sec-t {
+  font-size: clamp(2.2rem, 5.6vw, 4.9rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+  margin: 0 0 56px;
+  /* alinhamento ótico: a letra grande parece recuada sem isto */
+  margin-left: -0.04em;
+}
+
+/* colunas dentro de uma secção */
+.cols {
+  display: grid;
+  gap: 48px 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cols + .cols {
+  margin-top: 48px;
+}
+@media (min-width: 640px) {
+  .cols.c2,
+  .cols.c3,
+  .cols.c4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .w2 {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 1024px) {
+  .cols.c3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cols.c4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* bloco: etiqueta, título, texto */
+.it {
+  border-top: 1px solid var(--fg);
+  padding-top: 12px;
+  min-width: 0;
+}
+.it-k {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--faint);
+}
+.it-t {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  margin: 10px 0 12px;
+}
+.it-p {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--soft);
+  margin: 0;
+  max-width: 38em;
+}
+.it-p b,
+.ls b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* listas com régua */
+.ls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ls li {
+  padding: 11px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+.ls li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* números grandes */
+.fig {
+  display: block;
+  font-size: clamp(3rem, 6vw, 4.6rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 0.9;
+  margin: 14px 0 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fig small {
+  font-size: 0.42em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-left: 0.08em;
+}
+.fig.a {
+  color: var(--accent);
+}
+.fig.d {
+  font-size: clamp(2.25rem, 3.4vw, 3rem);
+  letter-spacing: -0.045em;
+}
+.fig .ar {
+  font-weight: 300;
+  margin: 0 0.06em;
+}
+.fig.xl {
+  font-size: clamp(5rem, 15vw, 12rem);
+  letter-spacing: -0.065em;
+  line-height: 0.82;
+  margin: 0;
+}
+
+/* tabela de linhas: etiqueta · título · texto */
+ol.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rows {
+  border-bottom: 1px solid var(--hair);
+}
+.row {
+  display: grid;
+  gap: 6px 24px;
+  padding: 16px 0 18px;
+  border-top: 1px solid var(--hair);
+}
+.row:first-child {
+  border-top-color: var(--fg);
+}
+@media (min-width: 900px) {
+  .row {
+    grid-template-columns: 8rem minmax(0, 15rem) minmax(0, 1fr);
+  }
+}
+.row-k {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--faint);
+  padding-top: 2px;
+}
+.row-k.d {
+  font-size: 16px;
+  color: var(--accent);
+  padding-top: 0;
+  font-variant-numeric: tabular-nums;
+}
+.row-t {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 0;
+}
+.row-p {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--soft);
+  margin: 0;
+}
+/* tabela de ligações: a linha toda é o link, seta à direita */
+a.row {
+  color: inherit;
+  text-decoration: none;
+}
+a.row .row-t,
+a.row .row-go {
+  transition: color 0.15s;
+}
+a.row:hover .row-t,
+a.row:focus-visible .row-t,
+a.row:hover .row-go,
+a.row:focus-visible .row-go {
+  color: var(--accent);
+}
+.row-go {
+  display: none;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+@media (min-width: 900px) {
+  .rows.go .row {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) auto;
+  }
+  .rows.go .row-go {
+    display: block;
+  }
+}
+
+/* valor de uma tabela de números (em vez de um número gigante) */
+.row-v {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin: 0;
+}
+.row-v.a {
+  color: var(--accent);
+}
+.row-v small {
+  font-size: 16px;
+  font-weight: 600;
+  margin-left: 0.15em;
+}
+
+/* scrollbar-comboio no telemóvel (train-scrollbar.js põe html.ltts-on):
+   o texto não passa por baixo do comboio */
+@media (max-width: 767px) {
+  html.ltts-on .sw {
+    padding-right: 36px;
+  }
+}
+
+/* ---------- PLANEAR (planear-searchbar.js) ----------
+   Nas páginas Swiss, o mesmo componente com a tipografia daqui (a app
+   não carrega este ficheiro e fica como está). Serve o #lt-searchbar e
+   os [data-lt-searchbar] (o mini do topo do index). :is() com o id para
+   ganhar ao <style> que o componente injeta depois deste. */
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-lbl {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.2;
+  color: var(--faint);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-field {
+  border-bottom-color: var(--hair);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-field:focus-within {
+  border-bottom-color: var(--fg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-select {
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-swap,
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-step,
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-val,
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-mode {
+  border-radius: 0;
+  border-color: var(--hair);
+  background: transparent;
+  color: var(--fg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-swap {
+  border-color: var(--fg);
+  background: var(--bg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-swap:hover,
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-step:hover,
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-val:hover {
+  border-color: var(--fg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-step,
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-val,
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-mode {
+  height: 44px;
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-step {
+  width: 44px;
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-mode {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--faint);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-mode[aria-pressed="true"] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-val-txt {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-badge {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--accent);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-val-mono {
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-cta {
+  justify-content: flex-start;
+  padding: 16px 20px;
+  border-radius: 0;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: background-color 0.15s;
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-cta:hover {
+  background: var(--accent);
+  color: #fff;
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-cta svg {
+  transition: transform 0.15s ease;
+}
+:is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-cta:hover svg {
+  transform: translateX(3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#lt-searchbar, [data-lt-searchbar]) .lt-sb-cta svg {
+    transition: none;
+  }
+}

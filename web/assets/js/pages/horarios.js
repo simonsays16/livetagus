@@ -66,6 +66,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (btnFimDeSemana)
     btnFimDeSemana.addEventListener("click", () => changeDay("fimdesemana"));
 
+  // Ctrl+P (folha A4 no @media print do HTML): durante a impressão, o título
+  // da página é o nome do PDF ("Horários Fertagus - Para Lisboa - Dias úteis").
+  let tituloAntes = null;
+  window.addEventListener("beforeprint", () => {
+    const pdf = window.LTHorariosPDF;
+    if (!pdf || tituloAntes !== null) return;
+    tituloAntes = document.title;
+    document.title = pdf.titulo();
+  });
+  window.addEventListener("afterprint", () => {
+    if (tituloAntes === null) return;
+    document.title = tituloAntes;
+    tituloAntes = null;
+  });
+
   // Um comboio da tabela → painel de detalhes (delegação: a tabela é
   // redesenhada a cada mudança de sentido ou de dia).
   const tableWrapper = document.getElementById("table-wrapper");

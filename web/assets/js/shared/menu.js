@@ -230,8 +230,6 @@ function injectNavigation() {
 
         <div id="menu-overlay" class="fixed inset-0 bg-white dark:bg-[#09090b] z-40 transform translate-y-full transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden" aria-hidden="true" inert>
 
-            <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-500/5 dark:bg-blue-900/10 rounded-full blur-[120px] pointer-events-none"></div>
-
             <div class="ltm-track" id="ltm-track">
 
                 <!-- ═══ NÍVEL 1 ═══ -->
@@ -286,7 +284,6 @@ function injectNavigation() {
                      interface vem do /definicoes.js, carregado ao abrir) -->
                 <div class="ltm-panel" id="ltm-definicoes" aria-label="Definições" hidden>
                     <button type="button" id="ltm-back-def" class="ltm-back">${SVG_BACK}<span>Menu</span></button>
-                    <p class="ltm-label ltm-label-top">LiveTagus</p>
                     <p class="ltm-title">Definições</p>
                     <div id="ltm-def-host" class="ltm-def-host"></div>
                 </div>
@@ -295,7 +292,7 @@ function injectNavigation() {
         </div>
     `;
 
-  // --- Marca a página atual (itálico + cor forte, como sempre foi) ---
+  // --- Marca a página atual (a azul) ---
   const atual = document.querySelector(`#menu-overlay [data-page="${key}"]`);
   if (atual) atual.setAttribute("aria-current", "page");
 }
@@ -313,26 +310,34 @@ function paginaAtual() {
 }
 
 // ─── ESTILOS DO MENU ───────────────────────────────────────────────────
-// Próprios (.ltm-*), para não dependerem do build do Tailwind. Mesmas
-// medidas que o menu tinha (text-4xl/6xl, font-light, tracking-tighter).
+// Próprios (.ltm-*), para não dependerem do build do Tailwind. Lettering
+// Swiss, como as páginas novas: Inter a negrito, alinhado à esquerda, cada
+// entrada numerada e separada por uma régua; a página atual (e o hover)
+// ficam no azul de acento, sem itálico.
 function injectMenuStyles() {
   if (document.getElementById("ltm-styles")) return;
   const css = `
-#menu-overlay{--ltm-ink:#09090b;--ltm-mute:#71717a;--ltm-soft:#52525b;--ltm-line:#e4e4e7}
-html.dark #menu-overlay{--ltm-ink:#fafafa;--ltm-mute:#a1a1aa;--ltm-soft:#d4d4d8;--ltm-line:rgba(255,255,255,.1)}
+#menu-overlay{--ltm-ink:#09090b;--ltm-mute:#71717a;--ltm-soft:#52525b;--ltm-line:#e4e4e7;--ltm-accent:#2563eb}
+html.dark #menu-overlay{--ltm-ink:#fafafa;--ltm-mute:#a1a1aa;--ltm-soft:#d4d4d8;--ltm-line:rgba(255,255,255,.1);--ltm-accent:#3b82f6}
 .ltm-track{position:relative;z-index:1;display:flex;width:200%;height:100%;transition:transform .5s cubic-bezier(.16,1,.3,1)}
 .ltm-track.is-sub{transform:translateX(-50%)}
 .ltm-panel{width:50%;height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;
   padding:calc(6rem + env(safe-area-inset-top,0px)) max(1.5rem,env(safe-area-inset-right,0px)) calc(2.5rem + env(safe-area-inset-bottom,0px)) max(1.5rem,env(safe-area-inset-left,0px))}
 #ltm-main{justify-content:space-between}
-.ltm-nav{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
-.ltm-big,.ltm-med{font-weight:300;text-transform:uppercase;letter-spacing:-.05em;color:var(--ltm-mute);transition:color .2s ease;background:none;border:0;padding:0;text-align:left;cursor:pointer;font-family:inherit}
+.ltm-nav{display:flex;flex-direction:column;align-items:stretch;counter-reset:ltm;border-bottom:1px solid var(--ltm-line)}
+.ltm-big,.ltm-med{font-weight:700;letter-spacing:-.045em;color:var(--ltm-ink);transition:color .2s ease;background:none;border:0;padding:0;text-align:left;cursor:pointer;font-family:inherit}
 .ltm-big{font-size:2.25rem;line-height:2.5rem}
+.ltm-nav .ltm-big{display:flex;align-items:flex-start;gap:.9rem;padding:.55rem 0 .6rem;border-top:1px solid var(--ltm-line);text-decoration:none}
+.ltm-nav .ltm-big::before{counter-increment:ltm;content:counter(ltm,decimal-leading-zero);flex:none;width:1.5rem;padding-top:.5em;font-size:12px;line-height:1;font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--ltm-mute)}
+.ltm-nav .ltm-big[aria-current="page"]::before{color:var(--ltm-accent)}
 .ltm-med{font-size:1.5rem;line-height:2rem}
-.ltm-big:hover,.ltm-med:hover,.ltm-big:focus-visible,.ltm-med:focus-visible{color:var(--ltm-ink)}
-.menu-link[aria-current="page"]{color:var(--ltm-ink);font-style:italic}
+.ltm-big:hover,.ltm-med:hover,.ltm-big:focus-visible,.ltm-med:focus-visible{color:var(--ltm-accent)}
+.menu-link[aria-current="page"]{color:var(--ltm-ink)}
+.ltm-big[aria-current="page"],.ltm-med[aria-current="page"]{color:var(--ltm-accent)}
 .ltm-more{display:inline-flex;align-items:center;gap:.35rem}
-.ltm-chev{width:1.6rem;height:1.6rem;transition:transform .2s ease}
+.ltm-nav .ltm-more{align-items:flex-start}
+.ltm-nav .ltm-more>span{flex:1}
+.ltm-chev{width:1.6rem;height:1.6rem;transition:transform .2s ease;align-self:center}
 .ltm-more:hover .ltm-chev{transform:translateX(3px)}
 .ltm-group{display:flex;flex-direction:column;gap:.25rem;margin:.5rem 0 .25rem}
 .ltm-label{font-size:10px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:var(--ltm-mute)}
@@ -350,23 +355,23 @@ html.dark #menu-overlay{--ltm-ink:#fafafa;--ltm-mute:#a1a1aa;--ltm-soft:#d4d4d8;
 .ltm-theme-btn.font-bold{color:var(--ltm-ink)}
 .ltm-status-api{display:inline-flex;align-items:center;gap:.5rem}
 .ltm-version{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--ltm-mute)}
-.ltm-back{display:inline-flex;align-items:center;gap:.35rem;align-self:flex-start;margin:0 0 1.5rem -.25rem;padding:.35rem .25rem;font-size:.7rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--ltm-soft);background:none;border:0;cursor:pointer;font-family:inherit}
-.ltm-back:hover{color:var(--ltm-ink)}
-.ltm-label-top{margin-bottom:.4rem}
+.ltm-back{display:inline-flex;align-items:center;gap:.35rem;align-self:flex-start;margin:0 0 1.5rem -.25rem;padding:.35rem .25rem;font-size:15px;font-weight:600;color:var(--ltm-ink);background:none;border:0;cursor:pointer;font-family:inherit}
+.ltm-back:hover{color:var(--ltm-accent)}
+.ltm-label-top{margin-bottom:.5rem;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
 #ltm-estacoes>*{width:100%;max-width:48rem}
 #ltm-estacoes>.ltm-back{width:auto}
 .ltm-panel[hidden]{display:none}
 #ltm-definicoes>*{width:100%;max-width:40rem}
 #ltm-definicoes>.ltm-back{width:auto}
 .ltm-def-msg{font-size:.8rem;line-height:1.5;color:var(--ltm-mute);padding:1rem 0}
-.ltm-title{font-size:2.25rem;line-height:2.5rem;font-weight:700;letter-spacing:-.05em;text-transform:uppercase;color:var(--ltm-ink);margin-bottom:1.75rem}
+.ltm-title{font-size:2.25rem;line-height:2.5rem;font-weight:700;letter-spacing:-.045em;color:var(--ltm-ink);margin-bottom:1.75rem}
 .ltm-zone{display:flex;align-items:center;gap:1rem;margin:1.5rem 0 .25rem}
 .ltm-zone:first-child{margin-top:0}
 .ltm-zone-line{height:1px;flex:1;background:var(--ltm-line)}
 .ltm-zone-n{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9px;letter-spacing:.05em;color:var(--ltm-mute)}
 .ltm-stn{display:flex;align-items:center;gap:.75rem;padding:.8rem 0;border-bottom:1px solid var(--ltm-line);text-decoration:none;transition:padding .3s cubic-bezier(.22,.61,.36,1)}
-.ltm-stn-name{flex:1;min-width:0;font-size:1.25rem;line-height:1.2;font-weight:300;letter-spacing:-.025em;color:var(--ltm-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ltm-stn[aria-current="page"] .ltm-stn-name{font-style:italic;font-weight:500}
+.ltm-stn-name{flex:1;min-width:0;font-size:1.25rem;line-height:1.2;font-weight:500;letter-spacing:-.025em;color:var(--ltm-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ltm-stn[aria-current="page"] .ltm-stn-name{font-weight:700;color:var(--ltm-accent)}
 .ltm-stn-ops{display:flex;align-items:center;gap:.5rem;flex-shrink:0}
 .ltm-stn-ops img{width:1rem;height:1rem;object-fit:contain}
 html.dark .ltm-stn-ops{opacity:.85}
@@ -377,6 +382,7 @@ html.dark .ltm-cm-light,html:not(.dark) .ltm-cm-dark{display:none}
 @media (min-width:768px){
   .ltm-panel{padding-left:max(2.5rem,env(safe-area-inset-left,0px));padding-right:max(2.5rem,env(safe-area-inset-right,0px))}
   .ltm-big{font-size:3.75rem;line-height:1}
+  .ltm-nav .ltm-big::before{padding-top:.75em}
   .ltm-med,.ltm-sub .ltm-sep{font-size:2.25rem;line-height:2.5rem}
   .ltm-chev{width:2.5rem;height:2.5rem}
   .ltm-title{font-size:3.75rem;line-height:1}
@@ -387,7 +393,7 @@ html.dark .ltm-cm-light,html:not(.dark) .ltm-cm-dark{display:none}
 }
 /* Telemóveis pequenos (≤ 359px): o "(beta)" sai para os botões respirarem. */
 @media (max-width:359px){#nav-beta{display:none}}
-@media (max-height:600px){.ltm-panel{padding-top:calc(5rem + env(safe-area-inset-top,0px))}.ltm-nav{gap:.25rem}.ltm-foot{margin-top:1.25rem;padding-top:1.25rem}}
+@media (max-height:600px){.ltm-panel{padding-top:calc(5rem + env(safe-area-inset-top,0px))}.ltm-nav .ltm-big{padding:.3rem 0 .35rem}.ltm-foot{margin-top:1.25rem;padding-top:1.25rem}}
 @media (prefers-reduced-motion:reduce){.ltm-track,.ltm-stn,.ltm-chev{transition:none}}
 html.lt-leve .ltm-track,html.lt-leve .ltm-stn,html.lt-leve .ltm-chev{transition:none}
 /* ── Traço de atualização (window.LTFlow) ──────────────────────────────
