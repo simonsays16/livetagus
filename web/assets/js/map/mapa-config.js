@@ -290,5 +290,142 @@
         return pedido;
       };
     }
+
+    prepararModulosAPedido();
+  }
+
+  // ─── MÓDULOS A PEDIDO ────────────────────────────────────────────────
+  // Os horários do Metro, MTS e CP (mapa-gtfs-horarios.js) e a Carris
+  // (mapa-cm.js) não fazem falta para desenhar a Fertagus. Como <script defer>
+  // no mapa.html, o mapa só arrancava depois de os descarregar (~45 KB
+  // comprimidos). Em vez deles fica aqui um substituto de cada um, com a mesma
+  // forma: as consultas respondem como os verdadeiros antes de terem dados
+  // (fechado, sem paragens, sem ligações); o resto descarrega o módulo e
+  // passa-lhe a chamada. Ao carregar, o módulo põe-se no window (no lugar do
+  // substituto) e avisa com o evento "lt:modulo" — o mapa-selecao.js volta a
+  // ligar-se a ele.
+  // Sem nada pedido antes, descarregam quando o portão do arranque abre
+  // (LTArranque, mapa-render.js): a Carris pelo init() do mapa.js, os
+  // horários pelos selos da CP (se a camada estiver ligada) ou pelo primeiro
+  // toque que precise deles.
+  function prepararModulosAPedido() {
+    const pedidos = {};
+    function carregar(src, nome, aoCarregar) {
+      if (!pedidos[src]) {
+        pedidos[src] = new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.onload = () => {
+            const real = window[nome];
+            if (!real || real._substituto) {
+              reject(new Error(src + " carregado sem window." + nome));
+              return;
+            }
+            if (aoCarregar) {
+              try {
+                aoCarregar(real);
+              } catch (e) {
+                console.error("[Mapa]", nome, e);
+              }
+            }
+            window.dispatchEvent(
+              new CustomEvent("lt:modulo", { detail: nome }),
+            );
+            resolve(real);
+          };
+          s.onerror = () => {
+            delete pedidos[src]; // um toque seguinte tenta outra vez
+            s.remove();
+            reject(new Error("falhou " + src));
+          };
+          document.head.appendChild(s);
+        });
+      }
+      return pedidos[src];
+    }
+
+    // consultas: respondem já (valor por omissão). acoes: carregam e passam a
+    // chamada (sem resposta). promessas: carregam e devolvem a do verdadeiro.
+    function substituto(nome, carregarEste, def) {
+      if (window[nome]) return;
+      const sub = { _substituto: true };
+      for (const k in def.consultas || {}) sub[k] = def.consultas[k];
+      for (const k of def.acoes || []) {
+        sub[k] = function () {
+          const args = arguments;
+          carregarEste()
+            .then((real) => real[k].apply(real, args))
+            .catch((e) => console.warn("[Mapa]", nome + "." + k, e.message));
+        };
+      }
+      for (const k of def.promessas || []) {
+        sub[k] = function () {
+          const args = arguments;
+          return carregarEste().then((real) => real[k].apply(real, args));
+        };
+      }
+      window[nome] = sub;
+    }
+
+    const nada = () => {};
+    const vazio = () => [];
+
+    const GTFS_SRC = "/assets/js/map/mapa-gtfs-horarios.js";
+    const gtfs = () => carregar(GTFS_SRC, "GtfsHorarios");
+    substituto("GtfsHorarios", gtfs, {
+      consultas: {
+        isOpen: () => false,
+        operator: () => null,
+        close: nada,
+        refresh: nada,
+        interchangesFor: vazio,
+        cpStationFor: () => null,
+      },
+      acoes: ["open", "openStop", "audit"],
+      promessas: ["sharedFertagusCp", "loadLigacoes"],
+    });
+    // Os aliases antigos (mapa-mts.js, mapa-search-motor.js): o módulo
+    // verdadeiro também os substitui ao carregar.
+    for (const alias of ["MtsHorarios", "MlHorarios"]) {
+      substituto(alias, () => gtfs().then(() => window[alias]), {
+        consultas: {
+          isOpen: () => false,
+          operator: () => null,
+          close: nada,
+          refresh: nada,
+        },
+        acoes: ["open"],
+      });
+    }
+
+    // A Carris: o init(map) do mapa.js fica guardado e é o próprio módulo que
+    // o corre ao carregar, antes de qualquer outra chamada (o open precisa do
+    // mapa). O descarregar espera pelo portão do arranque, como o init já
+    // esperava.
+    const CM_SRC = "/assets/js/map/mapa-cm.js";
+    let cmMapa = null;
+    const cm = () =>
+      carregar(CM_SRC, "MapaCM", (real) => {
+        if (cmMapa) real.init(cmMapa);
+      });
+    substituto("MapaCM", cm, {
+      consultas: {
+        isOpen: () => false,
+        close: nada,
+        getStops: vazio,
+        paragensDaEstacao: vazio,
+        _hub: () => null,
+        _percurso: () => null,
+        init: (map) => {
+          if (!map) return;
+          cmMapa = map;
+          const ir = () => cm().catch((e) => console.warn("[Mapa]", e.message));
+          if (window.LTArranque) window.LTArranque.depois(ir);
+          else ir();
+        },
+      },
+      acoes: ["open", "openEstacao"],
+    });
   }
 })();

@@ -451,15 +451,15 @@
     carregar = function () {
       if (mtsLoading) return mtsLoading;
       mtsLoading = Promise.all([
-        fetch(LINES_PATH).then((r) => r.json()),
-        fetch(STATIONS_PATH).then((r) => r.json()),
         // Os ícones entram na mesma espera, para o addLayers já saber se os pode
         // usar. São dois: fundo branco e fundo verde (seleccionada).
         ensureIcons(map),
       ])
-        .then(([lines, stations, hasIcon]) => {
-          linesData = lines;
-          stationsData = stations;
+        .then(([hasIcon]) => {
+          // Os GeoJSON só servem para o addSource: vão pelo URL, e é o worker
+          // do MapLibre que os descarrega e analisa, fora da thread principal.
+          linesData = LINES_PATH;
+          stationsData = STATIONS_PATH;
           iconReady = !!hasIcon;
           if (map.isStyleLoaded()) addLayers();
           else map.once("styledata", addLayers);

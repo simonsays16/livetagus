@@ -192,6 +192,11 @@
     return missing === 0;
   }
 
+  // A Carris e os horários (mapa-cm.js, mapa-gtfs-horarios.js) só carregam
+  // depois do arranque e trocam o substituto do mapa-config.js pelo módulo
+  // verdadeiro: volta a ligar-se a ele.
+  window.addEventListener("lt:modulo", wireAll);
+
   if (!wireAll()) {
     let tries = 0;
     const t = setInterval(() => {

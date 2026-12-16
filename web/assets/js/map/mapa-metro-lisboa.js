@@ -817,15 +817,15 @@
     carregar = function () {
       if (mlLoading) return mlLoading;
       mlLoading = Promise.all([
-        fetch(ML_SHAPE_PATH).then((r) => r.json()),
-        fetch(ML_STATIONS_PATH).then((r) => r.json()),
         // Os ícones entram na mesma espera, para o addLayers já saber se os pode
         // usar. São dois: fundo branco e fundo verde (seleccionada).
         ensureIcons(map),
       ])
-        .then(([mlShape, mlStations, hasIcon]) => {
-          mlShapeData = mlShape;
-          mlStationsData = mlStations;
+        .then(([hasIcon]) => {
+          // Os GeoJSON só servem para o addSource: vão pelo URL, e é o worker
+          // do MapLibre que os descarrega e analisa, fora da thread principal.
+          mlShapeData = ML_SHAPE_PATH;
+          mlStationsData = ML_STATIONS_PATH;
           iconReady = !!hasIcon;
           if (map.isStyleLoaded()) addLayers();
           else map.once("styledata", addLayers);

@@ -1,5 +1,5 @@
 // --- BEGIN VERSIONS ---
-const GLOBAL_VERSION = "livetagus-v.rc71.15122026";
+const GLOBAL_VERSION = "livetagus-v.rc1.16122026";
 const ASSETS_VERSIONS = {
   "./index.html": "v.rc20.15122026",
   "./assets/js/pages/index.js": "v.rc11.15122026",
@@ -32,11 +32,13 @@ const ASSETS_VERSIONS = {
   "./assets/js/shared/train-scrollbar.js": "v.rc2.14122026",
   "./assets/css/output.css": "v.rc1.23102026",
   "./assets/css/swiss.css": "v.rc5.14122026",
-  "./assets/fonts/fonts.css": "v.rc2.14122026",
+  "./assets/fonts/fonts.css": "v.rc1.16122026",
   "./assets/fonts/inter-setas-v4.woff2": "v.rc1.14122026",
   "./assets/fonts/inter-normal-variavel-v20-latin.woff2": "v.rc1.30092026",
   "./assets/fonts/jetbrains-mono-normal-variavel-v24-latin.woff2":
     "v.rc1.30092026",
+  "./assets/fonts/jetbrains-mono-normal-variavel-v24-horas.woff2":
+    "v.rc1.16122026",
   "./assets/js/shared/menu.js": "v.rc11.15122026",
   "./assets/js/settings/definicoes.js": "v.rc12.14122026",
   "./assets/js/settings/arranque.js": "v.rc6.10122026",
@@ -51,16 +53,16 @@ const ASSETS_VERSIONS = {
   "./data/json/fertagus_sentido_lisboa.json": "v.rc4.23102026",
   "./data/json/fertagus_sentido_margem.json": "v.rc2.23102026",
   "./data/json/feriados.json": "v.rc3.23102026",
-  "./mapa.html": "v.rc2.14122026",
+  "./mapa.html": "v.rc1.16122026",
   "./assets/js/map/turf-lite.js": "v.rc1.14122026",
-  "./assets/js/map/mapa-config.js": "v.rc2.15122026",
+  "./assets/js/map/mapa-config.js": "v.rc1.16122026",
   "./assets/js/map/mapa-geo.js": "v.rc1.14122026",
   "./assets/js/map/mapa-api.js": "v.rc1.14122026",
   "./assets/js/map/mapa-render.js": "v.rc2.15122026",
   "./assets/js/map/mapa-icones.js": "v.rc1.14122026",
   "./assets/js/map/mapa-tema.js": "v.rc1.14122026",
   "./assets/js/map/mapa-linha.js": "v.rc1.14122026",
-  "./assets/js/map/mapa-selecao.js": "v.rc1.14122026",
+  "./assets/js/map/mapa-selecao.js": "v.rc1.16122026",
   "./assets/js/map/mapa-live.js": "v.rc1.14122026",
   "./assets/js/map/mapa-details.js": "v.rc1.14122026",
   "./assets/js/map/mapa-station.js": "v.rc1.14122026",
