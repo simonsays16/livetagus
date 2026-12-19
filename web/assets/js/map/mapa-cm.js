@@ -9,7 +9,13 @@
  * estados — tal como o modal do comboio:
  *   • MINI: nome, operador (CM) + logo, pills das linhas (cores reais) e as
  *     3 próximas partidas + botão "Ver Mais Partidas".
- *   • EXPANDIDO: até 15 partidas.
+ *   • EXPANDIDO: todas as partidas que faltam no dia (a API dá o dia todo) e,
+ *     atrás de um botão, as que já passaram.
+ * Qualquer partida abre o percurso da viagem, mesmo a que ainda não começou
+ * (a API só dá o trip_id das que já estão a andar: as outras encontram-se no
+ * padrão pela hora programada nesta paragem). O trajeto completo fica
+ * desenhado no mapa, com as paragens; se a viagem estiver a andar, o
+ * autocarro aparece no mapa (posição e rumo do /vehicles, de 20 em 20 s).
  * É possível filtrar por linha, tal como na página "A Minha Paragem".
  * A paragem selecionada fica destacada com outra cor no mapa.
  *
@@ -52,8 +58,9 @@
   }
   const LIGACOES_JSON = "./data/json/ligacoes_atualizado.json";
   const ARRIVALS_REFRESH_MS = 30_000;
-  const ARRIVALS_LIMIT = 15; // partidas no estado expandido
   const MINI_ARRIVALS = 3; // partidas visíveis no estado minimizado
+  // Uma partida conta como passada 30 s depois da hora (prevista ou
+  // programada); a partir daí sai da lista e vai para "as que já passaram".
 
   const SRC_ID = "cm-stops";
   const LAYER_ID = "cm-stops-layer";
@@ -229,7 +236,8 @@
     }
     const data = await loadLigacoes();
     const geojson = buildFeatures(data);
-    if (geojson.features.length === 0) return; // nada verificado → sem layer
+    // Sem nada verificado e só "junto às estações": nem há camada.
+    if (geojson.features.length === 0 && !modo.todas && !modo.perto) return;
 
     if (!map.getSource(SRC_ID)) {
       map.addSource(SRC_ID, { type: "geojson", data: geojson });
@@ -244,7 +252,8 @@
       map.on("click", LAYER_ID, (e) => {
         const f = e.features && e.features[0];
         if (!f) return;
-        const stop = stopsById.get(String(f.properties.id));
+        const id = String(f.properties.id);
+        const stop = stopsById.get(id) || entradaCatalogo(id);
         if (stop) open(stop);
       });
       map.on("mouseenter", LAYER_ID, () => {
@@ -255,6 +264,380 @@
       });
     }
     applySelectionPaint();
+    secaoNoOlho();
+    if (modo.todas || modo.perto || !modo.estacoes) aplicarModo();
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  QUE PARAGENS APARECEM (botão do olho)
+  // ═══════════════════════════════════════════════════════════════════
+  //
+  // - "estacoes": as do ficheiro das ligações, junto às estações Fertagus
+  //   (como sempre foi).
+  // - "perto": todas as da Carris num raio à volta de quem usa a app. Este
+  //   raio é só para o mapa; o do Perto de mim (mapa-perto.js) é para a lista.
+  // - "todas": todas as paragens da Carris.
+  // "estacoes" e "perto" podem estar ligadas ao mesmo tempo (juntam-se);
+  // "todas" já inclui as outras duas e desliga-as. As duas últimas vêm da API da Carris (/stops + /lines), o mesmo download
+  // que a página /paragens usa (LTParagens.catalogo()). As paragens das
+  // ligações continuam a ser as de referência (têm a estação).
+  //
+  // A localização segue a regra do mapa-perto.js: só em memória, nunca num
+  // pedido, num URL ou no localStorage. Guarda-se só o modo e o raio.
+  const KEY_MODO = "lt_cm_modo";
+  const RAIOS = [500, 1000, 2000];
+  const MODOS = [
+    ["estacoes", "Junto às estações"],
+    ["perto", "Perto de mim"],
+    ["todas", "Todas"],
+  ];
+  const SRC_RAIO = "cm-raio";
+  const L_RAIO = "cm-raio-linha";
+  let modo = lerModo();
+  let posCM = null; // { lat, lng }, só em memória
+  let catalogoCM = null; // { stops: Map, lines: Map } da API
+  let modoPedido = 0;
+  let modoNota = "";
+  let secaoEl = null;
+  let pertoTimer = null;
+
+  // { estacoes, perto, todas, raio }
+  function lerModo() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY_MODO) || "null");
+      if (v && typeof v === "object") {
+        const raio = RAIOS.includes(v.raio) ? v.raio : 1000;
+        // Formato antigo, de um modo só: { modo: "perto", raio }.
+        if (typeof v.modo === "string")
+          return {
+            estacoes: v.modo === "estacoes",
+            perto: v.modo === "perto",
+            todas: v.modo === "todas",
+            raio,
+          };
+        return {
+          estacoes: !!v.estacoes,
+          perto: !!v.perto,
+          todas: !!v.todas,
+          raio,
+        };
+      }
+    } catch (_) {}
+    return { estacoes: true, perto: false, todas: false, raio: 1000 };
+  }
+  // O raio só conta com "perto" ligada e sem "todas".
+  const comRaio = () => modo.perto && !modo.todas;
+  function gravarModo() {
+    try {
+      localStorage.setItem(KEY_MODO, JSON.stringify(modo));
+    } catch (_) {}
+  }
+
+  function distM(aLat, aLng, bLat, bLng) {
+    const R = 6371000;
+    const rad = Math.PI / 180;
+    const dLat = (bLat - aLat) * rad;
+    const dLng = (bLng - aLng) * rad;
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function carregarCatalogoCM() {
+    if (catalogoCM) return Promise.resolve(catalogoCM);
+    const P = window.LTParagens;
+    if (!P || !P.catalogo) return Promise.reject(new Error("sem LTParagens"));
+    return P.catalogo().then((c) => (catalogoCM = c));
+  }
+
+  // Uma paragem do catálogo na forma das ligações (o que a sheet espera).
+  function entradaCatalogo(id) {
+    const P = window.LTParagens;
+    const s = catalogoCM && catalogoCM.stops.get(String(id));
+    if (!s || !P || !P.detalheDaApi) return null;
+    const d = P.detalheDaApi(String(id), s, catalogoCM.lines);
+    if (!Number.isFinite(d.lat) || !Number.isFinite(d.lon)) return null;
+    return {
+      id: String(id),
+      name: d.name || `Paragem: ${id}`,
+      location: [d.lat, d.lon],
+      gmapslink: `https://www.google.com/maps?q=${d.lat},${d.lon}`,
+      station: "",
+      lines: d.lines.map((l) => ({
+        "line-id": l.id,
+        "line-name": l.short,
+        "line-long-name": l.long,
+        "route-type": 3,
+        "route-color": l.color,
+      })),
+    };
+  }
+
+  function posicao() {
+    const mp =
+      window.MapaPerto && window.MapaPerto.position
+        ? window.MapaPerto.position()
+        : null;
+    if (mp) {
+      posCM = { lat: mp.lat, lng: mp.lng };
+      return Promise.resolve(posCM);
+    }
+    if (posCM) return Promise.resolve(posCM);
+    if (!navigator.geolocation) return Promise.resolve(null);
+    return new Promise((res) =>
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          posCM = { lat: p.coords.latitude, lng: p.coords.longitude };
+          res(posCM);
+        },
+        () => res(null),
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 },
+      ),
+    );
+  }
+
+  const ponto = (id, lat, lng) => ({
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [lng, lat] },
+    properties: { id },
+  });
+
+  function doCatalogo(cat, p) {
+    const out = [];
+    const vistos = new Set();
+    const dentro = (lat, lng) =>
+      !p || distM(p.lat, p.lng, lat, lng) <= modo.raio;
+    for (const s of stopsById.values()) {
+      const [lat, lng] = s.location;
+      if (!dentro(lat, lng)) continue;
+      out.push(ponto(s.id, lat, lng));
+      vistos.add(s.id);
+    }
+    for (const [id, s] of cat.stops) {
+      if (vistos.has(id)) continue;
+      const lat = Number(s.lat);
+      const lng = Number(s.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (!dentro(lat, lng)) continue;
+      out.push(ponto(id, lat, lng));
+    }
+    return out;
+  }
+
+  function dasEstacoes() {
+    return Array.from(stopsById.values()).map((s) =>
+      ponto(s.id, s.location[0], s.location[1]),
+    );
+  }
+
+  // O círculo do raio, para se perceber até onde vão as paragens.
+  function desenharRaio(p) {
+    if (!map) return;
+    try {
+      if (!p) {
+        if (map.getLayer(L_RAIO)) map.removeLayer(L_RAIO);
+        if (map.getSource(SRC_RAIO)) map.removeSource(SRC_RAIO);
+        return;
+      }
+      const pts = [];
+      const dLat = modo.raio / 111320;
+      const dLng = modo.raio / (111320 * Math.cos((p.lat * Math.PI) / 180));
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * 2 * Math.PI;
+        pts.push([p.lng + dLng * Math.cos(a), p.lat + dLat * Math.sin(a)]);
+      }
+      const dados = {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: pts },
+      };
+      const src = map.getSource(SRC_RAIO);
+      if (src) src.setData(dados);
+      else map.addSource(SRC_RAIO, { type: "geojson", data: dados });
+      if (!map.getLayer(L_RAIO))
+        map.addLayer(
+          {
+            id: L_RAIO,
+            type: "line",
+            source: SRC_RAIO,
+            paint: {
+              "line-color": "#eab308",
+              "line-width": 1.5,
+              "line-opacity": 0.8,
+              "line-dasharray": [2, 2],
+            },
+          },
+          map.getLayer(LAYER_ID) ? LAYER_ID : undefined,
+        );
+    } catch (e) {
+      console.warn("[CM] raio:", e && e.message);
+    }
+  }
+
+  async function aplicarModo() {
+    if (!map) return;
+    const pedido = ++modoPedido;
+    let p = null;
+    const porId = new Map(); // id → feature: as duas listas juntam-se
+    const juntar = (fs) => fs.forEach((f) => porId.set(f.properties.id, f));
+    modoNota = "";
+    if (modo.todas || modo.perto) {
+      modoNota = modo.todas
+        ? "A descarregar as paragens da Carris Metropolitana…"
+        : "A obter a localização…";
+      syncSecao();
+      const cat = await carregarCatalogoCM().catch(() => null);
+      if (pedido !== modoPedido) return;
+      if (!cat) {
+        modoNota =
+          "Não deu para descarregar as paragens da Carris Metropolitana.";
+      } else if (modo.todas) {
+        juntar(doCatalogo(cat, null));
+        modoNota = "";
+      } else {
+        p = await posicao();
+        if (pedido !== modoPedido) return;
+        if (p) {
+          juntar(doCatalogo(cat, p));
+          modoNota = "";
+        } else
+          modoNota = "Sem localização: não dá para mostrar as que estão perto.";
+      }
+    }
+    if (modo.estacoes && !modo.todas) juntar(dasEstacoes());
+    // Pediu-se mais e falhou, sem mais nada ligado: ficam as das estações,
+    // como sempre foi.
+    if (!porId.size && modoNota) juntar(dasEstacoes());
+    const dados = { type: "FeatureCollection", features: [...porId.values()] };
+    if (!map.getSource(SRC_ID))
+      map.addSource(SRC_ID, { type: "geojson", data: dados });
+    else map.getSource(SRC_ID).setData(dados);
+    desenharRaio(comRaio() ? p : null);
+    syncSecao();
+    clearInterval(pertoTimer);
+    pertoTimer = null;
+    if (comRaio() && p) pertoTimer = setInterval(vigiarPosicao, 60000);
+  }
+
+  // Com o Perto de mim a saber de uma posição nova, longe da anterior, as
+  // paragens do raio acompanham.
+  function vigiarPosicao() {
+    if (document.hidden || !comRaio() || !posCM) return;
+    const mp =
+      window.MapaPerto && window.MapaPerto.position
+        ? window.MapaPerto.position()
+        : null;
+    if (mp && distM(mp.lat, mp.lng, posCM.lat, posCM.lng) > modo.raio / 4) {
+      posCM = null;
+      aplicarModo();
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !comRaio() || !map) return;
+    posCM = null; // ao voltar à app, a posição pode ser outra
+    aplicarModo();
+  });
+
+  // "estacoes" e "perto" ligam e desligam cada uma; "todas" desliga as
+  // outras. Desligar "todas" sem mais nada volta às das estações.
+  function mudarModo(k, raio) {
+    if (k === "todas") {
+      modo.todas = !modo.todas;
+      if (modo.todas) modo.estacoes = modo.perto = false;
+      else if (!modo.perto) modo.estacoes = true;
+    } else if (k === "estacoes" || k === "perto") {
+      const antes = modo[k];
+      modo[k] = !antes;
+      if (modo[k]) modo.todas = false;
+      if (k === "perto" && !antes) posCM = null;
+    }
+    if (raio) modo.raio = raio;
+    gravarModo();
+    if (window.sa_event && k)
+      window.sa_event(`mapa_cm_${k}_${modo[k] ? "on" : "off"}`);
+    aplicarModo();
+  }
+
+  // O interruptor quadrado do menu do olho (mapa-metro-lisboa.js).
+  const SWITCH = '<span class="lt-eye-sw" aria-hidden="true"></span>';
+  const fmtRaio = (m) => (m < 1000 ? `${m} m` : `${m / 1000} km`);
+
+  function secaoHtml() {
+    const ligadas = modo.todas
+      ? ["todas"]
+      : ["estacoes", "perto"].filter((k) => modo[k]);
+    const notas = {
+      estacoes: "As paragens junto às estações da Fertagus.",
+      perto:
+        "Num raio à tua volta. A localização fica no dispositivo. Este raio é só para o mapa: o do Perto de mim é para a lista.",
+      todas:
+        "Todas as paragens da Carris Metropolitana. Descarrega a lista completa.",
+    };
+    return `
+      <p class="lt-eye-grupo">Paragens da Carris Metropolitana</p>
+      ${MODOS.map(
+        ([k, t]) => `
+        <button type="button" class="lt-eye-row${modo[k] ? " lt-on" : ""}" data-cm-modo="${k}" role="switch" aria-checked="${!!modo[k]}">
+          <span class="lt-eye-label">${t}</span>${SWITCH}
+        </button>`,
+      ).join("")}
+      ${
+        comRaio()
+          ? `<div class="lt-cm-raios" role="group" aria-label="Raio no mapa">${RAIOS.map(
+              (r) =>
+                `<button type="button" class="lt-cm-raio${modo.raio === r ? " lt-on" : ""}" data-cm-raio="${r}" aria-pressed="${modo.raio === r}">${fmtRaio(r)}</button>`,
+            ).join("")}</div>`
+          : ""
+      }
+      <p class="lt-eye-foot">${escapeHtml(
+        modoNota ||
+          (ligadas.length
+            ? ligadas.map((k) => notas[k]).join(" ") +
+              " Aparecem a partir do zoom 13."
+            : "Nenhuma paragem da Carris Metropolitana no mapa."),
+      )}</p>`;
+  }
+
+  function syncSecao() {
+    if (secaoEl) secaoEl.innerHTML = secaoHtml();
+  }
+
+  // Mudado nas Definições ou no tour (LTDef.set): volta a ler e aplica.
+  if (window.LTDef && window.LTDef.on)
+    window.LTDef.on("lt_cm_modo", () => {
+      const antes = modo;
+      modo = lerModo();
+      if (modo.perto && !antes.perto) posCM = null;
+      syncSecao();
+      aplicarModo();
+    });
+
+  function secaoNoOlho() {
+    if (secaoEl || !window.MapaView || !window.MapaView.secao) return;
+    if (!document.getElementById("lt-cm-modo-styles")) {
+      const s = document.createElement("style");
+      s.id = "lt-cm-modo-styles";
+      s.textContent = `
+        .lt-cm-raios{display:flex;padding:12px 0 2px}
+        .lt-cm-raio{flex:1;min-width:0;min-height:44px;border:1px solid var(--sw-ink);border-radius:0;background:none;
+          font:inherit;font-size:16px;font-weight:600;color:var(--sw-ink);cursor:pointer;transition:background .15s,color .15s}
+        .lt-cm-raio + .lt-cm-raio{margin-left:-1px}
+        .lt-cm-raio:hover{color:var(--sw-accent)}
+        .lt-cm-raio.lt-on{background:var(--sw-ink);color:var(--sw-bg)}`;
+      document.head.appendChild(s);
+    }
+    secaoEl = document.createElement("div");
+    secaoEl.className = "lt-cm-modo";
+    secaoEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const m = e.target.closest("[data-cm-modo]");
+      if (m) return mudarModo(m.getAttribute("data-cm-modo"));
+      const r = e.target.closest("[data-cm-raio]");
+      if (r) mudarModo(null, parseInt(r.getAttribute("data-cm-raio"), 10));
+    });
+    syncSecao();
+    window.MapaView.secao(secaoEl);
   }
 
   // ─── MARCADOR DAS PARAGENS ───────────────────────────────────────────
@@ -270,7 +653,7 @@
   // consulta uma camada que não desenha. (Opacidade a zero não servia: as
   // features continuavam a responder ao rato.) As paragens guardadas, essas,
   // aparecem a qualquer zoom — são as do utilizador.
-  const STOPS_MINZOOM = 13;
+  const STOPS_MINZOOM = 15;
   const STOP_ICON = "cm-logo-icon";
   const STOP_LOGO = "/assets/img/logos/cm-light.svg";
   const STOP_FADE = ["interpolate", ["linear"], ["zoom"], 13, 0.55, 15, 1];
@@ -471,6 +854,19 @@
       </div>`;
   }
 
+  // A paragem como o mapa-favoritos.js a conhece (a estrela).
+  function refParagem(stop) {
+    const loc = Array.isArray(stop.location) ? stop.location : [];
+    return {
+      op: "cm",
+      id: stop.id,
+      name: stop.name,
+      lat: loc[0],
+      lng: loc[1],
+      lines: stop.lines || [],
+    };
+  }
+
   function shellHtml() {
     const gmaps = currentStop.gmapslink
       ? `<a href="${escapeHtml(currentStop.gmapslink)}" target="_blank" rel="noopener"
@@ -491,8 +887,9 @@
             aria-label="Fechar">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
+          ${window.MapaFavoritos ? window.MapaFavoritos.botaoHtml(refParagem(currentStop)) : ""}
 
-          <div class="flex items-center gap-2 mb-3">
+          <div class="cm-op flex items-center gap-2 mb-3">
             <img src="${CM_LOGO_LIGHT}" alt="Carris Metropolitana" class="w-5 h-5 object-contain cm-logo-light" onerror="this.style.display='none'"/>
             <img src="${CM_LOGO_DARK}" alt="Carris Metropolitana" class="w-5 h-5 object-contain cm-logo-dark" onerror="this.style.display='none'"/>
             <span class="text-[9px] font-bold tracking-[0.3em] uppercase text-yellow-500">Carris Metropolitana</span>
@@ -506,7 +903,7 @@
           ${gmaps}
         </div>
 
-        <!-- PARTIDAS (3 no mini, até ${ARRIVALS_LIMIT} no expandido) -->
+        <!-- PARTIDAS (3 no mini, as do dia todo no expandido) -->
         <!-- A lista faz scroll dentro do painel: com 15 partidas, ou um
              percurso de 50 paragens, passava do fundo e ficava cortada.
              data-details-scroll: arrastar aqui dentro faz scroll, não arrasta
@@ -546,10 +943,11 @@
 
   // `paragem` só vem no modo estação: acrescenta o botão da paragem antes da
   // carreira e o nome dela por baixo do destino. Sem ele, a linha é igual.
-  // Atributos que tornam a linha clicável para ver o percurso. Só quando a API
-  // trouxe o padrão e a viagem — sem eles não há percurso para mostrar.
+  // Atributos que tornam a linha clicável para ver o percurso. Basta o padrão:
+  // a API só dá o trip_id das viagens já a andar, e as outras encontram-se no
+  // padrão pela hora programada (ver encontrarViagem).
   function temPercurso(b) {
-    return !!(b && b.pattern_id && b.trip_id);
+    return !!(b && b.pattern_id);
   }
 
   function percursoAttrs(b, colour, paragem) {
@@ -565,6 +963,8 @@
       at("stop", stopId) +
       at("sched", b.scheduled_arrival_unix) +
       at("est", b.estimated_arrival_unix) +
+      at("hms", b.scheduled_arrival) +
+      at("veic", b.vehicle_id) +
       at("line", b.line_id) +
       at("headsign", b.headsign) +
       at("cor", colour) +
@@ -577,7 +977,10 @@
     let timeStr;
     let timeCls = "text-zinc-900 dark:text-white font-bold";
     let pulse = "";
-    if (diff <= 0) {
+    if (b.passada) {
+      timeStr = horaDe(b.ts);
+      timeCls = "text-zinc-400 font-medium";
+    } else if (diff <= 0) {
       timeStr = "A chegar";
       timeCls = "text-emerald-600 dark:text-emerald-400 font-extrabold";
       pulse = `<span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>`;
@@ -592,7 +995,7 @@
       timeCls = "text-zinc-500 font-medium";
     }
     const liveDot =
-      b.live && diff > 0
+      b.live && diff > 0 && !b.passada
         ? `<span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>`
         : "";
     const colour = normColor(
@@ -602,7 +1005,7 @@
       ? "border-b border-zinc-100 dark:border-zinc-900"
       : "";
     return `
-      <div class="flex items-center justify-between px-1 py-3.5 ${border}${temPercurso(b) ? " cm-linha-percurso" : ""}"${percursoAttrs(b, colour, paragem)}>
+      <div class="flex items-center justify-between px-1 py-3.5 ${border}${temPercurso(b) ? " cm-linha-percurso" : ""}${b.passada ? " opacity-60" : ""}"${percursoAttrs(b, colour, paragem)}>
         <div class="flex items-center gap-3 flex-1 min-w-0 pr-3">
           ${paragem ? paragemBtnHtml(paragem) + "\n          " : ""}<span class="text-[10px] font-bold tracking-widest text-center px-1.5 py-1 rounded-[3px] shrink-0"
             style="background:${colour};color:${corTexto(colour, "#fff")};min-width:42px">${escapeHtml(b.line_id)}</span>
@@ -617,7 +1020,7 @@
         </div>
         <div class="flex items-center shrink-0">
           ${pulse}${liveDot}
-          <span class="text-[10px] uppercase tracking-[0.15em] ${timeCls}">${escapeHtml(timeStr)}${b.live ? "" : ' <span class="text-zinc-400 normal-case font-light">(prog.)</span>'}</span>
+          <span class="text-[10px] uppercase tracking-[0.15em] ${timeCls}">${escapeHtml(timeStr)}${b.passada ? ' <span class="text-zinc-400 normal-case font-light">(passou)</span>' : b.live ? "" : ' <span class="text-zinc-400 normal-case font-light">(prog.)</span>'}</span>
         </div>
       </div>`;
   }
@@ -649,6 +1052,83 @@
   }
 
   // ─── PARTIDAS (CM API) ───────────────────────────────────────────────
+  // A API dá as partidas do dia todo. As que faltam: as 3 primeiras no mini,
+  // as restantes no expandido. As que já passaram ficam no expandido, por
+  // cima, atrás de um botão (fechado por omissão; o estado dura até fechar a
+  // paragem). Tudo se redesenha a partir do que está em memória.
+  let chegadasUltimas = null; // a última resposta da paragem aberta
+  let verPassadas = false;
+
+  function separarPartidas(lista, now) {
+    const passadas = [];
+    const faltam = [];
+    for (const b of lista) {
+      b.passada = b.ts < now - 30;
+      (b.passada ? passadas : faltam).push(b);
+    }
+    passadas.sort((x, y) => x.ts - y.ts);
+    faltam.sort((x, y) => x.ts - y.ts);
+    return { passadas, faltam };
+  }
+
+  function passadasHtml(passadas, now, cores) {
+    if (!passadas.length) return "";
+    let h = `<div class="dp-expanded-content">
+      <button type="button" data-cm-passadas="1" aria-expanded="${verPassadas}"
+        class="w-full py-3 flex items-center justify-center gap-2 text-[9px] font-bold uppercase tracking-[0.3em] text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors border-b border-zinc-100 dark:border-zinc-900">
+        ${verPassadas ? "Esconder" : "Ver"} as que já passaram hoje (${passadas.length})
+      </button>`;
+    if (verPassadas)
+      h += passadas
+        .map((b) => arrivalRowHtml(b, now, cores, true, b._p))
+        .join("");
+    return h + "</div>";
+  }
+
+  function ligarPassadas(target) {
+    const bt = target.querySelector("[data-cm-passadas]");
+    if (!bt) return;
+    bt.addEventListener("click", (e) => {
+      e.stopPropagation();
+      verPassadas = !verPassadas;
+      if (hub) hubDesenharLista();
+      else desenharChegadas();
+    });
+  }
+
+  // A lista toda (as que faltam e as que passaram) em HTML. `cores` dá a cor
+  // de cada carreira; `nota` vai para o fim, só no expandido.
+  function listaHtml(passadas, faltam, now, cores, expanded, nota) {
+    const visiveis = faltam.slice(0, MINI_ARRIVALS);
+    const resto = faltam.slice(MINI_ARRIVALS);
+    let html = passadasHtml(passadas, now, cores);
+    html += visiveis
+      .map((b, i) =>
+        arrivalRowHtml(
+          b,
+          now,
+          cores,
+          i < visiveis.length - 1 || resto.length > 0,
+          b._p,
+        ),
+      )
+      .join("");
+    if (resto.length) {
+      // O botão vem DEPOIS das partidas extra: minimizado (conteúdo extra
+      // escondido) fica logo a seguir às 3; aberto, fica no fim da lista.
+      html += `<div class="dp-expanded-content">`;
+      html += resto
+        .map((b, i) =>
+          arrivalRowHtml(b, now, cores, i < resto.length - 1, b._p),
+        )
+        .join("");
+      html += `</div>`;
+      html += toggleWrapHtml(expanded);
+    }
+    html += `<div class="dp-expanded-content">${nota || ""}${footerNoteHtml()}</div>`;
+    return html;
+  }
+
   async function renderArrivals() {
     if (!panel) return;
     // Com o percurso aberto a lista não se actualiza — nem pede nada à rede.
@@ -663,81 +1143,18 @@
     }
     arrivalsAbort = new AbortController();
     const signal = arrivalsAbort.signal;
-
-    const colorMap = lineColorMap(currentStop);
-    const expanded = panel.dataset.state === "expanded";
+    const stopId = currentStop && currentStop.id;
 
     try {
       const res = await fetch(
-        `${CM_API_BASE}/arrivals/by_stop/${encodeURIComponent(currentStop.id)}`,
+        `${CM_API_BASE}/arrivals/by_stop/${encodeURIComponent(stopId)}`,
         { ...SEM_COOKIES, cache: "no-store", signal },
       );
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = limparChegadasCM(await res.json());
-      if (signal.aborted) return;
-
-      const now = Math.floor(Date.now() / 1000);
-      let buses = (Array.isArray(data) ? data : [])
-        .map((b) => ({
-          ...b,
-          ts: b.estimated_arrival_unix || b.scheduled_arrival_unix,
-          live: !!b.estimated_arrival_unix,
-        }))
-        .filter((b) => b.ts && b.ts >= now - 30);
-
-      if (activeLine)
-        buses = buses.filter((b) => String(b.line_id) === activeLine);
-
-      buses = buses.sort((a, b) => a.ts - b.ts).slice(0, ARRIVALS_LIMIT);
-
-      if (percurso) return;
-      if (buses.length === 0) {
-        target.innerHTML =
-          stateMsg(
-            activeLine ? "Sem partidas para esta carreira" : "Sem previsões",
-            null,
-          ) + `<div class="dp-expanded-content">${footerNoteHtml()}</div>`;
-        ajustarMini();
-        if (window.lucide) window.lucide.createIcons();
-        return;
-      }
-
-      // 3 sempre visíveis; restantes no bloco expandido (escondido no mini).
-      const visible = buses.slice(0, MINI_ARRIVALS);
-      const rest = buses.slice(MINI_ARRIVALS);
-
-      let html = visible
-        .map((b, i) =>
-          arrivalRowHtml(
-            b,
-            now,
-            colorMap,
-            i < visible.length - 1 || rest.length > 0,
-          ),
-        )
-        .join("");
-
-      if (rest.length > 0) {
-        // O botão vem DEPOIS das partidas extra: minimizado (conteúdo extra
-        // escondido) fica logo a seguir às 3; aberto, fica no fim da lista.
-        html += `<div class="dp-expanded-content">`;
-        html += rest
-          .map((b, i) => arrivalRowHtml(b, now, colorMap, i < rest.length - 1))
-          .join("");
-        html += `</div>`;
-        html += toggleWrapHtml(expanded);
-        html += `<div class="dp-expanded-content">${footerNoteHtml()}</div>`;
-      } else {
-        // Nada para expandir — nota só visível no expandido (desktop sempre).
-        html += `<div class="dp-expanded-content">${footerNoteHtml()}</div>`;
-      }
-
-      if (percurso) return;
-      target.innerHTML = html;
-      attachToggleListener();
-      ligarPercursos(target);
-      ajustarMini();
-      if (window.lucide) window.lucide.createIcons();
+      if (signal.aborted || !currentStop || currentStop.id !== stopId) return;
+      chegadasUltimas = Array.isArray(data) ? data : [];
+      desenharChegadas();
     } catch (e) {
       if (signal.aborted || percurso) return;
       target.innerHTML =
@@ -746,6 +1163,53 @@
       ajustarMini();
       if (window.lucide) window.lucide.createIcons();
     }
+  }
+
+  function desenharChegadas() {
+    if (!panel || percurso || !chegadasUltimas) return;
+    const target = panel.querySelector("[data-cm-arrivals]");
+    if (!target) return;
+    const colorMap = lineColorMap(currentStop);
+    const expanded = panel.dataset.state === "expanded";
+    const now = Math.floor(Date.now() / 1000);
+    let buses = chegadasUltimas
+      .map((b) => ({
+        ...b,
+        ts: b.estimated_arrival_unix || b.scheduled_arrival_unix,
+        live: !!b.estimated_arrival_unix,
+      }))
+      .filter((b) => b.ts);
+    if (activeLine)
+      buses = buses.filter((b) => String(b.line_id) === activeLine);
+    const { passadas, faltam } = separarPartidas(buses, now);
+
+    if (faltam.length === 0) {
+      target.innerHTML =
+        stateMsg(
+          activeLine
+            ? "Sem mais partidas desta carreira hoje"
+            : passadas.length
+              ? "Sem mais partidas hoje"
+              : "Sem previsões",
+          null,
+        ) +
+        passadasHtml(passadas, now, colorMap) +
+        `<div class="dp-expanded-content">${footerNoteHtml()}</div>`;
+    } else {
+      target.innerHTML = listaHtml(
+        passadas,
+        faltam,
+        now,
+        colorMap,
+        expanded,
+        "",
+      );
+    }
+    attachToggleListener();
+    ligarPassadas(target);
+    ligarPercursos(target);
+    ajustarMini();
+    if (window.lucide) window.lucide.createIcons();
   }
 
   // ─── ESTADO MINI / EXPANDIDO ─────────────────────────────────────────
@@ -759,6 +1223,8 @@
 
   // ─── ALTURA DO MINIMIZADO ────────────────────────────────────────────
   const MINI_MIN_PX = 250;
+  // Com o percurso, minimizado é só o cabeçalho dele: o resto é mapa.
+  const MINI_MIN_PERCURSO_PX = 150;
   const MINI_MAX_DVH = 70; // o mapa tem de continuar à vista
 
   (function estiloMini() {
@@ -786,7 +1252,11 @@
     // Só se mede minimizado: aberto, o botão está no fim da lista e a medida
     // saía com a lista inteira.
     if (panel.dataset.state !== "mini") return;
+    const minimo = percurso ? MINI_MIN_PERCURSO_PX : MINI_MIN_PX;
+    // Com o percurso aberto, minimizado mostra só o cabeçalho dele (a carreira,
+    // o resumo e o autocarro): o resto do ecrã fica para o trajeto no mapa.
     const alvo =
+      (percurso && panel.querySelector(".cmr-cab")) ||
       panel.querySelector("[data-cm-toggle]") ||
       Array.from(panel.querySelectorAll("[data-cm-arrivals] > *"))
         .filter((el) => !el.classList.contains("dp-expanded-content"))
@@ -800,7 +1270,7 @@
         12,
     );
     if (!isFinite(h) || h <= 0) return;
-    const px = Math.max(MINI_MIN_PX, h) + "px";
+    const px = Math.max(minimo, h) + "px";
     if (panel.style.getPropertyValue("--cm-mini-h") !== px)
       panel.style.setProperty("--cm-mini-h", px);
     if (panel.dataset.cmMini !== "1") panel.dataset.cmMini = "1";
@@ -825,7 +1295,9 @@
 
   function updateBackdropForState() {
     if (!backdrop || !panel) return;
-    if (panel.dataset.state === "expanded") {
+    // Com o percurso aberto o mapa fica sempre livre (é para o explorar):
+    // nunca há fundo a tapá-lo, nem aberto.
+    if (panel.dataset.state === "expanded" && !percurso) {
       backdrop.classList.remove("opacity-0", "pointer-events-none");
       backdrop.classList.add("opacity-100");
       backdrop.dataset.intensity = "strong";
@@ -988,6 +1460,8 @@
     currentStop = stop;
     activeLine = null;
     hub = null;
+    chegadasUltimas = null;
+    verPassadas = false;
     pararPercurso();
     limparMini();
     selectedId = stop.id;
@@ -1067,6 +1541,8 @@
     currentStop = null;
     activeLine = null;
     hub = null;
+    chegadasUltimas = null;
+    verPassadas = false;
     selectedId = null;
     applySelectionPaint();
 
@@ -1266,7 +1742,7 @@
           <button data-cm-action="close"
             class="absolute right-4 top-3 md:top-5 w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
             aria-label="Fechar"><i data-lucide="x" class="w-5 h-5"></i></button>
-          <div class="flex items-center gap-2 mb-3">
+          <div class="cm-op flex items-center gap-2 mb-3">
             <img src="${CM_LOGO_LIGHT}" alt="" class="w-5 h-5 object-contain cm-logo-light"/>
             <img src="${CM_LOGO_DARK}" alt="" class="w-5 h-5 object-contain cm-logo-dark"/>
             <span class="text-[9px] font-bold tracking-[0.3em] uppercase text-yellow-500">Carris Metropolitana</span>
@@ -1297,12 +1773,14 @@
     const target = panel.querySelector("[data-cm-arrivals]");
     if (!target) return;
     const now = Math.floor(Date.now() / 1000);
-    const corte = Math.max(now - 30, hub.fromTs || 0);
+    // Com hora escolhida ("a partir das…"), só dessa hora para a frente e sem
+    // as que já passaram; sem ela, o dia todo.
+    const corte = hub.fromTs || 0;
     const cores = {};
     for (const l of hubLinhas()) cores[l.id] = l.color;
     const porId = new Map(hub.paragens.map((p) => [p.id, p]));
 
-    let todas = [];
+    const todas = [];
     for (const [id, arr] of hub.dados) {
       const p = porId.get(id);
       if (!p) continue;
@@ -1318,58 +1796,38 @@
         });
       }
     }
-    todas = todas.sort((a, b) => a.ts - b.ts).slice(0, ARRIVALS_LIMIT);
+    const { passadas, faltam } = separarPartidas(todas, now);
 
     const expanded = panel.dataset.state === "expanded";
     const nota = hubNotaHtml();
-    if (!todas.length) {
+    if (!faltam.length) {
       const semNada = hub.dados.size === 0 && hub.falhas.size > 0;
       target.innerHTML =
         stateMsg(
           semNada
             ? "Sem ligação ao servidor"
             : hub.sel.size
-              ? "Sem partidas nestas carreiras"
+              ? "Sem mais partidas nestas carreiras hoje"
               : hub.fromTs
                 ? `Sem partidas depois das ${hubHoraTxt()}`
-                : "Sem previsões",
+                : passadas.length
+                  ? "Sem mais partidas hoje"
+                  : "Sem previsões",
           semNada ? "wifi-off" : null,
         ) +
+        passadasHtml(passadas, now, cores) +
         nota +
         `<div class="dp-expanded-content">${footerNoteHtml()}</div>`;
+      ligarPassadas(target);
+      ligarPercursos(target);
       ajustarMini();
       if (window.lucide) window.lucide.createIcons();
       return;
     }
-    const visiveis = todas.slice(0, MINI_ARRIVALS);
-    const resto = todas.slice(MINI_ARRIVALS);
-    let html = visiveis
-      .map((b, i) =>
-        arrivalRowHtml(
-          b,
-          now,
-          cores,
-          i < visiveis.length - 1 || resto.length > 0,
-          b._p,
-        ),
-      )
-      .join("");
-    if (resto.length) {
-      // Como no modo de uma paragem: o botão fica no fim da lista quando aberta.
-      html += `<div class="dp-expanded-content">`;
-      html += resto
-        .map((b, i) =>
-          arrivalRowHtml(b, now, cores, i < resto.length - 1, b._p),
-        )
-        .join("");
-      html += `</div>`;
-      html += toggleWrapHtml(expanded);
-      html += `<div class="dp-expanded-content">${nota}${footerNoteHtml()}</div>`;
-    } else {
-      html += `<div class="dp-expanded-content">${nota}${footerNoteHtml()}</div>`;
-    }
+    const html = listaHtml(passadas, faltam, now, cores, expanded, nota);
     target.innerHTML = html;
     attachToggleListener();
+    ligarPassadas(target);
     ligarPercursos(target);
     ajustarMini();
     target.querySelectorAll("[data-cm-paragem]").forEach((btn) => {
@@ -1384,7 +1842,7 @@
   function hubNotaHtml() {
     if (!hub.falhas.size) return "";
     const txt = hub.limitado
-      ? "A Carris está a limitar pedidos; algumas paragens mostram os dados anteriores."
+      ? "A Carris Metropolitana está a limitar pedidos; algumas paragens mostram os dados anteriores."
       : `${hub.falhas.size} ${hub.falhas.size === 1 ? "paragem sem resposta" : "paragens sem resposta"}; a mostrar o que chegou.`;
     return `<p class="text-[10px] text-zinc-400 px-1 pt-3">${escapeHtml(txt)}</p>`;
   }
@@ -1524,6 +1982,7 @@
 
     const ft = opts && opts.fromTime;
     limparMini();
+    verPassadas = false;
     pararPercurso();
     currentStop = null;
     activeLine = null;
@@ -1690,6 +2149,11 @@
     const el = document.createElement("style");
     el.id = "lt-cm-percurso-css";
     el.textContent = `
+    #details-panel[data-cm-percurso] .dp-header>:not(.cm-op):not([data-cm-action="close"]){display:none}
+    #details-panel[data-cm-percurso] .dp-header{padding-bottom:4px;border-bottom:0}
+    #details-panel[data-cm-percurso] .dp-header .cm-op{margin-bottom:0;min-height:28px}
+    #details-panel[data-cm-percurso] [data-cm-lista-titulo]{display:none}
+    #details-panel[data-cm-percurso] [data-cm-scroll]{padding-top:4px}
     .cm-linha-percurso{cursor:pointer;border-radius:6px;transition:background .12s ease}
     .cm-linha-percurso:hover{background:rgba(0,0,0,.025)}
     html.dark .cm-linha-percurso:hover{background:rgba(255,255,255,.04)}
@@ -1743,22 +2207,68 @@
       .cmr-row.is-past .cmr-nm,.cmr-row.is-past .cmr-time{font-size:11.5px}
       .cmr-row.is-past:not(.is-here) .cmr-tag{display:none}
     }
-    .cmr-msg{font-size:12px;color:var(--lt-ink-3);text-align:center;padding:28px 0}`;
+    .cmr-msg{font-size:12px;color:var(--lt-ink-3);text-align:center;padding:28px 0}
+    .cmr-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .cmr-vivo{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:8px 10px;border-radius:8px;border:0;cursor:pointer;
+      background:rgba(16,185,129,.08);font:inherit;font-size:11px;color:rgb(4,120,87);text-align:left}
+    html.dark .cmr-vivo{background:rgba(16,185,129,.12);color:rgb(110,231,183)}
+    .cmr-vivo.is-velho{background:rgba(0,0,0,.04);color:var(--lt-ink-3)}
+    html.dark .cmr-vivo.is-velho{background:rgba(255,255,255,.05)}
+    .cmr-vivo-pt{width:7px;height:7px;border-radius:999px;background:currentColor;flex-shrink:0;animation:cmrPulso 1.6s ease-in-out infinite}
+    .cmr-vivo.is-velho .cmr-vivo-pt{animation:none}
+    .cmr-vivo-tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    @keyframes cmrPulso{50%{opacity:.35}}
+    .cm-veic{position:relative;width:36px;height:36px;cursor:pointer}
+    .cm-veic-disco{position:absolute;inset:5px;border-radius:999px;background:var(--cmv);border:2px solid #fff;
+      box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+    html.dark .cm-veic-disco{border-color:#09090b}
+    .cm-veic-disco svg{width:14px;height:14px}
+    .cm-veic-seta{position:absolute;inset:0;transition:transform .6s ease}
+    .cm-veic-seta::before{content:"";position:absolute;left:50%;top:-4px;margin-left:-5px;border-left:5px solid transparent;
+      border-right:5px solid transparent;border-bottom:7px solid var(--cmv)}
+    .cm-veic.is-velho{opacity:.55}`;
     document.head.appendChild(el);
   }
 
-  function percursoCabecalhoHtml(d, resumo) {
+  function percursoCabecalhoHtml(d, resumo, vivo) {
     return `
       <div class="cmr-cab">
-        <button type="button" class="cmr-voltar" data-cm-percurso-voltar="1">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          Partidas</button>
+        <div class="cmr-topo">
+          <button type="button" class="cmr-voltar" data-cm-percurso-voltar="1">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            Partidas</button>
+          <button type="button" class="cmr-voltar" data-cm-percurso-mapa="1" aria-label="Ver o trajeto no mapa">
+            Ver no mapa
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></button>
+        </div>
         <div class="cmr-linha">
           <span class="cmr-pill" style="background:${escapeHtml(d.cor)};color:${corTexto(d.cor, "#fff")}">${escapeHtml(d.line)}</span>
           <span class="cmr-dest">${escapeHtml(d.headsign || "—")}</span>
         </div>
         ${resumo ? `<p class="cmr-res">${escapeHtml(resumo)}</p>` : ""}
+        ${vivo || ""}
       </div>`;
+  }
+
+  // A linha do autocarro no cabeçalho: onde está e há quanto tempo veio a
+  // posição. Toca-se para o ver no mapa.
+  function veicHtml(v, nomeDe) {
+    if (!v) return "";
+    const s = Math.max(
+      0,
+      Math.round((Date.now() - Number(v.timestamp)) / 1000),
+    );
+    const idade = s < 90 ? `há ${s} s` : `há ${Math.round(s / 60)} min`;
+    const nome = v.stop_id ? nomeDe(v.stop_id) : "";
+    const onde = nome
+      ? v.current_status === "STOPPED_AT"
+        ? `em ${nome}`
+        : `a caminho de ${nome}`
+      : "a andar";
+    return `<button type="button" class="cmr-vivo${s > 120 ? " is-velho" : ""}" data-cm-veic="1">
+      <span class="cmr-vivo-pt"></span>
+      <span class="cmr-vivo-tx">Autocarro ${escapeHtml(limparIdCM(v.id))} · ${escapeHtml(onde)} · ${idade}</span>
+    </button>`;
   }
 
   // O percurso a partir do padrão já carregado. Sem rede.
@@ -1794,10 +2304,8 @@
     const caminho = (padrao.path || [])
       .slice()
       .sort((x, y) => x.stop_sequence - y.stop_sequence);
-    // A viagem certa dentro do padrão: a que inclui o trip_id da partida.
-    const viagem = (padrao.trips || []).find((tr) =>
-      (tr.trip_ids || []).includes(d.trip),
-    );
+    // A viagem certa dentro do padrão (ver encontrarViagem).
+    const viagem = percurso.viagem;
     const horarioSeq = new Map();
     if (viagem) {
       for (const h of viagem.schedule || []) {
@@ -1872,13 +2380,21 @@
           });
         }
     } else {
+      // Sem ETA mas com o autocarro no /vehicles: já passou as paragens antes
+      // daquela onde está (ou para onde vai). Sem nenhum dos dois, as que
+      // ficam antes da tua paragem só se mostram atrás de um botão.
+      const v = percurso.veiculo;
+      const iVeic = v
+        ? caminho.findIndex((x) => String(x.stop_id) === String(v.stop_id))
+        : -1;
       const iAqui = caminho.findIndex((x) => x.stop_sequence === seqMinha);
+      const corte = iVeic >= 0 ? iVeic : iAqui;
       caminho.forEach((x, i) =>
         linhas.push({
           id: x.stop_id,
           seq: x.stop_sequence,
           unix: programado(x.stop_sequence),
-          passada: iAqui >= 0 && i < iAqui,
+          passada: corte >= 0 && i < corte,
         }),
       );
     }
@@ -1893,14 +2409,25 @@
       !linhas[iAqui].passada
     )
       linhas[iAqui].unix = Number(d.est);
-    const iProxima = tempoReal ? linhas.findIndex((l) => l.real) : -1;
+    const veic = percurso.veiculo;
+    const iProxima = tempoReal
+      ? linhas.findIndex((l) => l.real)
+      : veic
+        ? linhas.findIndex((l) => String(l.id) === String(veic.stop_id))
+        : -1;
+    const tagVeic =
+      !tempoReal && veic && veic.current_status === "STOPPED_AT"
+        ? "Autocarro aqui"
+        : "Próxima do autocarro";
 
     const linhaHtml = (l, i) => {
       const eAqui = i === iAqui;
       const tag = eAqui
-        ? "A tua paragem"
+        ? i === iProxima && tagVeic === "Autocarro aqui"
+          ? "A tua paragem · autocarro aqui"
+          : "A tua paragem"
         : i === iProxima
-          ? "Próxima do autocarro"
+          ? tagVeic
           : i === linhas.length - 1
             ? "Destino"
             : i === 0
@@ -1939,7 +2466,7 @@
     }
     corpo += linhas.map((l, i) => (l.passada ? "" : linhaHtml(l, i))).join("");
     if (!linhas.length)
-      corpo = `<p class="cmr-msg">A Carris não devolveu as paragens deste percurso.</p>`;
+      corpo = `<p class="cmr-msg">A Carris Metropolitana não devolveu as paragens deste percurso.</p>`;
 
     const fim = linhas.length ? linhas[linhas.length - 1].unix : null;
     const resto =
@@ -1948,18 +2475,21 @@
         : linhas.filter((l) => !l.passada).length;
     const fonte = tempoReal
       ? "tempo real"
-      : viagem
-        ? "horário programado"
-        : "sem horário desta viagem";
+      : veic
+        ? "autocarro a andar · horas programadas"
+        : viagem
+          ? "horário programado"
+          : "sem horário desta viagem";
     const resumo = linhas.length
       ? `${resto} ${resto === 1 ? "paragem" : "paragens"} até ao destino${fim ? ` · chega às ${horaDe(fim)}` : ""} · ${fonte}`
       : "";
     target.innerHTML =
       `<div class="cmr" style="--cmr:${escapeHtml(d.cor)}">` +
-      percursoCabecalhoHtml(d, resumo) +
+      percursoCabecalhoHtml(d, resumo, veicHtml(veic, nomeDe)) +
       corpo +
       `</div>`;
     ligarPercursoCabecalho(target);
+    ajustarMini();
     const ant = target.querySelector("[data-cm-percurso-ant]");
     if (ant)
       ant.addEventListener("click", () => {
@@ -1972,6 +2502,31 @@
   function ligarPercursoCabecalho(target) {
     const v = target.querySelector("[data-cm-percurso-voltar]");
     if (v) v.addEventListener("click", fecharPercurso);
+    // No telemóvel o percurso ocupa o ecrã: baixa-se a folha e enquadra-se.
+    const m = target.querySelector("[data-cm-percurso-mapa]");
+    if (m)
+      m.addEventListener("click", () => {
+        const eu = percurso;
+        if (isMobile() && panel.dataset.state === "expanded") {
+          setState("mini");
+          // depois da folha descer (a transição é de 0,32 s)
+          setTimeout(() => enquadrarPercurso(eu, true), 380);
+        } else enquadrarPercurso(eu, true);
+      });
+    const b = target.querySelector("[data-cm-veic]");
+    if (b)
+      b.addEventListener("click", () => {
+        const x = percurso && percurso.veiculo;
+        if (!x || !map) return;
+        if (isMobile() && panel.dataset.state === "expanded") setState("mini");
+        map.flyTo({
+          center: [x.lon, x.lat],
+          zoom: Math.max(map.getZoom(), 15.5),
+          offset: isMobile() ? [0, -window.innerHeight * 0.2] : [-180, 0],
+          speed: 1.2,
+          essential: true,
+        });
+      });
   }
 
   function ligarLigacoesPercurso(target) {
@@ -2025,18 +2580,24 @@
       stop: el.dataset.stop,
       sched: el.dataset.sched,
       est: el.dataset.est,
+      hms: el.dataset.hms,
+      veic: el.dataset.veic,
       line: el.dataset.line,
       headsign: el.dataset.headsign,
       cor: el.dataset.cor || "#FDB71A",
     };
     percurso = { d, estado: "a carregar", estadoAnterior: panel.dataset.state };
+    // O painel fica só da carreira: sem o nome da paragem, as carreiras e o
+    // resto do cabeçalho (ver estiloPercurso).
+    panel.dataset.cmPercurso = "1";
     // Um percurso é longo: maximiza, e volta ao que estava ao sair.
     if (panel.dataset.state !== "expanded") setState("expanded");
+    else updateBackdropForState();
     irAoTopo();
     desenharPercurso();
     const eu = percurso;
     Promise.all([
-      // O padrão dá as paragens já passadas e o horário; o ETA, as seguintes
+      // O padrão dá as paragens, o horário e o trajeto; o ETA, as seguintes
       // em tempo real. Basta um dos dois para haver percurso.
       carregarPadrao(d.pattern).catch((e) => ({ __erro: e })),
       carregarCatalogo(),
@@ -2048,7 +2609,7 @@
         eu.estado = "erro";
         eu.erro =
           erro.status === 429
-            ? "A Carris está a limitar pedidos. Tenta outra vez daqui a pouco."
+            ? "A Carris Metropolitana está a limitar pedidos. Tenta outra vez daqui a pouco."
             : "Não foi possível carregar o percurso.";
         desenharPercurso();
         return;
@@ -2056,10 +2617,500 @@
       eu.padrao = erro ? null : padrao;
       eu.catalogo = catalogo;
       eu.eta = eta || [];
+      eu.viagem = encontrarViagem(eu.padrao, d);
+      eu.grupo = new Set(
+        ((eu.viagem && eu.viagem.trip_ids) || []).map((x) => limparIdCM(x)),
+      );
+      if (d.trip) eu.grupo.add(limparIdCM(d.trip));
+      eu.janela = janelaViagem(eu.viagem, d);
       eu.estado = "pronto";
       desenharPercurso();
-      agendarEta(eu);
+      desenharNoMapa(eu);
+      enquadrarPercurso(eu, false);
+      // O trajeto exato (a forma) vem à parte; até lá, a linha liga as
+      // paragens.
+      if (eu.padrao && eu.padrao.shape_id)
+        carregarForma(eu.padrao.shape_id).then((f) => {
+          if (percurso !== eu || !f) return;
+          eu.forma = f;
+          desenharNoMapa(eu);
+        });
+      atualizarAoVivo(eu, false);
+      agendarAoVivo(eu);
     });
+  }
+
+  // A viagem dentro do padrão. Com trip_id (só as que já estão a andar),
+  // por ele; os ids vêm com códigos diferentes entre parênteses rectos nas
+  // partidas ([0YAF4][LA77N]…) e no padrão ([XS3H8]…), por isso comparam-se
+  // limpos. Sem trip_id, pela hora programada nesta paragem, num grupo de
+  // viagens válido no dia de serviço da partida.
+  function encontrarViagem(padrao, d) {
+    const trips = (padrao && padrao.trips) || [];
+    if (!trips.length) return null;
+    if (d.trip) {
+      const t = limparIdCM(d.trip);
+      const v = trips.find((tr) =>
+        (tr.trip_ids || []).some((x) => limparIdCM(x) === t),
+      );
+      if (v) return v;
+    }
+    if (!d.hms) return null;
+    const seq = Number(d.seq);
+    const naHora = (tr) =>
+      (tr.schedule || []).some(
+        (h) =>
+          Number(h.stop_sequence) === seq &&
+          (h.arrival_time === d.hms || h.arrival_time_24h === d.hms),
+      );
+    const dia = diaDeServico(d);
+    return (
+      trips.find(
+        (tr) => naHora(tr) && (!dia || (tr.valid_on || []).includes(dia)),
+      ) ||
+      trips.find(naHora) ||
+      null
+    );
+  }
+
+  // AAAAMMDD do dia de serviço: a hora programada pode passar das 24:00
+  // ("24:33:00" é 00:33 do dia seguinte, mas ainda do serviço de hoje).
+  function diaDeServico(d) {
+    const sched = Number(d.sched);
+    const sgs = segundosDe(d.hms);
+    if (!sched || sgs == null) return null;
+    const meioDia = new Date((sched - sgs + 12 * 3600) * 1000);
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Lisbon",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      })
+        .format(meioDia)
+        .replace(/-/g, "");
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Início e fim da viagem (unix), pelo horário e pela hora desta paragem.
+  function janelaViagem(viagem, d) {
+    const base = Number(d.sched) || Number(d.est) || 0;
+    if (!viagem || !base) return null;
+    const hs = (viagem.schedule || [])
+      .map((h) => ({
+        seq: Number(h.stop_sequence),
+        s: segundosDe(h.arrival_time || h.arrival_time_24h),
+      }))
+      .filter((h) => h.s != null)
+      .sort((x, y) => x.seq - y.seq);
+    const aqui = hs.find((h) => h.seq === Number(d.seq));
+    if (!hs.length || !aqui) return null;
+    return {
+      ini: base + (hs[0].s - aqui.s),
+      fim: base + (hs[hs.length - 1].s - aqui.s),
+    };
+  }
+
+  // ─── O AUTOCARRO E O TRAJETO NO MAPA ──────────────────────────────────
+  // O /vehicles dá todos os veículos da Carris (~130 KB comprimido): só se
+  // pede com um percurso aberto, de uma viagem a andar ou perto da hora
+  // (15 min antes do início a 15 min depois do fim), de 20 em 20 s e nunca
+  // com a app em segundo plano. O autocarro é o que vai numa das viagens do
+  // grupo (os ids limpos).
+  const VEICULOS_MS = 20_000;
+  const SRC_FORMA = "cm-percurso-forma";
+  const SRC_PARAGENS_P = "cm-percurso-paragens";
+  const L_CASING = "cm-percurso-casing";
+  const L_LINHA = "cm-percurso-linha";
+  const L_PARAGENS_P = "cm-percurso-paragens";
+  const L_SETAS = "cm-percurso-setas";
+  const cacheFormas = new Map(); // shape_id → Promise<Feature|null>
+  let veiculosPedido = null;
+  let rodarLigado = false;
+  let setaLigada = false;
+  let veiculosDados = null;
+  let veiculosT = 0;
+
+  function carregarVeiculos() {
+    if (veiculosDados && Date.now() - veiculosT < 8000)
+      return Promise.resolve(veiculosDados);
+    if (!veiculosPedido)
+      veiculosPedido = fetch(`${CM_API_BASE}/vehicles`, {
+        ...SEM_COOKIES,
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (Array.isArray(j)) {
+            veiculosDados = j;
+            veiculosT = Date.now();
+            return j;
+          }
+          return null;
+        })
+        .catch(() => null)
+        .finally(() => {
+          veiculosPedido = null;
+        });
+    return veiculosPedido;
+  }
+
+  // O shape_id vai COM o código entre parênteses rectos: sem ele, 404.
+  function carregarForma(id) {
+    if (!cacheFormas.has(id)) {
+      const pr = fetch(`${CM_API_BASE}/shapes/${encodeURIComponent(id)}`, {
+        ...SEM_COOKIES,
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          const f = j && (Array.isArray(j) ? j[0] : j);
+          const g = f && f.geojson;
+          return g && g.geometry && g.geometry.coordinates ? g : null;
+        })
+        .catch(() => null);
+      pr.then((f) => {
+        if (!f) cacheFormas.delete(id); // uma falha não fica em cache
+      });
+      cacheFormas.set(id, pr);
+    }
+    return cacheFormas.get(id);
+  }
+
+  async function atualizarAoVivo(eu, comEta) {
+    if (percurso !== eu || eu.estado !== "pronto") return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const agora = Date.now() / 1000;
+    const j = eu.janela;
+    const perto =
+      !!eu.d.trip || (j && agora > j.ini - 900 && agora < j.fim + 900);
+    if (perto) {
+      const lista = await carregarVeiculos();
+      if (percurso !== eu) return;
+      if (lista) {
+        const v =
+          lista.find(
+            (x) => x && x.trip_id && eu.grupo.has(limparIdCM(x.trip_id)),
+          ) || null;
+        const novo = v && !eu.veiculo;
+        eu.veiculo = v;
+        if (v) eu.tripReal = v.trip_id;
+        // O autocarro apareceu agora: o ETA da TML já se pode pedir.
+        if (novo && !eu.d.trip) comEta = true;
+      }
+    }
+    const trip = eu.d.trip || eu.tripReal;
+    if (comEta && trip) {
+      const eta = await carregarEta(trip);
+      if (percurso !== eu) return;
+      // Uma falha momentânea, ou a viagem a acabar, não apaga o que já se viu.
+      if (eta && eta.length) eu.eta = eta;
+    }
+    atualizarVeiculoNoMapa(eu);
+    desenharPercurso();
+  }
+
+  function agendarAoVivo(eu) {
+    clearInterval(eu.timer);
+    eu.timer = setInterval(() => {
+      if (percurso !== eu) return clearInterval(eu.timer);
+      atualizarAoVivo(eu, true);
+    }, VEICULOS_MS);
+  }
+
+  function fonteMapa(id, dados) {
+    const src = map.getSource(id);
+    if (src) src.setData(dados);
+    else map.addSource(id, { type: "geojson", data: dados });
+  }
+
+  // Trajeto (a forma; enquanto não chega, as paragens ligadas) e paragens do
+  // padrão, por baixo das paragens da Carris que já estavam no mapa.
+  function desenharNoMapa(eu) {
+    if (!map || percurso !== eu) return;
+    const cor = eu.d.cor;
+    const cat = eu.catalogo || new Map();
+    const caminho = ((eu.padrao && eu.padrao.path) || [])
+      .slice()
+      .sort((x, y) => x.stop_sequence - y.stop_sequence);
+    const pts = [];
+    for (const x of caminho) {
+      const c = cat.get(String(x.stop_id));
+      if (!c || !Array.isArray(c.c)) continue;
+      pts.push({
+        type: "Feature",
+        properties: { aqui: String(x.stop_id) === String(eu.d.stop) ? 1 : 0 },
+        geometry: { type: "Point", coordinates: [c.c[1], c.c[0]] },
+      });
+    }
+    const linha =
+      eu.forma ||
+      (pts.length > 1
+        ? {
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: pts.map((p) => p.geometry.coordinates),
+            },
+          }
+        : null);
+    eu.linhaMapa = linha;
+    const escuro = document.documentElement.classList.contains("dark");
+    try {
+      const antes = map.getLayer(LAYER_ID) ? LAYER_ID : undefined;
+      fonteMapa(SRC_FORMA, {
+        type: "FeatureCollection",
+        features: linha ? [linha] : [],
+      });
+      fonteMapa(SRC_PARAGENS_P, { type: "FeatureCollection", features: pts });
+      if (!map.getLayer(L_CASING))
+        map.addLayer(
+          {
+            id: L_CASING,
+            type: "line",
+            source: SRC_FORMA,
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-color": escuro ? "#09090b" : "#ffffff",
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                10,
+                4,
+                16,
+                10,
+              ],
+            },
+          },
+          antes,
+        );
+      if (!map.getLayer(L_LINHA))
+        map.addLayer(
+          {
+            id: L_LINHA,
+            type: "line",
+            source: SRC_FORMA,
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-color": cor,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2, 16, 6],
+            },
+          },
+          antes,
+        );
+      else map.setPaintProperty(L_LINHA, "line-color", cor);
+      // Setas do sentido, ao longo do trajeto: uma a cada ~100–150 px de
+      // ecrã (o MapLibre espaça-as sozinho; com mais zoom ficam mais longe
+      // umas das outras em metros, nunca amontoadas).
+      const seta = garantirSeta(cor);
+      if (!map.getLayer(L_SETAS))
+        map.addLayer(
+          {
+            id: L_SETAS,
+            type: "symbol",
+            source: SRC_FORMA,
+            minzoom: 11,
+            layout: {
+              "symbol-placement": "line",
+              "symbol-spacing": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                11,
+                100,
+                16,
+                150,
+              ],
+              "icon-image": seta,
+              "icon-size": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                11,
+                0.85,
+                16,
+                1.25,
+              ],
+              "icon-allow-overlap": true,
+              "icon-ignore-placement": true,
+              "icon-rotation-alignment": "map",
+              "icon-pitch-alignment": "map",
+            },
+          },
+          antes,
+        );
+      else map.setLayoutProperty(L_SETAS, "icon-image", seta);
+      const aqui = ["==", ["get", "aqui"], 1];
+      if (!map.getLayer(L_PARAGENS_P))
+        map.addLayer(
+          {
+            id: L_PARAGENS_P,
+            type: "circle",
+            source: SRC_PARAGENS_P,
+            minzoom: 11,
+            paint: {
+              "circle-radius": ["case", aqui, 6, 3.5],
+              "circle-color": escuro ? "#09090b" : "#ffffff",
+              "circle-stroke-color": cor,
+              "circle-stroke-width": ["case", aqui, 3, 2],
+            },
+          },
+          antes,
+        );
+      else map.setPaintProperty(L_PARAGENS_P, "circle-stroke-color", cor);
+    } catch (e) {
+      console.warn("[CM] percurso no mapa:", e && e.message);
+    }
+  }
+
+  // A seta: um "›" branco com contorno na cor da carreira, a apontar para a
+  // direita (o MapLibre roda-a no sentido da linha, do início para o fim).
+  // Uma imagem por cor; uma troca de estilo (tema, mapa preto) apaga-as e o
+  // "styleimagemissing" volta a pô-las.
+  const SETA_PREFIXO = "cm-seta-";
+  function garantirSeta(cor) {
+    const id = SETA_PREFIXO + String(cor).replace(/[^0-9a-z]/gi, "");
+    if (!setaLigada) {
+      setaLigada = true;
+      map.on("styleimagemissing", (e) => {
+        if (e && e.id && e.id.startsWith(SETA_PREFIXO) && percurso)
+          garantirSeta(percurso.d.cor);
+      });
+    }
+    try {
+      if (map.hasImage(id)) return id;
+      const N = 44; // 22 px com pixelRatio 2
+      const c = document.createElement("canvas");
+      c.width = c.height = N;
+      const x = c.getContext("2d");
+      x.lineCap = "round";
+      x.lineJoin = "round";
+      const traco = () => {
+        x.beginPath();
+        x.moveTo(15, 10);
+        x.lineTo(28, 22);
+        x.lineTo(15, 34);
+        x.stroke();
+      };
+      x.strokeStyle = cor;
+      x.lineWidth = 11;
+      traco();
+      x.strokeStyle = "#ffffff";
+      x.lineWidth = 5;
+      traco();
+      map.addImage(id, x.getImageData(0, 0, N, N), { pixelRatio: 2 });
+    } catch (e) {
+      console.warn("[CM] seta:", e && e.message);
+    }
+    return id;
+  }
+
+  // Enquadra o trajeto no que fica do mapa à vista: no telemóvel, acima da
+  // folha minimizada; no computador, ao lado do painel.
+  function enquadrarPercurso(eu, animar) {
+    if (!map || !eu || percurso !== eu || !eu.linhaMapa) return;
+    const cs = eu.linhaMapa.geometry.coordinates;
+    if (!cs || cs.length < 2) return;
+    let w = Infinity;
+    let s = Infinity;
+    let e = -Infinity;
+    let n = -Infinity;
+    for (const [x, y] of cs) {
+      if (x < w) w = x;
+      if (x > e) e = x;
+      if (y < s) s = y;
+      if (y > n) n = y;
+    }
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const pad = { top: 70, bottom: 50, left: 40, right: 40 };
+    if (isMobile()) {
+      // Com a folha em baixo, acima dela (medida); aberta, tapa quase tudo e
+      // conta-se com a altura que terá quando se baixar.
+      const topo =
+        panel && panel.dataset.state === "mini"
+          ? panel.getBoundingClientRect().top
+          : H * 0.58;
+      pad.bottom = Math.round(Math.max(H * 0.25, H - topo + 24));
+      pad.top = Math.min(pad.top, Math.max(16, topo - pad.bottom));
+    } else if (panel) {
+      const r = panel.getBoundingClientRect();
+      if (r.left > W / 2) pad.right = Math.round(W - r.left + 40);
+      else pad.left = Math.round(r.right + 40);
+    }
+    try {
+      map.fitBounds(
+        [
+          [w, s],
+          [e, n],
+        ],
+        {
+          padding: pad,
+          maxZoom: 16,
+          duration: animar ? 900 : 700,
+          essential: true,
+        },
+      );
+    } catch (_) {}
+  }
+
+  const SVG_AUTOCARRO =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>';
+
+  // O autocarro: disco da cor da carreira e uma seta à volta no rumo dele.
+  function atualizarVeiculoNoMapa(eu) {
+    const v = eu.veiculo;
+    const ok = v && map && isFinite(Number(v.lat)) && isFinite(Number(v.lon));
+    if (!ok) {
+      if (eu.marcador) eu.marcador.remove();
+      eu.marcador = null;
+      return;
+    }
+    const ll = [Number(v.lon), Number(v.lat)];
+    // O mapa pode rodar: a seta conta o rumo a partir do norte do ecrã.
+    if (!rodarLigado) {
+      rodarLigado = true;
+      map.on("rotate", () => {
+        if (percurso && percurso.marcador) atualizarVeiculoNoMapa(percurso);
+      });
+    }
+    if (!eu.marcador) {
+      const el = document.createElement("div");
+      el.className = "cm-veic";
+      el.style.setProperty("--cmv", eu.d.cor);
+      el.style.color = corTexto(eu.d.cor, "#fff");
+      el.innerHTML = `<span class="cm-veic-seta"></span><span class="cm-veic-disco">${SVG_AUTOCARRO}</span>`;
+      el.setAttribute("aria-label", `Autocarro da carreira ${eu.d.line}`);
+      eu.marcador = new maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat(ll)
+        .addTo(map);
+    } else eu.marcador.setLngLat(ll);
+    const el = eu.marcador.getElement();
+    const seta = el.querySelector(".cm-veic-seta");
+    const rumo = Number(v.bearing);
+    if (seta) {
+      seta.style.display = isFinite(rumo) ? "" : "none";
+      seta.style.transform = `rotate(${(rumo || 0) - map.getBearing()}deg)`;
+    }
+    el.classList.toggle("is-velho", Date.now() - Number(v.timestamp) > 120_000);
+  }
+
+  function limparMapaPercurso(eu) {
+    if (eu && eu.marcador) {
+      eu.marcador.remove();
+      eu.marcador = null;
+    }
+    if (!map) return;
+    try {
+      for (const id of [L_PARAGENS_P, L_SETAS, L_LINHA, L_CASING])
+        if (map.getLayer(id)) map.removeLayer(id);
+      for (const id of [SRC_PARAGENS_P, SRC_FORMA])
+        if (map.getSource(id)) map.removeSource(id);
+    } catch (_) {}
   }
 
   // ─── TEMPO REAL DA VIAGEM (TML) ────────────────────────────────────────
@@ -2068,7 +3119,6 @@
   // "|" codificados e os "[ ]" em claro, como o próprio exemplo da TML.
   const TML_ETA_BASE =
     "https://go.tmlmobilidade.pt/hub/api/v1/0XJC9/eta/by-trip/";
-  const PERCURSO_REFRESH_MS = 30_000;
 
   function urlEta(trip) {
     return (
@@ -2105,25 +3155,13 @@
     }
   }
 
-  // Enquanto o percurso está aberto, a previsão actualiza-se. Um pedido a cada
-  // 30 s, e nenhum com a app em segundo plano.
-  function agendarEta(eu) {
-    clearInterval(eu.timer);
-    eu.timer = setInterval(async () => {
-      if (percurso !== eu) return clearInterval(eu.timer);
-      if (typeof document !== "undefined" && document.hidden) return;
-      const eta = await carregarEta(eu.d.trip);
-      // Uma falha momentânea, ou a viagem a acabar, não apaga o que já se viu.
-      if (percurso !== eu || !eta || !eta.length) return;
-      eu.eta = eta;
-      desenharPercurso();
-    }, PERCURSO_REFRESH_MS);
-  }
-
-  // Fechar, voltar atrás, abrir outra paragem: o percurso sai, e o relógio dele.
+  // Fechar, voltar atrás, abrir outra paragem: o percurso sai, e o relógio
+  // dele, e o trajeto e o autocarro do mapa.
   function pararPercurso() {
     if (percurso && percurso.timer) clearInterval(percurso.timer);
+    limparMapaPercurso(percurso);
     percurso = null;
+    if (panel) delete panel.dataset.cmPercurso;
   }
 
   function fecharPercurso() {
@@ -2133,6 +3171,7 @@
     const titulo = panel && panel.querySelector("[data-cm-lista-titulo]");
     if (titulo) titulo.textContent = "Próximas Partidas";
     if (antes && antes !== panel.dataset.state) setState(antes);
+    else updateBackdropForState();
     irAoTopo();
     if (hub) hubDesenharLista();
     else renderArrivals();

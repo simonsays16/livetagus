@@ -5,7 +5,8 @@
  * v3 (2026-06): a renderização das partidas passou para o módulo PARTILHADO
  * window.Partidas (partidas.js) — o mesmo usado na página /estacao. Aqui ficam
  * apenas: gestão da sheet (#details-panel/#details-backdrop reaproveitados do
- * mapa-details), drag-to-close, e a ponte de clique no comboio:
+ * mapa-details), drag-to-close, e a ponte de clique no comboio (o comboio abre
+ * no MESMO painel, com um botão "Partidas" para voltar a esta estação):
  *   • Comboio AO VIVO  → abre o detalhe rico do mapa (MapaDetails) com o objeto
  *     completo (nós + geo) resolvido a partir da fonte de comboios do mapa.
  *   • Não-vivo (extra/programado/suprimido) → o Partidas trata (sheet própria
@@ -212,6 +213,22 @@
   }
 
   // ─── SHELL DO PAINEL ─────────────────────────────────────────────────
+  // A estação como o mapa-favoritos.js a conhece (a estrela).
+  function refFavorito(station) {
+    return {
+      op: "fertagus",
+      id: station.key,
+      name: station.name,
+      lat: station.lat,
+      lng: station.lng,
+    };
+  }
+  function favoritoHtml(station) {
+    return window.MapaFavoritos
+      ? window.MapaFavoritos.botaoHtml(refFavorito(station))
+      : "";
+  }
+
   function shellHtml(station) {
     return `
       <div class="lt-shell flex flex-col h-full">
@@ -225,6 +242,7 @@
             aria-label="Fechar">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
+          ${favoritoHtml(station)}
 
           <div class="flex items-center gap-2 mb-3" data-lts-linha>
             <img src="./assets/img/logos/fertagus.png" alt="MTS" class="w-5 h-5 object-contain" onerror="this.style.display='none'">
@@ -248,19 +266,30 @@
       </div>`;
   }
 
-  // Ao fechar o detalhe de um comboio aberto a partir daqui, volta-se a esta
-  // estação (com o mesmo filtro de hora), para se poderem ver vários
-  // comboios seguidos. Espera que o painel do comboio acabe de descer.
+  // O comboio aberto daqui ocupa o mesmo painel. O botão "Partidas" dele
+  // volta a esta estação (com o mesmo filtro de hora), para se poderem ver
+  // vários comboios seguidos. É chamado no mesmo instante em que o painel do
+  // comboio fecha: o painel não desce. O X fecha tudo.
   function voltarAEstacao() {
     const estacao = currentStation;
     const from = currentFrom;
     return function () {
-      setTimeout(() => {
-        if (isOpen() || (window.MapaDetails && window.MapaDetails.isOpen()))
-          return; // entretanto abriu-se outra coisa
-        open(estacao, from != null ? { fromTime: from } : undefined);
-      }, 380);
+      if (isOpen()) return; // entretanto abriu-se outra estação
+      open(estacao, from != null ? { fromTime: from } : undefined);
     };
+  }
+
+  // Troca a estação pelo comboio sem fechar o painel: o fecho e a abertura
+  // acontecem antes de o browser desenhar. No telemóvel abre expandido, a
+  // altura mais perto da da estação.
+  function abrirComboioAqui(train) {
+    const voltar = voltarAEstacao();
+    close({ silent: true });
+    window.MapaDetails.open(train, {
+      semFoco: true,
+      state: "expanded",
+      voltar,
+    });
   }
 
   // ─── CLIQUE NUM COMBOIO AO VIVO (caso 1) ─────────────────────────────
@@ -269,18 +298,13 @@
     const full = Array.isArray(src)
       ? src.find((t) => String(t.id) === String(dep.id))
       : null;
-    // Fecha este modal em silêncio (sem recenter). O painel abre SEM foco do
-    // percurso: o mapa continua na estação e, ao fechar, volta-se a ela.
-    const aoFechar = voltarAEstacao();
-    close({ silent: true });
-    setTimeout(() => {
-      if (full && window.MapaDetails) {
-        window.MapaDetails.open(full, { semFoco: true, onClose: aoFechar });
-      } else {
-        // Fallback: deep-link por hash (o mapa abre o comboio se existir).
-        window.location.href = `/mapa#${encodeURIComponent(dep.id)}`;
-      }
-    }, 180);
+    // O painel abre SEM foco do percurso: o mapa continua na estação.
+    if (full && window.MapaDetails) abrirComboioAqui(full);
+    else {
+      close({ silent: true });
+      // Fallback: deep-link por hash (o mapa abre o comboio se existir).
+      window.location.href = `/mapa#${encodeURIComponent(dep.id)}`;
+    }
   }
 
   // Comboio que está no mapa (ao vivo ou estimado): painel completo do mapa.
@@ -296,14 +320,8 @@
     if (!window.MapaDetails || !window.Partidas) return;
     const pedido = ++pedidoDetalhes;
     const train = await window.Partidas.loadTrain(dep);
-    if (pedido !== pedidoDetalhes || !currentStation) return;
-    const aoFechar = voltarAEstacao();
-    close({ silent: true });
-    setTimeout(
-      () =>
-        window.MapaDetails.open(train, { semFoco: true, onClose: aoFechar }),
-      180,
-    );
+    if (pedido !== pedidoDetalhes || !currentStation || !train) return;
+    abrirComboioAqui(train);
   }
 
   // ─── partidas.js A PEDIDO ─────────────────────────────────────────────
@@ -536,7 +554,8 @@
     detachDragHandlers();
 
     setTimeout(() => {
-      backdrop.classList.add("hidden");
+      // Se o painel já é de outro (o comboio aberto daqui), o fundo é dele.
+      if (panel.dataset.state === "closed") backdrop.classList.add("hidden");
       if (currentStation !== null && panel.dataset.state === "closed")
         panel.innerHTML = "";
     }, 320);

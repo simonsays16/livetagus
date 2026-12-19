@@ -263,6 +263,58 @@
     });
   }
 
+  // ─── CONTEXTO WEBGL PERDIDO (o "mapa preto") ─────────────────────────
+  // Com a app em segundo plano, o telemóvel pode tirar-lhe o contexto WebGL
+  // (memória da GPU). Ao voltar, o browser devolve-o e o MapLibre 4 refaz o
+  // pintor, mas não volta a mandar para a GPU os tiles, os ícones e as linhas
+  // que já tinha: o mapa ficava preto com os comboios (HTML) por cima, como
+  // se estivesse tudo bem. Reconstrói-se o estilo pelo mesmo caminho da
+  // troca de tema (as camadas próprias passam no transportar; os ícones e a
+  // vista 3D repõem-se sozinhos no "styledata"). Sem diff: com ele, o MapLibre
+  // via que o estilo era igual e não refazia nada.
+  let perdaGL = null; // a extensão que deixa pedir o contexto de volta
+
+  function reconstruirEstilo(motivo) {
+    if (!map) return;
+    const estilo = modo === "raster" ? estiloRaster() : ESTILOS[aplicado];
+    try {
+      map.setStyle(estilo, { transformStyle: transportar, diff: false });
+      console.warn("[MapaTema] estilo reconstruído (" + motivo + ")");
+    } catch (e) {
+      console.warn("[MapaTema] reconstrução falhou:", e && e.message);
+    }
+  }
+
+  function vigiarContexto() {
+    try {
+      const gl = map.painter && map.painter.context && map.painter.context.gl;
+      perdaGL = gl ? gl.getExtension("WEBGL_lose_context") : null;
+    } catch (_) {}
+    map.on("webglcontextrestored", () => {
+      reconstruirEstilo("contexto WebGL recuperado");
+    });
+    // Ao voltar à app: o canvas pode ter ficado com o tamanho de quando foi
+    // escondida, e um mapa parado não se redesenha sozinho. Se o contexto
+    // continuar perdido 2 s depois, pede-se de volta (alguns browsers só o
+    // devolvem quando alguém pede).
+    const aoVoltar = () => {
+      if (document.visibilityState !== "visible" || !map) return;
+      try {
+        map.resize();
+        map.triggerRepaint();
+      } catch (_) {}
+      setTimeout(() => {
+        const gl = map.painter && map.painter.context && map.painter.context.gl;
+        if (!gl || !gl.isContextLost() || !perdaGL) return;
+        try {
+          perdaGL.restoreContext();
+        } catch (_) {}
+      }, 2000);
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("pageshow", aoVoltar);
+  }
+
   // ─── ARRANQUE ────────────────────────────────────────────────────────
   function init(m) {
     map = m;
@@ -276,6 +328,7 @@
     // Se o tema mudou enquanto o mapa carregava.
     map.once("load", aplicar);
     observarTema();
+    vigiarContexto();
   }
 
   window.MapaRender.quandoMapa(init);
@@ -287,5 +340,12 @@
     refresh: aplicar,
     // Para testar o plano B na consola: MapaTema._raster()
     _raster: () => passarParaRaster("manual"),
+    // Para testar o mapa preto: MapaTema._perderContexto()
+    _perderContexto: () => {
+      if (!perdaGL) return false;
+      perdaGL.loseContext();
+      setTimeout(() => perdaGL.restoreContext(), 1000);
+      return true;
+    },
   };
 })();

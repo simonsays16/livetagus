@@ -83,6 +83,12 @@
     html.dark .lti-cred a:hover{color:#fff}
     .lti-avisos{display:flex;flex-direction:column;gap:.625rem}
     .lti-vazio{padding:2.5rem 0;text-align:center;font-size:11px;letter-spacing:.06em;color:#a1a1aa}
+    .lti-tour{width:100%;min-height:44px;border:1px solid #18181b;background:transparent;color:#18181b;
+      font:inherit;font-size:10px;font-weight:700;letter-spacing:.25em;text-transform:uppercase;cursor:pointer;
+      transition:background .15s,color .15s}
+    .lti-tour:hover{background:#18181b;color:#fff}
+    html.dark .lti-tour{border-color:#f4f4f5;color:#f4f4f5}
+    html.dark .lti-tour:hover{background:#f4f4f5;color:#18181b}
     @media (prefers-reduced-motion:reduce){.lti-dot.lti-pisca{animation:none}}`;
     document.head.appendChild(el);
   }
@@ -118,6 +124,9 @@
           <li><span class="lti-sw">${SETA}</span>Direção de movimento</li>
         </ul>
         <p class="lti-nota">A posição é estimada com base nos horários e dados em tempo real. Toque no comboio para ver o atraso exato. Aproxime o zoom para ver as carruagens, com a cor da lotação.</p>
+      </section>
+      <section class="lti-block">
+        <button type="button" class="lti-tour" data-lti-tour>Ver o tour do mapa</button>
       </section>
       <section class="lti-block">
         <h3 class="lti-sec">Créditos</h3>
@@ -330,6 +339,13 @@
     panel
       .querySelectorAll("[data-details-action='close']")
       .forEach((b) => b.addEventListener("click", () => close()));
+    // "Ver o tour do mapa" (mapa-tour.js, carregado a pedido).
+    panel.querySelectorAll("[data-lti-tour]").forEach((b) =>
+      b.addEventListener("click", () => {
+        close();
+        if (window.MapaTour) window.MapaTour.iniciar({ rever: true });
+      }),
+    );
 
     panel.style.transition = "";
     panel.style.transform = "";

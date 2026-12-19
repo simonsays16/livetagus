@@ -194,15 +194,6 @@ document.body.addEventListener("click", function (e) {
     case "dismiss-ip-popup":
       dismissIpDownPopup();
       break;
-    case "dismiss-alert":
-      AlertsManager.dismiss(
-        parseInt(el.dataset.alertIndex, 10),
-        el.dataset.alertId,
-      );
-      break;
-    case "play-sudoku":
-      sa_event("sudoku_started_alertbtn");
-      break;
     case "open-map":
       sa_event("open_map_train_card");
       break;

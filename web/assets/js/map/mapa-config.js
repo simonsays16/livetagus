@@ -427,5 +427,33 @@
       },
       acoes: ["open", "openEstacao"],
     });
+
+    // O tour do mapa (mapa-tour.js): convite na primeira visita, os passos e
+    // as dicas na primeira vez de cada função. Descarrega depois do portão do
+    // arranque enquanto houver alguma coisa por mostrar (completo = tour
+    // respondido e todas as dicas vistas); depois disso, só quando se pede
+    // ("Ver o tour do mapa" na legenda, ou /mapa?tour=1 do menu).
+    const TOUR_SRC = "/assets/js/map/mapa-tour.js";
+    const tour = () => carregar(TOUR_SRC, "MapaTour");
+    substituto("MapaTour", tour, {
+      consultas: { ativo: () => false, parar: nada },
+      acoes: ["iniciar"],
+    });
+    const precisaTour = () => {
+      if (/[?&]tour\b/.test(window.location.search)) return true;
+      try {
+        const e = JSON.parse(localStorage.getItem("lt_tour_mapa") || "null");
+        return !(e && e.completo);
+      } catch (_) {
+        return true;
+      }
+    };
+    const irTour = () => {
+      if (precisaTour()) tour().catch((e) => console.warn("[Mapa]", e.message));
+    };
+    const agendarTour = () =>
+      window.LTArranque ? window.LTArranque.depois(irTour) : irTour();
+    if (document.readyState === "complete") agendarTour();
+    else window.addEventListener("load", agendarTour, { once: true });
   }
 })();

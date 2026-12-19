@@ -309,7 +309,7 @@ function _patchCard(el, t, isPassed) {
 
 /**
  * Cria um elemento DOM para um item da sequência desejada.
- * Tipos suportados: "divider", "alerts", "card".
+ * Tipos suportados: "divider", "passed-btn", "card".
  */
 function _makeItem(item) {
   if (item.type === "divider") {
@@ -336,26 +336,6 @@ function _makeItem(item) {
     return el;
   }
 
-  if (item.type === "alerts") {
-    const html = AlertsManager.generateHTML(item.alerts);
-    if (!html) {
-      const el = document.createElement("div");
-      el.dataset.key = "__alerts__";
-      el.style.display = "none";
-      return el;
-    }
-    const tmp = document.createElement("div");
-    tmp.innerHTML = html;
-    const inner = tmp.firstElementChild;
-    if (inner) {
-      inner.dataset.key = "__alerts__";
-      return inner;
-    }
-    const el = document.createElement("div");
-    el.dataset.key = "__alerts__";
-    return el;
-  }
-
   // type === "card"
   return _makeCard(item.t, item.isPassed);
 }
@@ -363,25 +343,6 @@ function _makeItem(item) {
 /** Actualiza o conteúdo de um elemento existente. */
 function _updateItem(el, item) {
   if (item.type === "divider" || item.type === "passed-btn") return; // estáticos
-
-  if (item.type === "alerts") {
-    const html = AlertsManager.generateHTML(item.alerts);
-    if (!html) {
-      el.style.display = "none";
-      return;
-    }
-    el.removeAttribute("style");
-    const tmp = document.createElement("div");
-    tmp.innerHTML = html;
-    const inner = tmp.firstElementChild;
-    if (inner) {
-      el.className = inner.className;
-      el.id = inner.id || el.id;
-      el.innerHTML = inner.innerHTML;
-    }
-    _initAlertsPagination();
-    return;
-  }
 
   // type === "card"
   _patchCard(el, item.t, item.isPassed);
@@ -432,22 +393,6 @@ function _reconcile(container, desired) {
     }
     anchor = el;
   }
-}
-
-/** Inicializa scroll de paginação do slider de alertas. */
-function _initAlertsPagination() {
-  const slider = document.getElementById("alerts-slider");
-  const dots = document.querySelectorAll("#alerts-pagination div");
-  if (!slider || !dots.length) return;
-  slider.onscroll = () => {
-    const idx = Math.round(slider.scrollLeft / slider.offsetWidth);
-    dots.forEach((d, i) => {
-      d.className =
-        i === idx
-          ? "bg-blue-500 w-3 h-1.5 rounded-full transition-all duration-300"
-          : "bg-zinc-300 dark:bg-zinc-700 w-1.5 h-1.5 rounded-full transition-all duration-300";
-    });
-  };
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -685,7 +630,7 @@ window.loadData = async function (silent = false) {
       return;
     }
 
-    await updateAlertsSystem(data);
+    await updateMaintenanceMode();
 
     renderList(data);
 
@@ -1193,7 +1138,7 @@ window.renderList = function (list) {
   else loadMoreBtn.classList.add("hidden");
 
   // ── 4. Sequência desejada ──────────────────────────────────────────
-  // O divisor e os alertas fazem SEMPRE parte da sequência, na posição correcta.
+  // O divisor faz SEMPRE parte da sequência, na posição correcta.
   // O reconciliador garante que elementos já existentes não são movidos.
   // Os comboios que já passaram ficam escondidos por omissão: no lugar deles
   // entra um botão "Ver Comboios Anteriores" (window.showPassedTrains).
@@ -1209,8 +1154,6 @@ window.renderList = function (list) {
   visibleList.forEach((t, i) => {
     if (i === nextIdx) {
       desired.push({ key: "__divider__", type: "divider" });
-      // Inclui sempre o slot de alertas (mesmo vazio), para reservar a posição
-      desired.push({ key: "__alerts__", type: "alerts", alerts: activeAlerts });
     }
     if (hidePassed && jaPassou(t, i)) return;
     desired.push({
@@ -1230,12 +1173,12 @@ window.renderList = function (list) {
   _reconcile(container, desired);
 
   // ── 7. Scroll automático (só na primeira carga) ───────────────────
+  // Para o próximo comboio: o divisor "Próximo Comboio" fica no topo, com o
+  // cartão logo por baixo. O "Ver Comboios Anteriores" fica acima, a um
+  // scroll de distância.
   if (!window.hasScrolledNext && nextIdx !== -1) {
     setTimeout(() => {
-      const target =
-        document.querySelector("[data-key='__passed__']") ||
-        document.getElementById("alerts-dynamic-container") ||
-        document.querySelector("[data-key='__divider__']");
+      const target = document.querySelector("[data-key='__divider__']");
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
       window.hasScrolledNext = true;
     }, 800);

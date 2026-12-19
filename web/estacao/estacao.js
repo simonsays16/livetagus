@@ -21,7 +21,7 @@
   "use strict";
 
   // ═══ CONFIGURAÇÃO ═════════════════════════════════════════════════════
-  // Avisos: /v2/alerts (o mesmo payload do antigo /avisos), via window.LTApi.
+  // Avisos: a faixa do topo (avisos-linha.js), a mesma da página inicial.
   const PATH_LIGACOES = "/data/json/ligacoes_atualizado.json";
 
   // ═══ ESTAÇÕES ═════════════════════════════════════════════════════════
@@ -120,27 +120,12 @@
       .replace(/-+/g, "-")
       .replace(/^-|-$/g, "");
   }
-  function parseDatePT(str) {
-    if (!str || typeof str !== "string" || !str.includes("/")) return null;
-    const parts = str.trim().split(" ");
-    const [d, m, y] = parts[0].split("/");
-    const date = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
-    if (parts[1]) {
-      const [hh, mm] = parts[1].split(":");
-      date.setHours(parseInt(hh) || 0, parseInt(mm) || 0, 0, 0);
-    } else {
-      date.setHours(0, 0, 0, 0);
-    }
-    return date;
-  }
 
   // ═══ ESTADO ═══════════════════════════════════════════════════════════
   const state = {
     station: null,
     activeTab: "fertagus",
     ligacoesData: {},
-    avisos: [],
-    avisoIdx: 0,
     cmDropdownOpen: false,
     cmFetched: new Map(),
     partidasCtrl: null,
@@ -159,47 +144,6 @@
   async function loadLigacoes() {
     state.ligacoesData = (await loadJson(PATH_LIGACOES)) || {};
   }
-  async function loadAvisos() {
-    try {
-      if (!window.LTApi) return;
-      const res = await window.LTApi.get(window.LTApi.PATHS.alerts);
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data && data.mode) delete data.mode;
-      const all = Object.values(data || {});
-      const now = new Date();
-      now.setHours(0, 0, 0, 0);
-      const filtered = all.filter((a) => {
-        if (!a || (!a.nome && !a.mensagem)) return false;
-        if (a.datainicio && a.datainicio.trim()) {
-          const start = parseDatePT(a.datainicio);
-          if (start && now < start) return false;
-        }
-        if (a.datafim && a.datafim.trim()) {
-          const end = parseDatePT(a.datafim);
-          if (end && now > end) return false;
-        }
-        return true;
-      });
-      const rank = (t) => (t === "aviso" ? 0 : 1);
-      const numId = (v) => {
-        const n = Number(v);
-        return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY;
-      };
-      filtered.sort((a, b) => {
-        const r = rank(a.tipo) - rank(b.tipo);
-        if (r !== 0) return r;
-        const ai = numId(a.id);
-        const bi = numId(b.id);
-        if (ai !== bi) return ai - bi;
-        return String(a.id || "").localeCompare(String(b.id || ""));
-      });
-      state.avisos = filtered;
-    } catch (e) {
-      state.avisos = [];
-    }
-  }
-
   // ═══ RENDER: HEADER ═══════════════════════════════════════════════════
   // O nome da estação é também o seletor: um <select> nativo invisível por
   // cima do nome abre o seletor do sistema. O mesmo na barra compacta.
@@ -291,7 +235,11 @@
       pedido = 0;
       medirNav();
       const h1 = document.querySelector("#stn-header h1");
-      const on = !!h1 && h1.getBoundingClientRect().bottom <= navH;
+      // Com a faixa de avisos (avisos-linha.js), o nome esconde-se debaixo
+      // dela, que está colada ao menu.
+      const av = document.querySelector(".lt-av:not([hidden]) .lt-av-bar");
+      const tapa = navH + (av ? av.offsetHeight : 0);
+      const on = !!h1 && h1.getBoundingClientRect().bottom <= tapa;
       if (on === mini.classList.contains("on")) return;
       mini.classList.toggle("on", on);
       mini.setAttribute("aria-hidden", on ? "false" : "true");
@@ -373,12 +321,9 @@
     if (window.lucide) window.lucide.createIcons();
   }
 
-  // ═══ RENDER: FERTAGUS TAB (avisos + Partidas partilhado) ══════════════
+  // ═══ RENDER: FERTAGUS TAB (Partidas partilhado) ═══════════════════════
   function renderFertagusTab(container) {
-    container.innerHTML = `
-      <div id="stn-avisos">${renderAvisosBlock()}</div>
-      <div id="stn-departures"></div>`;
-    attachAvisoListeners(container);
+    container.innerHTML = `<div id="stn-departures"></div>`;
 
     const host = document.getElementById("stn-departures");
     if (state.partidasCtrl) {
@@ -457,152 +402,6 @@
     const train = await window.Partidas.loadTrain(dep);
     if (pedido !== pedidoDetalhes) return; // entretanto abriu-se outro
     painel.open(train);
-  }
-
-  // ═══ RENDER: AVISOS (SLIDER) ══════════════════════════════════════════
-  function renderAvisosBlock() {
-    const list = state.avisos || [];
-    if (list.length === 0) return "";
-    if (state.avisoIdx >= list.length || state.avisoIdx < 0) state.avisoIdx = 0;
-
-    const slides = list
-      .map((a) => {
-        const tipo = a.tipo === "aviso" ? "aviso" : "info";
-        const icon = a.icon || (tipo === "aviso" ? "alert-triangle" : "info");
-        const iconColor = tipo === "aviso" ? "text-amber-500" : "text-blue-500";
-        let link = "";
-        if (a.link && a.link !== "#" && a.link.trim()) {
-          link = `
-            <a href="${escapeHtml(a.link)}" target="_blank" rel="noopener" class="aviso-cta">
-              ${escapeHtml(a.textolink || "Ver")}
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-            </a>`;
-        }
-        return `
-          <div class="aviso-slide">
-            <div class="alert-card" data-type="${tipo}">
-              <i data-lucide="${escapeHtml(icon)}" class="w-4 h-4 shrink-0 mt-0.5 ${iconColor} stroke-[1.6]"></i>
-              <div class="min-w-0 flex-1">
-                <p class="text-[11px] font-bold uppercase tracking-wider leading-tight mb-1 text-zinc-900 dark:text-zinc-100">
-                  ${escapeHtml(a.nome || "")}
-                </p>
-                <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">${a.mensagem || ""}</p>
-                ${link}
-              </div>
-            </div>
-          </div>`;
-      })
-      .join("");
-
-    const dots = list
-      .map(
-        (_, i) =>
-          `<button class="aviso-dot${i === state.avisoIdx ? " active" : ""}" data-aviso-dot="${i}" aria-label="Aviso ${i + 1}"></button>`,
-      )
-      .join("");
-
-    const showNav = list.length > 1;
-    const navHtml = showNav
-      ? `
-        <div class="aviso-nav">
-          <div class="aviso-dots">${dots}</div>
-          <div class="aviso-arrows">
-            <span class="aviso-counter" data-aviso-counter>${state.avisoIdx + 1}/${list.length}</span>
-            <button class="aviso-arrow" data-aviso-prev aria-label="Aviso anterior">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
-            <button class="aviso-arrow" data-aviso-next aria-label="Próximo aviso">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-          </div>
-        </div>`
-      : "";
-
-    return `
-      <div class="aviso-slider fade-in">
-        <div class="aviso-track" data-aviso-track>
-          <div class="aviso-rail" data-aviso-rail style="transform:translateX(-${state.avisoIdx * 100}%)">
-            ${slides}
-          </div>
-        </div>
-        ${navHtml}
-      </div>`;
-  }
-
-  function attachAvisoListeners(container) {
-    const list = state.avisos || [];
-    if (list.length <= 1) return;
-    const rail = container.querySelector("[data-aviso-rail]");
-    const track = container.querySelector("[data-aviso-track]");
-    if (!rail || !track) return;
-
-    const updateUi = () => {
-      rail.style.transform = `translateX(-${state.avisoIdx * 100}%)`;
-      container
-        .querySelectorAll("[data-aviso-dot]")
-        .forEach((d) =>
-          d.classList.toggle(
-            "active",
-            Number(d.dataset.avisoDot) === state.avisoIdx,
-          ),
-        );
-      const counter = container.querySelector("[data-aviso-counter]");
-      if (counter) counter.textContent = `${state.avisoIdx + 1}/${list.length}`;
-    };
-    const go = (i) => {
-      const n = list.length;
-      state.avisoIdx = ((i % n) + n) % n;
-      updateUi();
-    };
-
-    const prevBtn = container.querySelector("[data-aviso-prev]");
-    const nextBtn = container.querySelector("[data-aviso-next]");
-    if (prevBtn)
-      prevBtn.addEventListener("click", () => go(state.avisoIdx - 1));
-    if (nextBtn)
-      nextBtn.addEventListener("click", () => go(state.avisoIdx + 1));
-    container
-      .querySelectorAll("[data-aviso-dot]")
-      .forEach((d) =>
-        d.addEventListener("click", () => go(Number(d.dataset.avisoDot))),
-      );
-
-    let startX = null,
-      startY = null,
-      swiping = false;
-    track.addEventListener(
-      "touchstart",
-      (e) => {
-        if (e.touches.length !== 1) return;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-        swiping = true;
-      },
-      { passive: true },
-    );
-    track.addEventListener(
-      "touchmove",
-      (e) => {
-        if (!swiping || startX == null) return;
-        const dx = e.touches[0].clientX - startX;
-        const dy = e.touches[0].clientY - startY;
-        if (Math.abs(dy) > Math.abs(dx)) swiping = false;
-      },
-      { passive: true },
-    );
-    track.addEventListener(
-      "touchend",
-      (e) => {
-        if (!swiping || startX == null) return;
-        const dx = (e.changedTouches[0]?.clientX ?? startX) - startX;
-        swiping = false;
-        startX = null;
-        startY = null;
-        if (Math.abs(dx) < 40) return;
-        go(dx < 0 ? state.avisoIdx + 1 : state.avisoIdx - 1);
-      },
-      { passive: true },
-    );
   }
 
   // ═══ RENDER: LIGAÇÕES TAB ═════════════════════════════════════════════
@@ -1022,8 +821,8 @@
     renderHeader();
     renderTabs();
 
-    // Avisos + ligações em paralelo; só depois render (1 mount do Partidas).
-    await Promise.all([loadLigacoes(), loadAvisos()]);
+    // Ligações primeiro; só depois render (1 mount do Partidas).
+    await loadLigacoes();
     renderContent();
 
     attachNetworkListeners();

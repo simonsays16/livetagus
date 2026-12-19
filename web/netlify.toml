@@ -134,6 +134,21 @@
   to = "/app"
   status = 301
 
+# A página Paragens foi removida: as paragens e estações guardam-se agora com
+# a estrela, no mapa, e as opções estão nas Definições (separador Mapa).
+# force = true para valer já, mesmo antes de o paragens.html ser apagado.
+[[redirects]]
+  from = "/paragens"
+  to = "/mapa"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/paragens.html"
+  to = "/mapa"
+  status = 301
+  force = true
+
 # Regra 404
 [[redirects]]
   from = "/*"

@@ -36,6 +36,7 @@
  *   rename(id, nome), setHidden(id, linhas), details(), detail(id),
  *   sync({ force, ids }), asLigacao(id), limparId(s), limparChegadas(arr)
  *   (limparChegadas não mexe no trip_id, que a TML precisa com o código)
+ *   catalogo() → { stops, lines } (Maps da API) · detalheDaApi(id, s, lines)
  */
 
 (function () {
@@ -57,7 +58,9 @@
   // ("[YA15B]3521", "[YA15B]3521_1_1"). O id verdadeiro é o que fica sem ele.
   function limparId(v) {
     if (v == null) return v;
-    return String(v).replace(/\[[^\]]*\]/g, "").trim();
+    return String(v)
+      .replace(/\[[^\]]*\]/g, "")
+      .trim();
   }
   // O trip_id fica como vem: o ETA da TML (go.tmlmobilidade.pt) precisa do
   // código entre parênteses. Os originais dos outros ficam em b._raw.
@@ -93,7 +96,10 @@
           id,
           name: String(s.name || `Paragem ${id}`),
           addedAt: s.addedAt || Date.now(),
-          availableLines: (Array.isArray(s.availableLines) ? s.availableLines : [])
+          availableLines: (Array.isArray(s.availableLines)
+            ? s.availableLines
+            : []
+          )
             .map((l) => limparId(l))
             .filter(Boolean),
           hiddenLines: (Array.isArray(s.hiddenLines) ? s.hiddenLines : [])
@@ -370,7 +376,9 @@
       id,
       name: String((p && p.name) || `Paragem ${id}`),
       addedAt: Date.now(),
-      availableLines: ((p && p.lines) || []).map((l) => limparId(l)).filter(Boolean),
+      availableLines: ((p && p.lines) || [])
+        .map((l) => limparId(l))
+        .filter(Boolean),
       hiddenLines: [],
     });
     if (!gravarLista(lista)) return { ok: false, motivo: "armazenamento" };
@@ -395,7 +403,8 @@
 
   function move(de, para) {
     const lista = lerLista();
-    if (de < 0 || para < 0 || de >= lista.length || para >= lista.length) return;
+    if (de < 0 || para < 0 || de >= lista.length || para >= lista.length)
+      return;
     const [x] = lista.splice(de, 1);
     lista.splice(para, 0, x);
     gravarLista(lista);
@@ -458,6 +467,10 @@
   window.LTParagens = {
     MAX,
     EVENTO,
+    // Para o mapa (mapa-cm.js, "Todas" e "Perto de mim" no olho): o mesmo
+    // download de /stops + /lines que o sync usa, e a forma de cada paragem.
+    catalogo: baixarCatalogo,
+    detalheDaApi: montarDetalhe,
     list: lerLista,
     has: (id) => lerLista().some((s) => s.id === String(id)),
     add,

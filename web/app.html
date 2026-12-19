@@ -317,6 +317,10 @@
   >
     <div id="global-nav"></div>
 
+    <!-- Avisos (avisos-linha.js): todos, sempre encolhidos. A altura da faixa
+         vai para --av-h, que afasta o <main> do menu. -->
+    <section id="avisos" hidden data-av-todos data-av-modo="mini"></section>
+
     <!-- Background Ambient Light -->
     <div
       id="ambient-light"
@@ -326,7 +330,7 @@
     <!-- Main Container -->
     <main
       class="fixed inset-x-0 bottom-0 z-10 w-full max-w-md mx-auto flex flex-col overflow-hidden"
-      style="top: 70px"
+      style="top: calc(var(--nav-h, 70px) + var(--av-h, 0px))"
       role="main"
     >
       <!-- Compact Header Area -->
@@ -648,6 +652,7 @@
 
     <!-- Scripts da App -->
     <script src="/assets/js/shared/api-v2.js" defer></script>
+    <script src="/assets/js/shared/avisos-linha.js" defer></script>
     <script src="/assets/js/app/app-config.js" defer></script>
     <script src="/assets/js/shared/planear-searchbar.js" defer></script>
     <script src="/assets/js/app/app-occupancy.js" defer></script>

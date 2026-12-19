@@ -38,7 +38,15 @@
     const TOGGLEABLE = ["ml", "mts"]; // cm e fertagus ficam sempre
     const DEFAULT = ["ml", "mts"];
     const LABELS = { ml: "Metro de Lisboa", mts: "Metro Sul (Almada)" };
-    const DOTS = { ml: "#e2231a", mts: "#6cc24a" };
+    // Cores dos logótipos (o MTS com o azul-escuro, longe do da LiveTagus).
+    const DOTS = { ml: "#e2231a", mts: "#15397F" };
+    // Logótipos no menu (a cor fica para quem não tiver logótipo).
+    const LOGOS = {
+      fertagus: "/assets/img/logos/fertagus.png",
+      ml: "/assets/img/logos/metro.png",
+      mts: "/assets/img/logos/mts.png",
+      cp: "/assets/img/logos/cp.png",
+    };
 
     const listeners = [];
     let visible = load();
@@ -148,18 +156,43 @@
       notify();
     }
 
+    // Secções de outros módulos no fim do menu (mapa-cm.js: que paragens da
+    // Carris aparecem). Sobrevivem ao rebuildMenu.
+    const secoes = [];
+    function secao(el) {
+      if (!el || secoes.includes(el)) return;
+      secoes.push(el);
+      pendurarSecoes();
+    }
+    function pendurarSecoes() {
+      const host = menuEl && menuEl.querySelector("[data-eye-secoes]");
+      if (host) secoes.forEach((el) => host.appendChild(el));
+    }
+    function menuHtml() {
+      return `
+        <div class="lt-eye-grab" aria-hidden="true"></div>
+        <div class="lt-eye-head" data-eye-drag>
+          <p class="lt-eye-title">Mostrar no mapa</p>
+          <button type="button" class="lt-eye-x" data-eye-fechar aria-label="Fechar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <p class="lt-eye-intro">Os outros operadores ajudam-te a chegar à Fertagus e a seguir viagem depois dela.</p>
+        <p class="lt-eye-grupo">Comboio e metro</p>
+        <div class="lt-eye-row is-fixa">
+          <span class="lt-eye-logo"><img src="${LOGOS.fertagus}" alt=""></span>
+          <span class="lt-eye-label">Fertagus</span>
+          <span class="lt-eye-fixo">Sempre</span>
+        </div>
+        ${TOGGLEABLE.map(rowHtml).join("")}
+        <div data-eye-secoes></div>`;
+    }
+
     function rebuildMenu() {
       if (!menuEl) return;
-      menuEl.innerHTML = `
-        <p class="lt-eye-title">Mostrar no mapa</p>
-        ${TOGGLEABLE.map(rowHtml).join("")}
-        <p class="lt-eye-foot">Fertagus e Carris sempre visíveis.</p>`;
-      menuEl.querySelectorAll("[data-view-group]").forEach((row) => {
-        row.addEventListener("click", (e) => {
-          e.stopPropagation();
-          toggle(row.getAttribute("data-view-group"));
-        });
-      });
+      menuEl.innerHTML = menuHtml();
+      pendurarSecoes();
+      // Os cliques das linhas são tratados no próprio menu (buildUI).
       if (window.lucide) window.lucide.createIcons();
     }
     function onChange(fn) {
@@ -172,6 +205,7 @@
 
     // ── UI: botão + menu ──────────────────────────────────────────────
     let menuEl = null;
+    let controlo = null; // { abrirMenu, aberto }, depois do buildUI
     function injectStyles() {
       if (document.getElementById("lt-mapview-styles")) return;
       const css = `
@@ -199,32 +233,104 @@
         .lt-eye-btn:active { transform: scale(.94); }
         .lt-eye-btn svg { width: 1.05rem; height: 1.05rem; }
 
+        /* Swiss, como as Definições: fundo liso, cantos retos, régua de 2 px
+           no topo e em cada grupo, interruptores quadrados (azul = ligado),
+           texto em 14/16/20 em caixa normal. Sem vidro nem sombras. */
         .lt-eye-menu {
-          position: fixed; right: .75rem; z-index: 16; width: 14rem;
-          border: 1px solid rgb(228 228 231); background: rgba(255,255,255,.97);
-          -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-          border-radius: .75rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,.15);
-          padding: .75rem;
+          --sw-bg: #fff; --sw-ink: #09090b; --sw-mute: #71717a;
+          --sw-line: #e4e4e7; --sw-accent: #2563eb;
+          /* À esquerda da pilha de botões (42 px + 8 px), para não os tapar. */
+          position: fixed; right: calc(.75rem + 50px); z-index: 16; width: 20rem;
+          box-sizing: border-box; background: var(--sw-bg); color: var(--sw-ink);
+          border: 1px solid var(--sw-ink); border-top-width: 2px;
+          padding: 4px 16px 16px;
+          /* Com as secções de outros módulos pode passar do ecrã. */
+          max-height: calc(100dvh - 10rem); overflow-y: auto; overscroll-behavior: contain;
         }
-        html.dark .lt-eye-menu { border-color: rgb(39 39 42); background: rgba(9,9,11,.97); }
+        html.dark .lt-eye-menu {
+          --sw-bg: #09090b; --sw-ink: #fafafa; --sw-mute: #a1a1aa;
+          --sw-line: rgba(255,255,255,.12); --sw-accent: #3b82f6;
+        }
+        .lt-eye-menu :focus-visible { outline: 2px solid var(--sw-accent); outline-offset: 2px; }
         /* Sem o top do MapaPerto.layout(), o menu cai por baixo do botão. */
         .lt-eye-menu:not([style*="top"]) { top: calc(env(safe-area-inset-top, 0px) + 8.25rem); }
         .lt-eye-menu.lt-hidden { display: none; }
-        .lt-eye-title { font-size: 9px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #71717a; margin: 0 0 .5rem .25rem; }
-        .lt-eye-row {
-          display: flex; align-items: center; gap: .6rem; width: 100%;
-          padding: .5rem; border: none; background: transparent; cursor: pointer;
-          border-radius: .25rem; color: inherit;
+        .lt-eye-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-right: -12px; }
+        .lt-eye-title { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.02em; color: var(--sw-ink); }
+        .lt-eye-x {
+          display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+          width: 44px; height: 44px; border: 0; padding: 0; background: none; cursor: pointer;
+          color: var(--sw-ink);
         }
-        .lt-eye-row:hover { background: rgba(0,0,0,.04); }
-        html.dark .lt-eye-row:hover { background: rgba(255,255,255,.06); }
-        .lt-eye-dot { width: .6rem; height: .6rem; border-radius: 9999px; flex-shrink: 0; }
-        .lt-eye-label { flex: 1; text-align: left; font-size: 12px; font-weight: 600; color: #27272a; }
-        html.dark .lt-eye-label { color: #e4e4e7; }
-        .lt-eye-row:not(.lt-on) .lt-eye-label { color: #a1a1aa; }
-        .lt-eye-check { width: 1rem; height: 1rem; color: #10b981; opacity: 0; transition: opacity .15s; }
-        .lt-eye-row.lt-on .lt-eye-check { opacity: 1; }
-        .lt-eye-foot { margin: .5rem .25rem 0; font-size: 9px; letter-spacing: .04em; color: #a1a1aa; }
+        .lt-eye-x:hover { color: var(--sw-accent); }
+        .lt-eye-x svg { width: 20px; height: 20px; }
+        .lt-eye-intro { margin: 0 0 4px; font-size: 14px; line-height: 1.45; color: var(--sw-mute); }
+        .lt-eye-grupo {
+          margin: 16px 0 0; padding-top: 8px; border-top: 2px solid var(--sw-ink);
+          font-size: 16px; font-weight: 650; letter-spacing: -.01em; color: var(--sw-ink);
+        }
+        .lt-eye-row {
+          display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
+          padding: 8px 0; border: 0; border-bottom: 1px solid var(--sw-line);
+          background: transparent; cursor: pointer; color: inherit; font: inherit; text-align: left;
+        }
+        .lt-eye-row.is-fixa { cursor: default; }
+        .lt-eye-logo {
+          width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; background: #fff;
+          border: 1px solid var(--sw-line); display: inline-flex; align-items: center; justify-content: center;
+        }
+        .lt-eye-logo img { width: 18px; height: 18px; object-fit: contain; display: block; }
+        .lt-eye-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+        .lt-eye-label {
+          flex: 1; min-width: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em;
+          line-height: 1.3; color: var(--sw-ink); transition: color .15s;
+        }
+        .lt-eye-row:not(.is-fixa):hover .lt-eye-label { color: var(--sw-accent); }
+        .lt-eye-fixo { flex-shrink: 0; font-size: 14px; font-weight: 600; color: var(--sw-mute); }
+        /* Interruptor quadrado, o mesmo das Definições. */
+        .lt-eye-sw {
+          position: relative; flex-shrink: 0; width: 46px; height: 26px; box-sizing: border-box;
+          border: 1.5px solid var(--sw-ink); background: transparent;
+          transition: background .2s ease, border-color .2s ease;
+        }
+        .lt-eye-sw::after {
+          content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px;
+          background: var(--sw-ink); transition: transform .2s ease, background .2s ease;
+        }
+        .lt-eye-row.lt-on .lt-eye-sw { background: var(--sw-accent); border-color: var(--sw-accent); }
+        .lt-eye-row.lt-on .lt-eye-sw::after { transform: translateX(20px); background: #fff; }
+        .lt-eye-foot { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--sw-mute); }
+        .lt-eye-grab, .lt-eye-bd { display: none; }
+
+        /* Telemóvel: bottom sheet, com fundo escuro por trás, pega para
+           arrastar e X. Por cima dos painéis do mapa (z 30), como o Perto
+           de mim. */
+        @media (max-width: 767.98px) {
+          .lt-eye-bd {
+            display: block; position: fixed; inset: 0; z-index: 35;
+            background: rgba(0,0,0,0); pointer-events: none;
+            transition: background .3s ease;
+          }
+          .lt-eye-bd.lt-open { background: rgba(0,0,0,.4); pointer-events: auto; }
+          .lt-eye-menu, .lt-eye-menu:not([style*="top"]) {
+            top: auto !important; left: 0; right: 0; bottom: 0; width: auto; z-index: 36;
+            max-height: min(85dvh, 680px);
+            border: 0; border-top: 2px solid var(--sw-ink);
+            padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+            transform: translateY(0); visibility: visible;
+            transition: transform .36s cubic-bezier(.22,.61,.36,1);
+          }
+          .lt-eye-menu.lt-hidden {
+            display: block; transform: translateY(105%); visibility: hidden;
+            transition: transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s;
+          }
+          .lt-eye-menu.lt-drag { transition: none; }
+          .lt-eye-grab { display: block; width: 32px; height: 3px; background: var(--sw-line); margin: 9px auto 4px; }
+          .lt-eye-head { touch-action: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .lt-eye-menu, .lt-eye-menu.lt-hidden, .lt-eye-bd, .lt-eye-sw, .lt-eye-sw::after { transition: none; }
+        }
       `;
       const s = document.createElement("style");
       s.id = "lt-mapview-styles";
@@ -233,11 +339,14 @@
     }
 
     function rowHtml(group) {
+      const marca = LOGOS[group]
+        ? `<span class="lt-eye-logo"><img src="${LOGOS[group]}" alt=""></span>`
+        : `<span class="lt-eye-dot" style="background:${DOTS[group]}"></span>`;
       return `
-        <button class="lt-eye-row" data-view-group="${group}">
-          <span class="lt-eye-dot" style="background:${DOTS[group]}"></span>
+        <button type="button" class="lt-eye-row" role="switch" aria-checked="false" data-view-group="${group}">
+          ${marca}
           <span class="lt-eye-label">${LABELS[group]}</span>
-          <i data-lucide="check" class="lt-eye-check"></i>
+          <span class="lt-eye-sw" aria-hidden="true"></span>
         </button>`;
     }
 
@@ -259,38 +368,107 @@
       menuEl = document.createElement("div");
       menuEl.className = "lt-eye-menu lt-hidden";
       menuEl.id = "mapview-menu";
-      menuEl.innerHTML = `
-        <p class="lt-eye-title">Mostrar no mapa</p>
-        ${TOGGLEABLE.map(rowHtml).join("")}
-        <p class="lt-eye-foot">Fertagus e Carris sempre visíveis.</p>`;
+      menuEl.innerHTML = menuHtml();
+      pendurarSecoes();
+
+      // Fundo escuro do bottom sheet (só no telemóvel; o CSS esconde-o no
+      // computador, onde o menu continua a cair por baixo do botão).
+      const bd = document.createElement("div");
+      bd.className = "lt-eye-bd";
+      bd.setAttribute("aria-hidden", "true");
 
       host.appendChild(btn);
+      host.appendChild(bd);
       host.appendChild(menuEl);
       // Entra na pilha de botões flutuantes; o MapaPerto decide as posições.
       if (window.MapaPerto && window.MapaPerto.layout)
         window.MapaPerto.layout();
+
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-controls", "mapview-menu");
+      menuEl.setAttribute("role", "dialog");
+      menuEl.setAttribute("aria-label", "Mostrar no mapa");
+      function abrirMenu(v) {
+        // Um painel de cada vez: o Perto de mim e a pesquisa fecham-se, e
+        // os painéis do mapa também (mapa-perto.js).
+        if (v && !aberto())
+          window.dispatchEvent(
+            new CustomEvent("lt:painel", { detail: "olho" }),
+          );
+        menuEl.classList.toggle("lt-hidden", !v);
+        bd.classList.toggle("lt-open", v);
+        btn.setAttribute("aria-expanded", v ? "true" : "false");
+        menuEl.style.transform = "";
+      }
+      const aberto = () => !menuEl.classList.contains("lt-hidden");
 
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         // Reposiciona antes de mostrar: o header pode ter mudado de altura.
         if (window.MapaPerto && window.MapaPerto.layout)
           window.MapaPerto.layout();
-        menuEl.classList.toggle("lt-hidden");
+        abrirMenu(!aberto());
       });
-      menuEl.querySelectorAll("[data-view-group]").forEach((row) => {
-        row.addEventListener("click", (e) => {
+      menuEl.addEventListener("click", (e) => {
+        const row = e.target.closest("[data-view-group]");
+        if (row) {
           e.stopPropagation();
           toggle(row.getAttribute("data-view-group"));
-        });
+          return;
+        }
+        if (e.target.closest("[data-eye-fechar]")) {
+          e.stopPropagation();
+          abrirMenu(false);
+        }
       });
       document.addEventListener("click", (e) => {
-        if (menuEl.classList.contains("lt-hidden")) return;
+        if (!aberto()) return;
         if (e.target === btn || btn.contains(e.target)) return;
-        if (!menuEl.contains(e.target)) menuEl.classList.add("lt-hidden");
+        if (!menuEl.contains(e.target)) abrirMenu(false);
       });
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") menuEl.classList.add("lt-hidden");
+        if (e.key === "Escape" && aberto()) abrirMenu(false);
       });
+      window.addEventListener("lt:painel", (e) => {
+        if (e.detail !== "olho" && aberto()) abrirMenu(false);
+      });
+      // Um painel do mapa a abrir (estação, comboio, paragem…) fecha o menu.
+      const dp = document.getElementById("details-panel");
+      if (dp && window.MutationObserver)
+        new MutationObserver(() => {
+          const st = dp.getAttribute("data-state");
+          if (aberto() && st && st !== "closed") abrirMenu(false);
+        }).observe(dp, { attributes: true, attributeFilter: ["data-state"] });
+      controlo = { abrirMenu, aberto };
+
+      // Arrastar para baixo pela pega/cabeçalho fecha (telemóvel).
+      let y0 = null;
+      let dy = 0;
+      menuEl.addEventListener("pointerdown", (e) => {
+        if (window.innerWidth >= 768) return;
+        if (!e.target.closest("[data-eye-drag], .lt-eye-grab")) return;
+        if (e.target.closest("[data-eye-fechar]")) return;
+        y0 = e.clientY;
+        dy = 0;
+        menuEl.classList.add("lt-drag");
+        try {
+          menuEl.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      });
+      menuEl.addEventListener("pointermove", (e) => {
+        if (y0 == null) return;
+        dy = Math.max(0, e.clientY - y0);
+        menuEl.style.transform = `translateY(${dy}px)`;
+      });
+      const largar = () => {
+        if (y0 == null) return;
+        y0 = null;
+        menuEl.classList.remove("lt-drag");
+        if (dy > 80) abrirMenu(false);
+        else menuEl.style.transform = "";
+      };
+      menuEl.addEventListener("pointerup", largar);
+      menuEl.addEventListener("pointercancel", largar);
 
       syncMenu();
       if (window.lucide) window.lucide.createIcons();
@@ -301,6 +479,7 @@
       menuEl.querySelectorAll("[data-view-group]").forEach((row) => {
         const g = row.getAttribute("data-view-group");
         row.classList.toggle("lt-on", visible.has(g));
+        row.setAttribute("aria-checked", visible.has(g) ? "true" : "false");
       });
     }
 
@@ -318,8 +497,13 @@
       toggle,
       onChange,
       register,
+      secao,
       groups: () => TOGGLEABLE.slice(),
       KEY,
+      // O menu "Mostrar no mapa" (o tour aponta para ele).
+      abrir: () => controlo && controlo.abrirMenu(true),
+      fechar: () => controlo && controlo.abrirMenu(false),
+      aberto: () => !!(controlo && controlo.aberto()),
     };
     return window.MapaView;
   }

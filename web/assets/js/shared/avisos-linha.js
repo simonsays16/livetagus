@@ -7,12 +7,22 @@
  *
  * Pede o /v2/alerts (o mesmo do mapa e da app) e mostra os avisos e as
  * informações com "pf" no id (a chave no JSON, ex. "pf12"): avisos primeiro,
- * a laranja; informações depois, a azul. Sem nenhum, não aparece nada.
+ * a laranja; informações depois, a azul. Sem nenhum, não aparece nada. Os
+ * que têm datainicio/datafim só aparecem nesses dias.
  * Atualiza de 90 em 90 s com a página à vista.
+ *
+ * Opções, na <section id="avisos"> da página:
+ * - data-av-todos       todos os avisos, não só os da linha ("pf");
+ * - data-av-modo="mini" sempre encolhida (seta, ícone e título), sem crescer
+ *                       nem encolher com o scroll. A altura dela fica em
+ *                       --av-h (no <html>; 0px sem avisos), para a página
+ *                       afastar o que está fixo por baixo.
+ *   (app e páginas das estações)
  *
  * A faixa:
  * - fica fixa, colada por baixo do menu (a altura do menu vai para --nav-h);
- * - um aviso de cada vez: desliza-se para o lado ou usa-se ‹ ›;
+ * - um aviso de cada vez: desliza-se para o lado ou usa-se ‹ › (a ‹ na ponta,
+ *   antes do ícone);
  * - título e duas linhas de texto; com o scroll encolhe para ícone e
  *   título; em ecrãs até 360 px só o título;
  * - tocar num aviso abre um bottom sheet com o texto todo e o link.
@@ -49,6 +59,7 @@
 .lt-av,.lt-av-sheet{--av-bg:var(--bg,#fff);--av-fg:var(--fg,#0a0a0a);--av-soft:var(--soft,#3f3f46);--av-faint:var(--faint,#71717a);--av-accent:var(--accent,#2563eb)}
 html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--fg,#fafafa);--av-soft:var(--soft,#b4b4bb);--av-faint:var(--faint,#8b8b94);--av-accent:var(--accent,#3b82f6)}
 .lt-av{margin-top:${NAV}}
+html.lt-av-on #global-nav header{border-bottom-color:transparent}
 .lt-av-bar{position:fixed;left:0;right:0;top:${NAV};z-index:30;background:#f59e0b;color:#0a0a0a;font-family:"Inter",sans-serif;transition:background-color .3s}
 .lt-av-bar[data-tipo="info"]{background:var(--av-accent);color:#fff}
 .lt-av-in{display:flex;align-items:center;gap:10px;max-width:1280px;margin:0 auto;padding:14px 20px;transition:padding .25s}
@@ -69,6 +80,8 @@ html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--
 .lt-av-bar.compacto .lt-av-ic svg{width:18px;height:18px}
 .lt-av-bar.compacto .lt-av-t{font-size:15px;-webkit-line-clamp:1}
 .lt-av-bar.compacto .lt-av-p,.lt-av-bar.compacto .lt-av-seta{display:none}
+.lt-av-bar.mini .lt-av-seta:not([hidden]){display:grid;width:26px;height:26px;border-width:1.25px}
+.lt-av-bar.mini .lt-av-seta svg{width:14px;height:14px}
 @media (max-width:360px){.lt-av-p{display:none}.lt-av-seta{width:28px;height:28px}}
 .lt-av-sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;font-family:"Inter",sans-serif}
 .lt-av-sheet[hidden]{display:none}
@@ -92,12 +105,28 @@ html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--
 `;
 
   let box, bar, lista, icone, ant, seg;
+  let mini = false; // data-av-modo="mini"
+  let todos = false; // data-av-todos
   let atuais = []; // avisos mostrados, pela ordem da faixa
   let indice = 0; // o que está à vista
 
   // Linha da Fertagus: "pf" no id. O número a seguir não interessa.
   const eDaLinha = (id) => /pf/i.test(id);
   const tipo = (a) => (a.tipo === "aviso" ? "aviso" : "info");
+
+  // "dd/mm/aaaa" (com ou sem hora, que não conta) → meia-noite desse dia.
+  function diaPT(s) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || "").trim());
+    return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+  }
+  // Como a app e a página da estação faziam: fora dos dias, não aparece.
+  function emVigor(a) {
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const ini = diaPT(a.datainicio);
+    const fim = diaPT(a.datafim);
+    return !(ini && hoje < ini) && !(fim && hoje > fim);
+  }
   const titulo = (a) =>
     a.nome || (tipo(a) === "aviso" ? "Aviso" : "Informação");
 
@@ -135,13 +164,17 @@ html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--
     }
     box.classList.add("lt-av");
     box.hidden = true;
+    mini = box.dataset.avModo === "mini";
+    todos = box.hasAttribute("data-av-todos");
     box.setAttribute("aria-label", "Avisos");
     box.innerHTML =
-      '<div class="lt-av-bar"><div class="lt-av-in">' +
-      '<span class="lt-av-ic"></span>' +
+      '<div class="lt-av-bar' +
+      (mini ? " compacto mini" : "") +
+      '"><div class="lt-av-in">' +
       '<button class="lt-av-seta" type="button" data-ant aria-label="Aviso anterior" hidden>' +
       SVG.ant +
       "</button>" +
+      '<span class="lt-av-ic"></span>' +
       '<ul class="lt-av-ls" aria-live="polite"></ul>' +
       '<button class="lt-av-seta" type="button" data-seg aria-label="Aviso seguinte" hidden>' +
       SVG.seg +
@@ -165,7 +198,13 @@ html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--
       for (const k in data) {
         if (k === "mode") continue;
         const v = data[k];
-        if (v && typeof v === "object" && (v.nome || v.mensagem) && eDaLinha(k))
+        if (
+          v &&
+          typeof v === "object" &&
+          (v.nome || v.mensagem) &&
+          (todos || eDaLinha(k)) &&
+          emVigor(v)
+        )
           out.push(v);
       }
       out.sort(
@@ -266,8 +305,15 @@ html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--
       );
   }
 
-  // A secção guarda o lugar da faixa aberta (medida sem o .compacto).
+  // A secção guarda o lugar da faixa aberta (medida sem o .compacto). No
+  // modo mini a faixa é sempre a encolhida, e a altura vai para --av-h.
   function reservarLugar() {
+    if (mini) {
+      const h = box.hidden ? 0 : bar.offsetHeight;
+      if (!box.hidden) box.style.height = h + "px";
+      document.documentElement.style.setProperty("--av-h", h + "px");
+      return;
+    }
     if (box.hidden) return;
     const c = bar.classList.contains("compacto");
     if (c) bar.classList.remove("compacto");
@@ -276,6 +322,7 @@ html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--
   }
 
   function compactar() {
+    if (mini) return;
     bar.classList.toggle("compacto", window.scrollY > COMPACTO_Y);
   }
 
@@ -316,7 +363,11 @@ html.dark .lt-av,html.dark .lt-av-sheet{--av-bg:var(--bg,#09090b);--av-fg:var(--
     ant.hidden = !varios;
     seg.hidden = !varios;
     box.hidden = avisos.length === 0;
+    // Com a faixa à vista, o menu perde a régua de baixo: a régua clara
+    // entre os dois parecia um espaço a separá-los.
+    document.documentElement.classList.toggle("lt-av-on", !box.hidden);
     if (box.hidden) {
+      reservarLugar(); // no modo mini, --av-h volta a 0
       fechar();
       return;
     }

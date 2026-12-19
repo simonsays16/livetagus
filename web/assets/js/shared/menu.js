@@ -251,8 +251,6 @@ function injectNavigation() {
                             <a href="/sobre" class="menu-link ltm-small" data-page="sobre">Sobre</a>
                             <span class="ltm-sep" aria-hidden="true">·</span>
                             <a href="/sudoku" class="menu-link ltm-small" data-page="sudoku">Sudoku</a>
-                            <span class="ltm-sep" aria-hidden="true">·</span>
-                            <a href="/paragens" class="menu-link ltm-small" data-page="paragens">Paragens</a>
                             <span class="ltm-sep" aria-hidden="true" data-lt-install-sep hidden>·</span>
                             <!-- Instalar: só aparece quando dá para instalar (window.LTInstall) -->
                             <button type="button" class="ltm-small" data-lt-install hidden>Instalar app</button>

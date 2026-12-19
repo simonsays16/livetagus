@@ -21,6 +21,8 @@
  *   carriages(train)      { filled, fill } — carruagens pintadas e cor
  *   positionSource(train) "real" | "estimated" | null (null = sem linha)
  *   follow                { isActive(id), toggle(train) }  (só mapa)
+ *   vista3d               { disponivel(), isActive(id), toggle(train) }
+ *                         (só mapa; o botão "3D" aparece ao seguir)
  *   routeFocus            { start(train), end(), isFocused() } (só mapa)
  *   mapUrl(train)         URL para ver o comboio no mapa (botão "Ver no mapa")
  *   shareUrl(train)       URL a partilhar
@@ -38,8 +40,13 @@
  *   zIndex                só com autoMount: camada do painel e do fundo
  *                         (ex.: acima de um cabeçalho fixo da página)
  *
- * API da instância: open(train, {state, semFoco, onClose}) · close() · isOpen() · refresh(train)
- *                   (semFoco: true → abre sem foco do percurso; o mapa não se mexe)
+ * API da instância: open(train, {state, semFoco, onClose, voltar}) · close() · isOpen() · refresh(train)
+ *                   (semFoco: true → abre sem foco do percurso; o mapa não se mexe;
+ *                    com routeFocus.mostrar/esconder, o trajeto que falta vê-se
+ *                    na mesma)
+ *                   (voltar: função → botão "Partidas" no cabeçalho. Fecha este
+ *                    painel sem animar e chama-a no mesmo instante: quem abriu
+ *                    volta a ocupar o mesmo painel, sem descer nem subir)
  *                   (onClose: chamado só quando o UTILIZADOR fecha o painel — X,
  *                    fundo, Escape ou arrasto; não num close() programático
  *                    nem ao saltar para uma ligação)
@@ -326,7 +333,11 @@
     .dp-pill.is-on{opacity:1;transform:translate(-50%,0)}
     .dp-st{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
     .dp-note{display:block;font-size:9px;line-height:1.25;font-weight:500;letter-spacing:.01em;
-      color:var(--lt-ink-3);opacity:.85}`;
+      color:var(--lt-ink-3);opacity:.85}
+    .dp-voltar{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px -3px;padding:4px 0;
+      background:none;border:0;cursor:pointer;font:inherit;font-size:10px;font-weight:700;
+      letter-spacing:.2em;text-transform:uppercase;color:var(--lt-ink-3,#71717a)}
+    .dp-voltar:hover{color:#18181b} html.dark .dp-voltar:hover{color:#fff}`;
     document.head.appendChild(el);
   }
 
@@ -497,6 +508,8 @@
     let currentTrainId = null;
     let currentState = "closed"; // 'closed' | 'mini' | 'expanded'
     let aoFechar = null; // opts.onClose do open() em curso
+    let voltarFn = null; // opts.voltar do open() em curso
+    let soTrajeto = false; // semFoco com o trajeto à vista (routeFocus.mostrar)
     let dragActive = false;
     let dragStartY = 0;
     let dragLastY = 0;
@@ -781,6 +794,12 @@
     function followActive(id) {
       return !!(cfg.follow && cfg.follow.isActive(id));
     }
+    function ha3d() {
+      return !!(cfg.vista3d && cfg.vista3d.disponivel());
+    }
+    function ativo3d(id) {
+      return ha3d() && !!cfg.vista3d.isActive(id);
+    }
 
     // O foco do percurso só existe para comboios que estão no mapa; e só se
     // desfaz se tiver sido feito.
@@ -823,6 +842,10 @@
       const followColor = isFollow
         ? "text-blue-500 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10"
         : "text-zinc-400 hover:text-zinc-900 dark:hover:text-white";
+      const is3d = ativo3d(train.id);
+      const cor3d = is3d
+        ? "text-blue-500 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10"
+        : "text-zinc-400 hover:text-zinc-900 dark:hover:text-white";
       const servidas = (train.nodes || []).filter((n) => !n.NaoPassa);
       const firstNode = servidas[0];
       const lastNode = servidas[servidas.length - 1];
@@ -853,15 +876,31 @@
 
         <!-- HEADER COMPACTO -->
         <div class="dp-header relative shrink-0 px-6 pt-3 md:pt-safe-ios md:pt-5 pb-4 border-b border-zinc-100 dark:border-zinc-900" data-drag-area="1">
-          <div class="absolute right-3 flex items-center gap-1" style="top:35px">
+          ${
+            voltarFn
+              ? `<button type="button" class="dp-voltar" data-details-action="voltar">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            Partidas</button>`
+              : ""
+          }
+          <div class="absolute right-3 flex items-center gap-1" style="top:${voltarFn ? 63 : 35}px">
             ${
               cfg.follow && !train.semMapa
                 ? `<button
               data-details-action="follow"
-              class="md:hidden w-9 h-9 flex items-center justify-center transition-colors rounded-full ${followColor}"
-              aria-label="Seguir condução">
+              class="w-9 h-9 flex items-center justify-center transition-colors rounded-full ${followColor}"
+              aria-label="Seguir o comboio">
               ${icone("locate-fixed", "w-[18px] h-[18px]")}
             </button>`
+                : ""
+            }
+            ${
+              cfg.follow && ha3d() && !train.semMapa
+                ? `<button
+              data-details-action="3d"
+              ${isFollow || is3d ? "" : "hidden"}
+              class="w-9 h-9 flex items-center justify-center transition-colors rounded-full text-[11px] font-bold tracking-tight ${cor3d}"
+              aria-label="Vista 3D do condutor" aria-pressed="${is3d}">3D</button>`
                 : ""
             }
             ${
@@ -1257,6 +1296,18 @@ ${positionHtml(train)}
       // vez de religar todos os botões a cada redesenho.
       panel.addEventListener("click", onPanelClick);
       panel.addEventListener("error", onPanelImgError, true); // não borbulha
+      // A vista 3D liga-se e desliga-se também sem o botão (deixar de
+      // seguir, fechar): o botão acompanha.
+      if (ha3d()) window.addEventListener("lt:3d", sync3dButton);
+    }
+
+    function sync3dButton() {
+      if (!panel) return;
+      const b3 = panel.querySelector('[data-details-action="3d"]');
+      if (!b3) return;
+      const on = ativo3d(currentTrainId);
+      set3dButton(b3, on);
+      b3.hidden = !on && !followActive(currentTrainId);
     }
 
     // ─── AVISO (pill) ──────────────────────────────────────────────────
@@ -1301,6 +1352,16 @@ ${positionHtml(train)}
         b.classList.add(...OFF);
         b.classList.remove(...ON);
       }
+      // O botão 3D acompanha o seguir: aparece com ele e sai com ele (a não
+      // ser que a vista 3D continue, com o painel aberto).
+      if (b.getAttribute("data-details-action") !== "follow" || !panel) return;
+      const b3 = panel.querySelector('[data-details-action="3d"]');
+      if (b3) b3.hidden = !on && !ativo3d(currentTrainId);
+    }
+
+    function set3dButton(b, on) {
+      setFollowButton(b, on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     }
 
     // Só reage a cliques no conteúdo DESTE painel: no mapa o mesmo elemento
@@ -1350,6 +1411,7 @@ ${positionHtml(train)}
       if (accao === "map") return; // é um link: segue normalmente
       e.stopPropagation();
       if (accao === "close") fecharPeloUtilizador();
+      else if (accao === "voltar") voltarAtras();
       else if (accao === "share") shareCurrent();
       else if (accao === "toggle-expand")
         setState(currentState === "expanded" ? "mini" : "expanded");
@@ -1360,6 +1422,11 @@ ${positionHtml(train)}
         const isActive = cfg.follow.toggle(train);
         setFollowButton(alvo, !!isActive);
         if (isActive) setState("mini"); // Força o painel a ficar reduzido
+      } else if (accao === "3d") {
+        // Vista 3D do condutor: só a partir do seguir (o botão só aparece aí).
+        const train = getCurrentTrain();
+        if (!train || !ha3d()) return;
+        set3dButton(alvo, !!cfg.vista3d.toggle(train));
       }
     }
 
@@ -1489,6 +1556,7 @@ ${positionHtml(train)}
       currentTrainId = train.id;
       aoFechar =
         opts && typeof opts.onClose === "function" ? opts.onClose : null;
+      voltarFn = opts && typeof opts.voltar === "function" ? opts.voltar : null;
       const initialState = semMini
         ? "expanded"
         : (opts && opts.state) || cfg.defaultState || "mini";
@@ -1543,6 +1611,14 @@ ${positionHtml(train)}
       // semFoco: aberto a partir de outro painel (ex.: a estação no mapa) —
       // a câmara fica onde está, para se poder voltar facilmente ao sítio.
       if (!(opts && opts.semFoco)) focar(train);
+      else if (
+        cfg.routeFocus &&
+        typeof cfg.routeFocus.mostrar === "function" &&
+        !train.semMapa
+      ) {
+        cfg.routeFocus.mostrar(train);
+        soTrajeto = true;
+      }
 
       // Chevron / texto inicial
       setStateInternal(initialState);
@@ -1644,7 +1720,9 @@ ${positionHtml(train)}
       document.removeEventListener("keydown", onKey);
 
       setTimeout(() => {
-        backdrop.classList.add("hidden");
+        // Se outro painel já ocupou este (o "Partidas", por exemplo), o fundo
+        // é dele.
+        if (panel.dataset.state === "closed") backdrop.classList.add("hidden");
         if (currentTrainId !== null && currentState === "closed") {
           panel.innerHTML = "";
         }
@@ -1652,7 +1730,26 @@ ${positionHtml(train)}
 
       currentTrainId = null;
       aoFechar = null;
+      voltarFn = null;
       desfocar();
+      if (soTrajeto) {
+        soTrajeto = false;
+        if (cfg.routeFocus && typeof cfg.routeFocus.esconder === "function")
+          cfg.routeFocus.esconder();
+      }
+    }
+
+    // "Partidas": fecha e, no mesmo instante, quem abriu volta a pôr o seu
+    // conteúdo. As classes de fechado e de aberto trocam-se antes de o browser
+    // desenhar, por isso o painel não chega a descer.
+    function voltarAtras() {
+      const fn = voltarFn;
+      close();
+      if (fn) {
+        try {
+          fn();
+        } catch (_) {}
+      }
     }
 
     // Fecho pedido pelo utilizador: fecha e avisa quem abriu (onClose).

@@ -43,7 +43,6 @@ let currentTheme;
 let currentTrainList = [];
 let displayLimit = 10;
 let nextTrainDate = null;
-let activeAlerts = [];
 
 // Aliases mantidos por compatibilidade com código existente
 let enableRegularStations = false;
@@ -63,18 +62,16 @@ function calculateDirection(orgKey, dstKey) {
 }
 
 /**
- * Faz scroll suave para a área de conteúdo principal.
- * Prioriza: alertas dinâmicos → divisor "Próximo Comboio" → divisor estático.
+ * Faz scroll suave para o próximo comboio.
+ * Prioriza: divisor "Próximo Comboio" → divisor estático.
  */
 function focusOnContent() {
-  // 1. Bloco de alertas (injetado pelo reconciliador dentro de #train-list)
-  const alerts = document.getElementById("alerts-dynamic-container");
-  // 2. Divisor "Próximo Comboio" injetado dinamicamente (data-key="__divider__")
+  // 1. Divisor "Próximo Comboio" injetado dinamicamente (data-key="__divider__")
   const dynamicDivider = document.querySelector("[data-key='__divider__']");
-  // 3. Divisor estático "Fim da Lista" (fallback)
+  // 2. Divisor estático "Fim da Lista" (fallback)
   const staticDivider = document.getElementById("next-divider");
 
-  const target = alerts || dynamicDivider || staticDivider;
+  const target = dynamicDivider || staticDivider;
   if (target) {
     target.scrollIntoView({ behavior: "smooth", block: "start" });
   }

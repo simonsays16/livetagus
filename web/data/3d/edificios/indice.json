@@ -1,0 +1,14 @@
+{
+  "tiles": "/data/3d/edificios/{z}/{x}/{y}.pbf",
+  "minzoom": 13,
+  "maxzoom": 14,
+  "bounds": [
+    -9.20284,
+    38.56646,
+    -9.02988,
+    38.70016
+  ],
+  "camada": "building",
+  "edificios": 15425,
+  "attribution": "© OpenStreetMap contributors, Overture Maps Foundation"
+}

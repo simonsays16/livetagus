@@ -142,6 +142,9 @@
     if (!train || !mainMap) return;
     if (typeof maplibregl === "undefined") return;
     const subtle = opts && opts.subtle;
+    // A seguir este comboio, a câmara é do seguir: um enquadramento aqui
+    // (os detalhes pedem-no ao mudar de estado) cortava-lhe a animação.
+    if (followModeTrainId === train.id) return;
 
     // A âncora é onde o comboio está DESENHADO, não um recálculo da posição.
     // O computeTrainPosition pode discordar do marcador — devolve null se o
@@ -222,6 +225,11 @@
         maxZoom: MAPA.ROUTE_FOCUS_MAX_ZOOM,
         essential: true,
         linear: false,
+        // A plano e a norte: o seguir inclina e roda o mapa, e o
+        // enquadramento só se reaplica enquanto o utilizador não mexe no
+        // mapa (se rodar ou inclinar, deixa de se reaplicar).
+        bearing: 0,
+        pitch: 0,
       });
     } catch (e) {
       console.warn("[MapaRender] fitBounds falhou:", e.message);
@@ -253,6 +261,117 @@
     }
   }
 
+  // ─── TRAJETO QUE FALTA (azul da LiveTagus) ───────────────────────────
+  // Com um comboio aberto, a linha do sítio onde ele está até à estação de
+  // destino (ou à do utilizador, se veio num link) fica a azul, por cima da
+  // linha e por baixo das estações. Acompanha o comboio de segundo a segundo
+  // e sai quando se larga o comboio. Sem foco do percurso (o comboio aberto a
+  // partir de uma estação) vê-se na mesma: mostrarTrajeto / esconderTrajeto.
+  // Um comboio sem marcador (programado, ainda por partir) mostra o trajeto
+  // desde a primeira estação que lhe falta.
+  const SRC_FUTURO = "lt-trajeto-futuro";
+  const LYR_FUTURO = "lt-trajeto-futuro";
+  const COR_LIVETAGUS = "#5380EE";
+  let futuroTimer = null;
+  let futuroId = null;
+  let futuroComboio = null; // o objecto de quem abriu (sem marcador)
+
+  function destinoDoFoco(train) {
+    const rest = remainingNodes(train);
+    let no = rest[rest.length - 1];
+    if (userDestKey) {
+      const d = rest.find((n) => {
+        const st = MAPA.resolveStationByApiId(n.EstacaoID);
+        return st && st.key === userDestKey;
+      });
+      if (d) no = d;
+    }
+    if (!no) {
+      const todos = train.nodes || [];
+      no = todos[todos.length - 1];
+    }
+    if (!no) return null;
+    return (
+      MAPA.resolveStationByApiId(no.EstacaoID) ||
+      (MAPA.resolveStationByApiName
+        ? MAPA.resolveStationByApiName(no.NomeEstacao)
+        : null)
+    );
+  }
+
+  function desenharTrajetoFuturo() {
+    const map = mainMap;
+    const L = window.MapaLinha;
+    if (!map || futuroId == null || !L || !L.pronta()) return;
+    const entry = markers.get(futuroId);
+    const train = (entry && entry.train) || futuroComboio;
+    if (!train) return;
+    let ll = null;
+    try {
+      if (entry && entry.marker) ll = entry.marker.getLngLat();
+    } catch (_) {}
+    if (!ll) {
+      const prim = remainingNodes(train)[0];
+      const o = prim && MAPA.resolveStationByApiId(prim.EstacaoID);
+      if (o) ll = { lng: o.lng, lat: o.lat };
+    }
+    const st = destinoDoFoco(train);
+    if (!ll || !st) return;
+    const pa = L.projectar(ll.lng, ll.lat);
+    const pb = L.projectar(st.lng, st.lat);
+    if (!pa || !pb) return;
+    const dados = {
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: L.fatia(pa.m, pb.m) },
+    };
+    try {
+      const src = map.getSource(SRC_FUTURO);
+      if (src) src.setData(dados);
+      else map.addSource(SRC_FUTURO, { type: "geojson", data: dados });
+      if (!map.getLayer(LYR_FUTURO))
+        map.addLayer(
+          {
+            id: LYR_FUTURO,
+            type: "line",
+            source: SRC_FUTURO,
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-color": COR_LIVETAGUS,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3, 16, 8],
+              "line-opacity": 0.95,
+            },
+          },
+          map.getLayer("fertagus-stations-bg")
+            ? "fertagus-stations-bg"
+            : undefined,
+        );
+    } catch (e) {
+      console.warn("[MapaRender] trajeto:", e && e.message);
+    }
+  }
+
+  function mostrarTrajeto(train) {
+    if (!train || !mainMap) return;
+    futuroId = train.id;
+    futuroComboio = train;
+    desenharTrajetoFuturo();
+    clearInterval(futuroTimer);
+    futuroTimer = setInterval(desenharTrajetoFuturo, 1000);
+  }
+
+  function limparTrajetoFuturo() {
+    clearInterval(futuroTimer);
+    futuroTimer = null;
+    futuroId = null;
+    futuroComboio = null;
+    if (!mainMap) return;
+    try {
+      if (mainMap.getLayer(LYR_FUTURO)) mainMap.removeLayer(LYR_FUTURO);
+      if (mainMap.getSource(SRC_FUTURO)) mainMap.removeSource(SRC_FUTURO);
+    } catch (_) {}
+  }
+
   function startRouteFocus(train) {
     if (!train || !mainMap) return;
     routeFocusTrainId = train.id;
@@ -260,6 +379,7 @@
     routeFocusUserDetached = false;
     drawRouteStationCards(train);
     applyRouteFocus(train, { subtle: false });
+    mostrarTrajeto(train);
     try {
       window.history.replaceState(null, null, "#" + train.id);
     } catch (_) {}
@@ -267,10 +387,20 @@
   }
 
   function endRouteFocus() {
+    // Fechar os detalhes a seguir um comboio: o mapa volta a plano e a norte,
+    // sem as margens do seguir.
+    if (followModeTrainId && mainMap)
+      mainMap.easeTo({
+        pitch: 0,
+        bearing: 0,
+        padding: { top: 0, bottom: 0, left: 0, right: 0 },
+        duration: 600,
+      });
     routeFocusTrainId = null;
     followModeTrainId = null;
     userOriginKey = null;
     userDestKey = null;
+    limparTrajetoFuturo();
     routeFocusSignature = "";
     routeFocusUserDetached = false;
     clearRouteStationCards();
@@ -311,11 +441,18 @@
     );
     for (const s of MAPA.STATIONS) bounds.extend([s.lng, s.lat]);
     try {
+      // Sem as margens que o seguir deixa no mapa (somadas a estas, já não
+      // cabiam no ecrã e o MapLibre não fazia nada), a plano e a norte.
+      const p = mainMap.getPadding();
+      if (p.top || p.bottom || p.left || p.right)
+        mainMap.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
       mainMap.fitBounds(bounds, {
         padding: { top: 80, bottom: 80, left: 50, right: 50 },
         duration: (opts && opts.duration) || 700,
         maxZoom: 11.5,
         essential: true,
+        bearing: 0,
+        pitch: 0,
       });
     } catch (_) {}
   }
@@ -589,12 +726,7 @@
               typeof entry.linhaBearing === "number"
                 ? entry.linhaBearing
                 : entry.bearing,
-            padding: {
-              top: 0,
-              bottom: Math.max(300, window.innerHeight * 0.42),
-              left: 0,
-              right: 0,
-            },
+            padding: paddingSeguir(),
           });
         }
       }
@@ -1396,14 +1528,28 @@
   // do 12 volta ao destaque de sempre.
 
   // ─── SELECÇÃO ────────────────────────────────────────────────────────
-  // Sem anel por cima: o círculo branco de fundo passa a verde.
+  // Sem anel por cima: o círculo branco de fundo passa à cor da selecção. As
+  // estações favoritas (mapa-favoritos.js) ficam amarelas; seleccionadas,
+  // ficam na cor da selecção na mesma.
+  const FAVORITA = "#FFDD00";
   function selectionColorExpr(sel) {
     const mine = sel && sel.op === "fertagus" ? sel : null;
     const expr = window.MapaSelecao
       ? window.MapaSelecao.matchExpr(mine, ["name", "id"])
       : false;
     const green = (window.MapaSelecao && window.MapaSelecao.GREEN) || "#22C55E";
-    return ["case", expr, green, "#ffffff"];
+    const favs =
+      window.MapaFavoritos && window.MapaFavoritos.nomesFertagus
+        ? window.MapaFavoritos.nomesFertagus()
+        : [];
+    return [
+      "case",
+      expr,
+      green,
+      ["in", ["get", "name"], ["literal", favs]],
+      FAVORITA,
+      "#ffffff",
+    ];
   }
 
   function applyStationSelection(map, sel) {
@@ -1420,6 +1566,9 @@
   }
 
   const FERTAGUS_ICON = "fertagus-logo-icon";
+  // Abaixo deste zoom as estações são só pontos brancos (sem logótipo). O
+  // mapa abre no 10: aí já se vêem os logótipos.
+  const ESTACAO_LOGO_ZOOM = 9.5;
   const FERTAGUS_LOGO = "/assets/img/logos/fertagus.png";
   let fertagusIconReady = false;
 
@@ -1561,14 +1710,18 @@
       type: "circle",
       source: "fertagus-stations",
       paint: {
+        // Ao longe (abaixo de ESTACAO_LOGO_ZOOM) só um ponto branco: com o
+        // logótipo eram dezenas de círculos amontoados na linha.
         "circle-radius": [
           "interpolate",
           ["linear"],
           ["zoom"],
           6,
-          5,
-          9,
-          8,
+          2.5,
+          ESTACAO_LOGO_ZOOM - 0.3,
+          3.5,
+          ESTACAO_LOGO_ZOOM,
+          8.5,
           12,
           16,
           15,
@@ -1587,7 +1740,7 @@
           ["zoom"],
           6,
           1,
-          9,
+          ESTACAO_LOGO_ZOOM,
           1.5,
           15,
           2.5,
@@ -1603,6 +1756,7 @@
         id: "fertagus-stations-layer",
         type: "symbol",
         source: "fertagus-stations",
+        minzoom: ESTACAO_LOGO_ZOOM,
         layout: {
           "icon-image": FERTAGUS_ICON,
           // ~68% do diâmetro do círculo em todos os pontos, para o logótipo
@@ -1677,6 +1831,10 @@
       if (window.MapaSelecao && !map._ltSelFertagus) {
         map._ltSelFertagus = true;
         window.MapaSelecao.register((sel) => applyStationSelection(map, sel));
+        // Uma estrela a mais ou a menos muda a cor de fundo da estação.
+        window.addEventListener("lt:favoritos", () =>
+          applyStationSelection(map, window.MapaSelecao.current()),
+        );
       }
     }
 
@@ -2349,6 +2507,9 @@
         // NOVO: Desativar followMode e repor botão se houver interação mecânica do utilizador (pan, scroll, pitch)
         if (followModeTrainId) {
           followModeTrainId = null;
+          // o botão 3D só existe enquanto se segue
+          const b3 = document.querySelector('[data-details-action="3d"]');
+          if (b3) b3.hidden = true;
           const b = document.querySelector('[data-details-action="follow"]');
           if (b) {
             b.classList.remove(
@@ -2384,50 +2545,99 @@
     return followModeTrainId === trainId;
   }
 
+  // ─── SEGUIR O COMBOIO ────────────────────────────────────────────────
+  // A câmara vai atrás do comboio, inclinada, a olhar no sentido da viagem:
+  // o comboio fica em baixo, logo acima da folha dos detalhes (minimizada),
+  // e o resto do ecrã é o que vem à frente. O jumpTo frame-a-frame mantém o
+  // centro e o rumo; a inclinação e o zoom são deste easeTo de entrada.
+  const SEGUIR_PITCH = 55;
+  const SEGUIR_ZOOM = 16.3;
+  function paddingSeguir() {
+    const H = window.innerHeight;
+    // No computador o painel fica à direita (440px): o comboio fica à
+    // esquerda dele, a ~65% da altura.
+    if (window.innerWidth >= 768)
+      return {
+        top: Math.round(H * 0.4),
+        bottom: Math.round(H * 0.1),
+        left: 0,
+        right: 480,
+      };
+    // No telemóvel, centro a ~55% da altura: margem de baixo = a folha
+    // minimizada (~36%).
+    return {
+      top: Math.round(H * 0.46),
+      bottom: Math.round(Math.max(260, H * 0.36)),
+      left: 0,
+      right: 0,
+    };
+  }
+
+  function camaraSeguir(train, duracao) {
+    isFlying = true;
+    const entry = markers.get(train.id);
+    const pos = entry
+      ? { lng: entry.targetPos.lng, lat: entry.targetPos.lat }
+      : window.MapaGeo.computeTrainPosition(train, new Date());
+    const bearing = entry
+      ? entry.el.dataset.linha === "1" && typeof entry.linhaBearing === "number"
+        ? entry.linhaBearing
+        : entry.targetBearing || entry.bearing || 0
+      : pos.bearing || 0;
+
+    mainMap.easeTo({
+      center: [pos.lng, pos.lat],
+      zoom: SEGUIR_ZOOM,
+      pitch: SEGUIR_PITCH,
+      bearing: bearing,
+      padding: paddingSeguir(),
+      duration: duracao,
+    });
+
+    mainMap.once("moveend", () => {
+      isFlying = false; // liberta a flag e passa a ser atualizado frame-a-frame no jumpTo()
+      acordarCiclo();
+    });
+    acordarCiclo();
+  }
+
   function toggleFollowMode(train) {
     if (!mainMap || !train) return false;
     if (followModeTrainId === train.id) {
-      // Desativar: Levantar a câmara e restaurar foco 2D.
+      // Desativar: o mapa volta a plano e a norte e larga as margens do
+      // seguir (ficam no mapa e, somadas às do enquadramento, já não cabiam
+      // no ecrã: o MapLibre desistia em silêncio); depois, o foco do
+      // percurso.
       followModeTrainId = null;
-      mainMap.easeTo({ pitch: 0, duration: 600 });
-      applyRouteFocus(train, { subtle: false });
+      isFlying = true;
+      mainMap.easeTo({
+        pitch: 0,
+        bearing: 0,
+        padding: { top: 0, bottom: 0, left: 0, right: 0 },
+        duration: 500,
+      });
+      mainMap.once("moveend", () => {
+        isFlying = false;
+        if (routeFocusTrainId === train.id && !followModeTrainId)
+          applyRouteFocus(train, { subtle: false });
+      });
       return false;
     } else {
-      // Ativar: Mudar a câmara com inércia para dentro do comboio.
       followModeTrainId = train.id;
       routeFocusTrainId = train.id;
       routeFocusUserDetached = false;
-      isFlying = true;
-
-      const entry = markers.get(train.id);
-      const pos = entry
-        ? { lng: entry.targetPos.lng, lat: entry.targetPos.lat }
-        : window.MapaGeo.computeTrainPosition(train, new Date());
-      const bearing = entry
-        ? entry.targetBearing || entry.bearing || 0
-        : pos.bearing || 0;
-
-      mainMap.easeTo({
-        center: [pos.lng, pos.lat],
-        zoom: 16.8, // Zoom alto e suficiente para as carruagens
-        pitch: 65, // Tilted como a visão de um pára-brisas
-        bearing: bearing,
-        padding: {
-          top: 0,
-          bottom: Math.max(300, window.innerHeight * 0.42),
-          left: 0,
-          right: 0,
-        },
-        duration: 1200,
-      });
-
-      mainMap.once("moveend", () => {
-        isFlying = false; // liberta a flag e passa a ser atualizado frame-a-frame no jumpTo()
-        acordarCiclo();
-      });
-      acordarCiclo();
+      camaraSeguir(train, 1200);
       return true;
     }
+  }
+
+  // Depois da vista 3D (mapa-3d.js), a câmara do seguir volta a ser esta.
+  function retomarSeguir() {
+    if (!mainMap || !followModeTrainId) return false;
+    const entry = markers.get(followModeTrainId);
+    if (!entry) return false;
+    camaraSeguir(entry.train, 900);
+    return true;
   }
 
   // ─── EXPORT ──────────────────────────────────────────────────────────
@@ -2437,9 +2647,12 @@
     // Focus
     toggleFollowMode,
     isFollowModeActive,
+    retomarSeguir,
     // Novo modelo
     startRouteFocus,
     endRouteFocus,
+    mostrarTrajeto,
+    esconderTrajeto: limparTrajetoFuturo,
     isRouteFocused,
     drawRouteStationCards,
     updateRouteStationCards,

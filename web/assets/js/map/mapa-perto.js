@@ -23,8 +23,8 @@
  * o mapa aproxima-se e a lista abre sozinha (se nada de mais importante estiver
  * a acontecer: link partilhado, mapa já mexido, outro painel aberto).
  *
- * O painel é uma bottom-sheet com o mesmo vidro do #details-panel: sobe de
- * baixo, tem dois tamanhos (mini/expandido) e fecha-se a arrastar para baixo.
+ * O painel é uma bottom-sheet em Swiss (como as Definições): sobe de baixo,
+ * tem dois tamanhos (mini/expandido) e fecha-se a arrastar para baixo.
  * Em mini o mapa continua utilizável por cima; em desktop fica no canto
  * inferior direito, como os outros painéis.
  *
@@ -168,8 +168,6 @@
   // ═══ ÍCONES ════════════════════════════════════════════════════════════
   const SVG_NEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="19" height="19"><path d="M12 2v2m0 16v2M2 12h2m16 0h2"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>`;
   const SVG_X = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="18" height="18"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
-  const SVG_SHIELD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>`;
-  const SVG_CHEV = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lt-np-chev"><path d="m9 18 6-6-6-6"/></svg>`;
 
   // ═══ ESTILOS ═══════════════════════════════════════════════════════════
   function injectStyles() {
@@ -212,22 +210,17 @@
       }
     }
 
-    /* Bottom-sheet com o vidro do #details-panel (mesmos valores). */
+    /* Swiss, como as Definições e as páginas novas: fundo liso, cantos
+       retos, régua de 2 px no topo, texto em 14/16/20 em caixa normal e o
+       azul só para estados (ligado, foco, hover). Sem vidro nem sombras. */
     .lt-near-sheet {
-      --lt-glass: rgba(250,250,251,.74); --lt-edge: rgba(255,255,255,.75);
-      --lt-shadow: 0 -12px 40px -14px rgba(0,0,0,.28);
-      --lt-blur: blur(28px) saturate(175%);
-      --lt-line: rgba(9,9,11,.09); --lt-line-strong: rgba(9,9,11,.2);
-      --lt-card: rgba(255,255,255,.55); --lt-card-line: rgba(255,255,255,.85);
-      --lt-hover: rgba(9,9,11,.045);
+      --sw-bg: #fff; --sw-ink: #09090b; --sw-soft: #3f3f46; --sw-mute: #71717a;
+      --sw-line: #e4e4e7; --sw-accent: #2563eb;
       position: absolute; left: 0; right: 0; bottom: 0;
       display: flex; flex-direction: column;
       max-height: clamp(320px, 56dvh, 520px); overflow: hidden;
-      background: var(--lt-glass);
-      -webkit-backdrop-filter: var(--lt-blur); backdrop-filter: var(--lt-blur);
-      border-top: 1px solid var(--lt-edge);
-      border-radius: 20px 20px 0 0;
-      box-shadow: var(--lt-shadow);
+      background: var(--sw-bg); color: var(--sw-ink);
+      border-top: 2px solid var(--sw-ink);
       padding-bottom: env(safe-area-inset-bottom, 0px);
       pointer-events: auto; visibility: hidden;
       transform: translateY(100%);
@@ -236,21 +229,10 @@
       will-change: transform;
     }
     html.dark .lt-near-sheet {
-      --lt-glass: rgba(20,20,24,.74); --lt-edge: rgba(255,255,255,.09);
-      --lt-shadow: 0 -12px 40px -14px rgba(0,0,0,.7);
-      --lt-blur: blur(28px) saturate(140%);
-      --lt-line: rgba(255,255,255,.08); --lt-line-strong: rgba(255,255,255,.22);
-      --lt-card: rgba(255,255,255,.045); --lt-card-line: rgba(255,255,255,.07);
-      --lt-hover: rgba(255,255,255,.05);
+      --sw-bg: #09090b; --sw-ink: #fafafa; --sw-soft: #d4d4d8; --sw-mute: #a1a1aa;
+      --sw-line: rgba(255,255,255,.12); --sw-accent: #3b82f6;
     }
-    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-      .lt-near-sheet { --lt-glass: rgba(250,250,251,.97); }
-      html.dark .lt-near-sheet { --lt-glass: rgba(20,20,24,.97); }
-    }
-    @media (prefers-reduced-transparency: reduce) {
-      .lt-near-sheet { --lt-glass: rgba(250,250,251,.97); }
-      html.dark .lt-near-sheet { --lt-glass: rgba(20,20,24,.97); }
-    }
+    .lt-near-sheet :focus-visible { outline: 2px solid var(--sw-accent); outline-offset: 2px; }
     .lt-near-overlay.lt-open .lt-near-sheet {
       transform: translateY(0); visibility: visible;
       transition: transform .36s cubic-bezier(.22,.61,.36,1),
@@ -258,128 +240,128 @@
     }
     .lt-near-overlay[data-state="expanded"] .lt-near-sheet { max-height: 92dvh; }
 
-    /* Pega do topo (só mobile), igual à do painel de detalhes. */
+    /* Pega do topo (só mobile). */
     .lt-np-handle {
-      flex: 0 0 auto; height: 22px; display: flex; align-items: center;
+      flex: 0 0 auto; height: 20px; display: flex; align-items: center;
       justify-content: center; cursor: grab; touch-action: none;
       user-select: none; -webkit-user-select: none;
     }
     .lt-np-handle:active { cursor: grabbing; }
-    .lt-np-handle-pill {
-      width: 38px; height: 4px; border-radius: 999px;
-      background: var(--lt-line-strong);
-    }
+    .lt-np-handle-pill { width: 32px; height: 3px; background: var(--sw-line); }
 
     @media (min-width: 768px) {
       .lt-near-sheet {
         left: auto; right: 2rem; bottom: 2rem; width: 440px;
         max-height: 80dvh; padding-bottom: 0;
-        border: 1px solid var(--lt-edge); border-radius: 18px;
-        box-shadow: 0 24px 60px -24px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.06);
+        border: 1px solid var(--sw-ink); border-top-width: 2px;
         transform: translateY(calc(100% + 4rem));
-      }
-      html.dark .lt-near-sheet {
-        box-shadow: 0 24px 60px -20px rgba(0,0,0,.8), 0 2px 8px rgba(0,0,0,.4);
       }
       .lt-near-overlay[data-state="expanded"] .lt-near-sheet { max-height: 80dvh; }
       .lt-np-handle { display: none; }
     }
 
     .lt-np-head {
-      display: flex; align-items: flex-start; gap: .75rem;
-      padding: .35rem 1.25rem 1rem; touch-action: none;
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 2px 8px 14px 20px; touch-action: none;
     }
-    @media (min-width: 768px) { .lt-np-head { padding-top: 1.15rem; touch-action: auto; } }
-    .lt-np-head-main { flex: 1; min-width: 0; }
-    .lt-np-kicker {
-      font-size: 9px; font-weight: 800; letter-spacing: .3em;
-      text-transform: uppercase; color: #a1a1aa;
-    }
+    @media (min-width: 768px) { .lt-np-head { padding-top: 14px; touch-action: auto; } }
+    .lt-np-head-main { flex: 1; min-width: 0; padding-top: 4px; }
+    .lt-np-kicker { margin: 0; font-size: 14px; font-weight: 600; color: var(--sw-mute); }
     .lt-np-title {
-      font-size: 22px; font-weight: 300; letter-spacing: -.02em;
-      color: #18181b; margin-top: .35rem; line-height: 1.15;
+      margin: 4px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -.03em;
+      line-height: 1.1; color: var(--sw-ink);
     }
-    html.dark .lt-np-title { color: #fff; }
-    .lt-np-sub {
-      font-size: 12px; color: #71717a; margin-top: .4rem; line-height: 1.45;
-    }
+    .lt-np-sub { margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: var(--sw-soft); }
+    .lt-np-sub strong { color: var(--sw-ink); font-weight: 600; }
     .lt-np-close {
-      flex-shrink: 0; width: 34px; height: 34px; border: 0; padding: 0;
+      flex-shrink: 0; width: 44px; height: 44px; border: 0; padding: 0;
       display: inline-flex; align-items: center; justify-content: center;
-      background: transparent; color: #a1a1aa; cursor: pointer; border-radius: 9999px;
+      background: transparent; color: var(--sw-ink); cursor: pointer;
     }
-    .lt-np-close:hover { color: #18181b; }
-    html.dark .lt-np-close:hover { color: #fff; }
+    .lt-np-close:hover { color: var(--sw-accent); }
 
-    /* Passo 1 — aviso de privacidade */
-    .lt-np-intro { padding: 0 1.25rem 1.25rem; }
+    /* Passo 1 — o aviso de privacidade */
+    .lt-np-intro { padding: 0 20px 20px; }
     .lt-np-note {
-      display: flex; gap: .7rem; align-items: flex-start;
-      padding: .8rem .9rem; border-radius: 10px;
-      background: var(--lt-card); border: 1px solid var(--lt-card-line);
-      font-size: 12px; line-height: 1.5; color: #52525b;
+      margin: 0; padding-top: 12px; border-top: 1px solid var(--sw-ink);
+      font-size: 16px; line-height: 1.5; color: var(--sw-soft);
     }
-    html.dark .lt-np-note { color: #a1a1aa; }
-    .lt-np-note svg { width: 18px; height: 18px; flex-shrink: 0; color: #16a34a; margin-top: 1px; }
+    .lt-np-note strong { color: var(--sw-ink); font-weight: 600; }
     .lt-np-toggle {
-      display: flex; align-items: center; gap: .65rem; margin-top: .9rem;
-      padding: .7rem .25rem; cursor: pointer;
-      font-size: 13px; color: #3f3f46;
+      display: flex; align-items: center; gap: 16px; margin-top: 16px;
+      padding: 14px 0; border-top: 1px solid var(--sw-line); border-bottom: 1px solid var(--sw-line);
+      cursor: pointer; font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--sw-ink);
     }
-    html.dark .lt-np-toggle { color: #d4d4d8; }
-    .lt-np-toggle input { width: 17px; height: 17px; flex-shrink: 0; accent-color: #16a34a; }
-    .lt-np-toggle-sub { color: #a1a1aa; font-size: 11px; }
+    .lt-np-toggle span { flex: 1; min-width: 0; }
+    /* Interruptor quadrado, o mesmo das Definições. */
+    .lt-np-toggle input {
+      -webkit-appearance: none; appearance: none; margin: 0; flex-shrink: 0;
+      position: relative; width: 46px; height: 26px; cursor: pointer;
+      border: 1.5px solid var(--sw-ink); background: transparent;
+      transition: background .2s ease, border-color .2s ease;
+    }
+    .lt-np-toggle input::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px;
+      background: var(--sw-ink); transition: transform .2s ease, background .2s ease;
+    }
+    .lt-np-toggle input:checked { background: var(--sw-accent); border-color: var(--sw-accent); }
+    .lt-np-toggle input:checked::after { transform: translateX(20px); background: #fff; }
     /* No fundo da lista: atalho para as Definições (separador Mapa), onde
        vivem as opções do Perto de mim. */
     .lt-np-defs {
-      display: flex; align-items: center; gap: .75rem; width: calc(100% - 2.5rem);
-      margin: .35rem 1.25rem 0; padding: .85rem .9rem; text-align: left;
-      border-radius: 10px; border: 1px solid var(--lt-card-line);
-      background: var(--lt-card); cursor: pointer; font-family: inherit; color: inherit;
+      display: flex; align-items: center; gap: 16px; width: calc(100% - 40px);
+      margin: 20px 20px 0; padding: 12px 0 0; text-align: left;
+      border: 0; border-top: 1px solid var(--sw-ink); background: none;
+      cursor: pointer; font-family: inherit; color: inherit;
     }
-    .lt-np-defs:hover { border-color: rgba(113,113,122,.5); }
-    .lt-np-defs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
-    .lt-np-defs-t { font-size: 12px; font-weight: 600; color: #3f3f46; }
-    html.dark .lt-np-defs-t { color: #e4e4e7; }
-    .lt-np-defs svg { width: 16px; height: 16px; flex-shrink: 0; color: #a1a1aa; }
-    .lt-np-actions { display: flex; gap: .5rem; margin-top: .35rem; }
+    .lt-np-defs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .lt-np-defs-t { font-size: 16px; font-weight: 600; color: var(--sw-ink); transition: color .15s; }
+    .lt-np-defs:hover .lt-np-defs-t { color: var(--sw-accent); }
+    .lt-np-toggle-sub { font-size: 14px; line-height: 1.45; color: var(--sw-mute); }
+    .lt-np-seta { flex-shrink: 0; font-size: 16px; font-weight: 600; transition: transform .15s ease; }
+    .lt-np-defs:hover .lt-np-seta { transform: translateX(3px); }
+    .lt-np-actions { display: flex; gap: 8px; margin-top: 20px; }
     .lt-np-btn {
-      flex: 1; height: 44px; border-radius: 10px; cursor: pointer;
-      font-family: inherit; font-size: 11px; font-weight: 800;
-      letter-spacing: .16em; text-transform: uppercase;
-      border: 1px solid #18181b; background: #18181b; color: #fff;
-      transition: opacity .16s ease;
+      flex: 1; min-height: 48px; padding: 0 16px; cursor: pointer;
+      font-family: inherit; font-size: 16px; font-weight: 600; text-align: left;
+      border: 2px solid var(--sw-ink); background: var(--sw-ink); color: var(--sw-bg);
+      transition: background-color .15s, border-color .15s, color .15s;
     }
-    html.dark .lt-np-btn { background: #fafafa; border-color: #fafafa; color: #18181b; }
-    .lt-np-btn:hover { opacity: .85; }
-    .lt-np-btn.is-ghost {
-      background: transparent; color: #71717a; border-color: rgb(228 228 231);
-      flex: 0 0 auto; padding: 0 1.1rem;
-    }
-    html.dark .lt-np-btn.is-ghost { background: transparent; color: #a1a1aa; border-color: rgb(39 39 42); }
+    .lt-np-btn:hover { background: var(--sw-accent); border-color: var(--sw-accent); color: #fff; }
+    .lt-np-btn.is-ghost { flex: 0 0 auto; background: transparent; color: var(--sw-ink); }
+    .lt-np-btn.is-ghost:hover { background: var(--sw-ink); border-color: var(--sw-ink); color: var(--sw-bg); }
 
-    /* Passo 2 — slider do raio */
-    .lt-np-range {
-      padding: 0 1.25rem 1rem; border-bottom: 1px solid var(--lt-line);
-    }
+    /* Passo 2 — o raio */
+    .lt-np-range { padding: 0 20px 14px; border-bottom: 1px solid var(--sw-ink); }
     .lt-np-range-top {
       display: flex; align-items: baseline; justify-content: space-between;
-      gap: .5rem; margin-bottom: .55rem;
+      gap: 8px; margin-bottom: 6px;
     }
-    .lt-np-range-label {
-      font-size: 9px; font-weight: 800; letter-spacing: .22em;
-      text-transform: uppercase; color: #a1a1aa;
-    }
+    .lt-np-range-label { font-size: 14px; font-weight: 600; color: var(--sw-mute); }
     .lt-np-range-value {
-      font-size: 15px; font-weight: 500; color: #18181b;
+      font-size: 16px; font-weight: 650; color: var(--sw-ink);
       font-variant-numeric: tabular-nums;
     }
-    html.dark .lt-np-range-value { color: #fff; }
-    .lt-np-slider { width: 100%; margin: 0; accent-color: #18181b; height: 24px; }
-    html.dark .lt-np-slider { accent-color: #fafafa; }
+    /* Cursor: régua de 2 px e um quadrado. */
+    .lt-np-slider {
+      -webkit-appearance: none; appearance: none; display: block;
+      width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer;
+    }
+    .lt-np-slider::-webkit-slider-runnable-track { height: 2px; background: var(--sw-ink); }
+    .lt-np-slider::-moz-range-track { height: 2px; background: var(--sw-ink); }
+    .lt-np-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 18px; height: 18px;
+      margin-top: -8px; border: 0; border-radius: 0; background: var(--sw-ink);
+    }
+    .lt-np-slider::-moz-range-thumb {
+      width: 18px; height: 18px; border: 0; border-radius: 0; background: var(--sw-ink);
+    }
+    .lt-np-slider:hover::-webkit-slider-thumb, .lt-np-slider:focus-visible::-webkit-slider-thumb { background: var(--sw-accent); }
+    .lt-np-slider:hover::-moz-range-thumb, .lt-np-slider:focus-visible::-moz-range-thumb { background: var(--sw-accent); }
+    .lt-np-slider:focus-visible { outline: 0; }
     .lt-np-range-ends {
       display: flex; justify-content: space-between;
-      font-size: 9px; color: #a1a1aa; letter-spacing: .08em;
+      font-size: 14px; color: var(--sw-mute); font-variant-numeric: tabular-nums;
     }
 
     /* Passo 2 — lista */
@@ -397,83 +379,78 @@
       overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
     }
-    /* O cabeçalho e o cursor do raio ficam fixos. O interruptor e o rodapé
-       vão dentro do scroll, a seguir à lista: na sheet mini não sobrava
-       altura para eles e para mais de duas paragens. */
+    /* O cabeçalho e o cursor do raio ficam fixos; o atalho e o rodapé vão
+       dentro do scroll, a seguir à lista. */
     .lt-np-head, .lt-np-range { flex: 0 0 auto; }
     .lt-np-row {
-      display: flex; align-items: center; gap: .875rem; width: 100%; min-width: 0;
-      padding: .8rem 1.25rem; cursor: pointer; text-align: left;
-      background: transparent; border: 0; border-bottom: 1px solid var(--lt-line);
-      font-family: inherit; color: inherit; transition: background .14s ease;
+      display: flex; align-items: center; gap: 14px; width: 100%; min-width: 0;
+      padding: 12px 20px; cursor: pointer; text-align: left;
+      background: transparent; border: 0; border-bottom: 1px solid var(--sw-line);
+      font-family: inherit; color: inherit;
     }
-    .lt-np-row:hover { background: var(--lt-hover); }
-    .lt-np-row:focus-visible { outline: 2px solid #3b82f6; outline-offset: -3px; }
+    .lt-np-row:focus-visible { outline-offset: -3px; }
+    /* Logótipo num círculo branco com régua fina, como a lista de
+       operadores do início. */
     .lt-np-ic {
-      position: relative; flex-shrink: 0; width: 38px; height: 38px;
+      position: relative; flex-shrink: 0; width: 30px; height: 30px;
       display: inline-flex; align-items: center; justify-content: center;
-      border-radius: 10px; background: var(--lt-card); color: #52525b;
-      border: 1px solid var(--lt-card-line);
+      border-radius: 50%; background: #fff; color: #3f3f46;
+      border: 1px solid var(--sw-line);
     }
-    html.dark .lt-np-ic { color: #a1a1aa; }
-    .lt-np-ic img { width: 22px; height: 22px; object-fit: contain; display: block; }
+    .lt-np-ic img { width: 20px; height: 20px; object-fit: contain; display: block; }
+    /* O círculo é sempre branco: fica o logótipo claro (o da Carris). */
+    .lt-np-ic .lt-logo-dark { display: none; }
     .lt-np-ic .lt-sr-glyph { display: none; }
     .lt-np-ic.is-fallback img { display: none; }
     .lt-np-ic.is-fallback .lt-sr-glyph { display: inline-flex; }
-    .lt-np-ic svg { width: 1.1rem; height: 1.1rem; }
+    .lt-np-ic svg { width: 16px; height: 16px; }
     .lt-np-main { flex: 1; min-width: 0; display: block; overflow: hidden; }
     /* O selo fica FORA do elemento que corta com "…", senão desaparecia com o
        nome em ecrãs estreitos — e é ele que explica porque a linha está ali. */
-    .lt-np-title-row {
-      display: flex; align-items: center; gap: .4rem; min-width: 0;
-    }
+    .lt-np-title-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
     .lt-np-name {
       display: block; flex: 0 1 auto; max-width: 100%;
-      font-size: 15px; font-weight: 500; letter-spacing: -.01em;
-      color: #18181b; line-height: 1.2;
+      font-size: 16px; font-weight: 600; letter-spacing: -.01em;
+      color: var(--sw-ink); line-height: 1.3; transition: color .15s;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    html.dark .lt-np-name { color: #fff; }
+    .lt-np-row:hover .lt-np-name { color: var(--sw-accent); }
     .lt-np-meta {
-      display: flex; align-items: center; gap: .45rem; margin-top: .3rem;
+      display: flex; align-items: center; gap: 8px; margin-top: 4px;
       overflow: hidden; min-width: 0;
     }
     .lt-np-walk {
-      font-size: 10px; color: #a1a1aa; letter-spacing: .02em;
+      font-size: 14px; color: var(--sw-mute);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .lt-np-dist {
       flex-shrink: 0; text-align: right;
-      font-size: 14px; font-weight: 500; color: #18181b;
+      font-size: 16px; font-weight: 650; color: var(--sw-ink);
       font-variant-numeric: tabular-nums;
     }
-    html.dark .lt-np-dist { color: #fff; }
-    .lt-np-chev { width: 14px; height: 14px; flex-shrink: 0; opacity: .25; }
-    .lt-np-flag {
-      display: inline-block; flex-shrink: 0; padding: 1px 5px;
-      border-radius: 4px; background: #ecfdf5; color: #15803d;
-      font-size: 8px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
-      vertical-align: middle;
-    }
-    html.dark .lt-np-flag { background: rgba(22,163,74,.16); color: #4ade80; }
+    .lt-np-flag { flex-shrink: 0; font-size: 14px; font-weight: 600; color: var(--sw-accent); }
 
-    .lt-np-state { padding: 3rem 1.5rem; text-align: center; }
-    .lt-np-state p { font-size: 13px; color: #71717a; line-height: 1.5; }
-    .lt-np-state p + p { margin-top: .5rem; font-size: 11px; color: #a1a1aa; }
+    .lt-np-state { padding: 16px 20px 24px; }
+    .lt-np-state p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sw-soft); }
+    .lt-np-state p + p { margin-top: 6px; font-size: 14px; color: var(--sw-mute); }
+    /* A carregar: um segmento a correr numa régua. */
     .lt-np-spin {
-      width: 20px; height: 20px; margin: 0 auto 1rem;
-      border: 2px solid rgba(0,0,0,.12); border-top-color: rgba(0,0,0,.45);
-      border-radius: 9999px; animation: lt-np-rot .7s linear infinite;
+      position: relative; height: 2px; margin: 0 0 16px; overflow: hidden;
+      background: var(--sw-line);
     }
-    html.dark .lt-np-spin { border-color: rgba(255,255,255,.16); border-top-color: rgba(255,255,255,.6); }
-    @keyframes lt-np-rot { to { transform: rotate(360deg); } }
+    .lt-np-spin::after {
+      content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+      background: var(--sw-ink); animation: lt-np-corre 1.1s ease-in-out infinite;
+    }
+    @keyframes lt-np-corre { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
     .lt-np-foot {
-      padding: .9rem 1.25rem 1.1rem; text-align: center;
-      font-size: 9px; line-height: 1.6; color: #a1a1aa; letter-spacing: .02em;
+      margin: 0; padding: 16px 20px 20px;
+      font-size: 14px; line-height: 1.5; color: var(--sw-mute);
     }
     @media (prefers-reduced-motion: reduce) {
-      .lt-near-overlay, .lt-near-overlay .lt-near-sheet, .lt-np-row { transition: none !important; }
-      .lt-np-spin { animation-duration: 2s; }
+      .lt-near-overlay, .lt-near-overlay .lt-near-sheet, .lt-np-toggle input,
+      .lt-np-toggle input::after, .lt-np-btn { transition: none !important; }
+      .lt-np-spin::after { animation-duration: 3s; }
     }`;
     const el = document.createElement("style");
     el.id = "lt-near-styles";
@@ -661,9 +638,12 @@
   // opts.silent = não abre o popup por si (modo automático)
   // opts.arranque = é o pedido feito ao abrir o mapa: se as regras do arranque
   //   deixarem, abre a lista e aproxima o mapa (o open() trata das duas coisas)
+  // opts.semMover = só a posição e o ponto azul, o mapa fica onde está (o
+  //   tour pede assim a autorização, a meio dos passos)
   function locate(opts) {
     const silent = !!(opts && opts.silent);
     const arranque = !!(opts && opts.arranque);
+    const semMover = !!(opts && opts.semMover);
     if (!navigator.geolocation) {
       if (!silent)
         renderState(
@@ -696,6 +676,7 @@
         };
         syncButton();
         pushMe();
+        if (semMover) return;
         if (arranque) {
           if (isOpen) return;
           // Junto a uma estação Fertagus (e com a opção ligada): abre a
@@ -810,13 +791,10 @@
         "Vamos pedir ao teu navegador autorização para usar a <strong>localização exata</strong> do dispositivo.",
       ) +
       `<div class="lt-np-intro">
-        <div class="lt-np-note">
-          ${SVG_SHIELD}
-          <span>A tua localização é usada <strong>apenas neste dispositivo</strong>, para medir a distância às paragens. Não é enviada para nenhum servidor, não é guardada e desaparece quando fechas a página.</span>
-        </div>
+        <p class="lt-np-note">A tua localização é usada <strong>apenas neste dispositivo</strong>, para medir a distância às paragens. Não é enviada para nenhum servidor, não é guardada e desaparece quando fechas a página.</p>
         <label class="lt-np-toggle">
-          <input type="checkbox" data-np="auto" ${autoOn() ? "checked" : ""}>
-          <span>Localizar automaticamente sempre que abrir o mapa</span>
+          <span>Localizar sempre que abrir o mapa</span>
+          <input type="checkbox" role="switch" data-np="auto" ${autoOn() ? "checked" : ""}>
         </label>
         <div class="lt-np-actions">
           <button type="button" class="lt-np-btn is-ghost" data-np="close">Agora não</button>
@@ -881,7 +859,6 @@
           }
         </span>
         <span class="lt-np-dist">${escapeHtml(fmtDistance(entry.d))}</span>
-        ${SVG_CHEV}
       </button>`;
   }
 
@@ -923,7 +900,7 @@
           <span class="lt-np-defs-t">Definições do Perto de mim</span>
           <span class="lt-np-toggle-sub">Localizar ao abrir o mapa, abrir esta lista ou a estação onde estás, e o raio.</span>
         </span>
-        ${SVG_CHEV}
+        <span class="lt-np-seta" aria-hidden="true">→</span>
       </button>
       <p class="lt-np-foot">Distância em linha reta a partir do teu dispositivo${escapeHtml(accuracy)}. A localização não sai daqui.</p></div>`;
 
@@ -1108,10 +1085,38 @@
     });
   }
 
+  // ─── UM PAINEL DE CADA VEZ ───────────────────────────────────────────
+  // O Perto de mim, a pesquisa (mapa-search-motor.js) e o "Mostrar no mapa"
+  // (mapa-metro-lisboa.js) avisam com o evento "lt:painel" quando abrem: os
+  // outros dois fecham-se, e os painéis do mapa (estação, comboio, paragem,
+  // legenda) também. Nunca ficam dois por cima um do outro.
+  function anunciar(nome) {
+    window.dispatchEvent(new CustomEvent("lt:painel", { detail: nome }));
+  }
+  function fecharPaineisDoMapa() {
+    for (const n of [
+      "MapaDetails",
+      "MapaStation",
+      "GtfsHorarios",
+      "MapaCM",
+      "MapaInfo",
+    ]) {
+      const m = window[n];
+      try {
+        if (m && m.isOpen && m.isOpen()) m.close();
+      } catch (_) {}
+    }
+  }
+  window.addEventListener("lt:painel", (e) => {
+    if (e.detail !== "perto") close();
+    fecharPaineisDoMapa();
+  });
+
   function open() {
     injectStyles();
     if (!overlay) build();
     if (isOpen) return;
+    anunciar("perto");
     isOpen = true;
     lastFocus = document.activeElement;
     loadRange();
@@ -1210,15 +1215,14 @@
       .map((el) => ({ el, h: el.offsetHeight || 42 }));
     const eye = document.getElementById("btn-mapview");
     const menu = document.getElementById("mapview-menu");
-    const eyeH = eye ? eye.offsetHeight || 42 : 0;
     for (const b of pilha) {
       b.el.style.top = Math.round(top) + "px";
       top += b.h + gap;
     }
-    // O menu das camadas alinha por baixo do seu próprio botão.
+    // O menu das camadas (computador) abre à esquerda da pilha, à altura do
+    // seu botão: por baixo dele tapava a mira e a lupa.
     if (eye && menu) {
-      menu.style.top =
-        Math.round(parseFloat(eye.style.top || 0) + eyeH + 6) + "px";
+      menu.style.top = Math.round(parseFloat(eye.style.top || 0)) + "px";
     }
   }
 

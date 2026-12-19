@@ -119,6 +119,15 @@
       toggle: (train) => (R() ? R().toggleFollowMode(train) : false),
     },
 
+    // Vista 3D do condutor (mapa-3d.js): um botão ao lado do seguir, só
+    // enquanto se segue. Sem o módulo, não há botão.
+    vista3d: {
+      disponivel: () => !!window.Mapa3D,
+      isActive: (id) => !!(window.Mapa3D && window.Mapa3D.ligadoEm(id)),
+      toggle: (train) =>
+        window.Mapa3D ? window.Mapa3D.alternar(train.id) : false,
+    },
+
     routeFocus: {
       start: (train) => {
         if (R()) R().startRouteFocus(train);
@@ -130,6 +139,13 @@
         }
       },
       isFocused: () => !!(R() && R().isRouteFocused()),
+      // Sem foco (aberto a partir de uma estação): só o trajeto que falta.
+      mostrar: (train) => {
+        if (R() && R().mostrarTrajeto) R().mostrarTrajeto(train);
+      },
+      esconder: () => {
+        if (R() && R().esconderTrajeto) R().esconderTrajeto();
+      },
     },
 
     // Os marcadores são a fonte mais fresca do comboio.

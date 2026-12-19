@@ -19,6 +19,7 @@ resources/
 web/scripts/bateria-pagina.mjs
 web/scripts/peso-pagina.mjs
 web/scripts/simplificar_retas.py
+web/scripts/overture-edificios.py
 test-extras-helpers.js
 test-station-poller.js
 capacitor.config.json

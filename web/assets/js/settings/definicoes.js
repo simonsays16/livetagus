@@ -72,6 +72,7 @@
     "lt_occ_off",
     "mapview",
     "mapview_known",
+    "lt_cm_modo",
     "lt_geo_auto",
     "lt_near_open",
     "lt_near_range",
@@ -175,8 +176,8 @@
   // as cores são os mesmos do MapaView.
   const CAMADAS = [
     { g: "ml", nome: "Metro de Lisboa", cor: "#e2231a" },
-    { g: "mts", nome: "Metro Sul do Tejo", cor: "#6cc24a" },
-    { g: "cp", nome: "CP (Comboios de Portugal)", cor: "#16a34a" },
+    { g: "mts", nome: "Metro Sul do Tejo", cor: "#15397F" },
+    { g: "cp", nome: "CP (Comboios de Portugal)", cor: "#388344" },
   ];
   function camadasVisiveis() {
     if (window.MapaView && typeof window.MapaView.getVisible === "function") {
@@ -227,6 +228,49 @@
         .filter((x) => vis.has(x))
         .join(","),
     );
+  }
+
+  // ─── PARAGENS DA CARRIS METROPOLITANA NO MAPA ──────────────────────────
+  // As mesmas do menu do olho (mapa-cm.js, lt_cm_modo): "estacoes" e "perto"
+  // juntam-se; "todas" já inclui as outras duas e desliga-as; sem nenhuma,
+  // voltam as das estações. O raio de "perto" é só para o mapa. Gravado pelo
+  // LTDef: o mapa aberto aplica logo (evento "lt:def").
+  const KEY_CM = "lt_cm_modo";
+  const RAIOS_CM = [500, 1000, 2000];
+  function modoCM() {
+    try {
+      const v = JSON.parse(get(KEY_CM, "null"));
+      if (v && typeof v === "object") {
+        const raio = RAIOS_CM.includes(v.raio) ? v.raio : 1000;
+        if (typeof v.modo === "string")
+          return {
+            estacoes: v.modo === "estacoes",
+            perto: v.modo === "perto",
+            todas: v.modo === "todas",
+            raio,
+          };
+        return {
+          estacoes: !!v.estacoes,
+          perto: !!v.perto,
+          todas: !!v.todas,
+          raio,
+        };
+      }
+    } catch (_) {}
+    return { estacoes: true, perto: false, todas: false, raio: 1000 };
+  }
+  function mudarModoCM(k, raio) {
+    const m = modoCM();
+    if (k === "todas") {
+      m.todas = !m.todas;
+      if (m.todas) m.estacoes = m.perto = false;
+      else if (!m.perto) m.estacoes = true;
+    } else if (k === "estacoes" || k === "perto") {
+      m[k] = !m[k];
+      if (m[k]) m.todas = false;
+    }
+    if (raio) m.raio = raio;
+    set(KEY_CM, JSON.stringify(m));
   }
 
   // ─── ESTILOS ───────────────────────────────────────────────────────────
@@ -892,9 +936,13 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
     const abrirEstacao = get("lt_near_station") === "1";
     const raio = parseInt(get("lt_near_range", ""), 10);
     const raioAtual = RAIOS.indexOf(raio) >= 0 ? raio : RAIO_PADRAO;
+    const cm = modoCM();
+    const favs =
+      contarLista("cm_saved_stops") + contarLista("lt_saved_stations");
 
     let html = `
       <p class="ltd-group">Mostrar no mapa</p>
+      <p class="ltd-hint">Os outros operadores ajudam-te a chegar à Fertagus e a seguir viagem depois dela.</p>
       <div class="ltd-row">
         <div class="ltd-txt"><p class="ltd-name"><span class="ltd-dot" style="background:#1d4ed8"></span>Fertagus</p></div>
         <span class="ltd-fixed">Sempre</span>
@@ -907,13 +955,46 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
           dados: ` data-g="${c.g}"`,
         }),
       ).join("")}
-      <a class="ltd-link" href="/paragens">
-        <span class="ltd-txt">
-          <span class="ltd-name" style="display:block">Carris Metropolitana e paragens guardadas</span>
-          <span class="ltd-desc" style="display:block">A Carris aparece sempre no mapa. As tuas paragens guardadas gerem-se em A minha paragem.</span>
-        </span>
-        ${SVG_SETA}
-      </a>
+
+      <p class="ltd-group">Paragens da Carris Metropolitana</p>
+      ${linhaSwitch({
+        nome: "Junto às estações",
+        desc: "As paragens junto às estações da Fertagus.",
+        on: cm.estacoes,
+        acao: "cm-modo",
+        dados: ' data-k="estacoes"',
+      })}
+      ${linhaSwitch({
+        nome: "Perto de mim",
+        desc: "Todas as que estão num raio à tua volta. A localização fica no dispositivo.",
+        on: cm.perto,
+        acao: "cm-modo",
+        dados: ' data-k="perto"',
+      })}
+      ${
+        cm.perto && !cm.todas
+          ? `<div class="ltd-row is-col">
+        <div class="ltd-txt">
+          <p class="ltd-name">Raio no mapa</p>
+          <p class="ltd-desc">Só para as paragens no mapa. O da lista Perto de mim é o de baixo.</p>
+        </div>
+        ${seg(
+          "cm-raio",
+          RAIOS_CM.map((r) => ({ v: String(r), t: fmtRaio(r) })),
+          String(cm.raio),
+          "Raio no mapa",
+        )}
+      </div>`
+          : ""
+      }
+      ${linhaSwitch({
+        nome: "Todas",
+        desc: "Todas as paragens da Carris Metropolitana. Descarrega a lista completa.",
+        on: cm.todas,
+        acao: "cm-modo",
+        dados: ' data-k="todas"',
+      })}
+      <p class="ltd-hint">Aparecem a partir do zoom 13. Também se escolhem no olho do mapa.</p>
 
       <p class="ltd-group">Perto de mim</p>
       ${linhaSwitch({
@@ -953,7 +1034,25 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
           (r) =>
             `<option value="${r}"${r === raioAtual ? " selected" : ""}>${fmtRaio(r)}</option>`,
         ).join("")}</select>
-      </div>`;
+      </div>
+
+      <p class="ltd-group">Favoritos</p>
+      <div class="ltd-row">
+        <div class="ltd-txt">
+          <p class="ltd-name">Paragens e estações</p>
+          <p class="ltd-desc">Guardam-se com a estrela, por baixo do X, em qualquer paragem ou estação do mapa. Ficam sempre à vista no mapa e na pesquisa.</p>
+        </div>
+        <span class="ltd-fixed">${favs ? `${favs} ${favs === 1 ? "guardada" : "guardadas"}` : "Nenhuma"}</span>
+      </div>
+
+      <p class="ltd-group">Ajuda</p>
+      <a class="ltd-link" href="/mapa?tour=1" data-ltd="tour">
+        <span class="ltd-txt">
+          <span class="ltd-name" style="display:block">Tour do mapa</span>
+          <span class="ltd-desc" style="display:block">Como funciona o mapa, e estas opções outra vez.</span>
+        </span>
+        ${SVG_SETA}
+      </a>`;
     return html;
   }
 
@@ -1149,6 +1248,25 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
       case "geo-estacao":
         set("lt_near_station", ligado ? null : "1");
         return redesenharMantendoFoco('[data-ltd="geo-estacao"]');
+      case "cm-modo": {
+        const k = el.getAttribute("data-k");
+        mudarModoCM(k);
+        return redesenharMantendoFoco(`[data-ltd="cm-modo"][data-k="${k}"]`);
+      }
+      case "cm-raio": {
+        const v = el.getAttribute("data-v");
+        mudarModoCM(null, parseInt(v, 10));
+        return redesenharMantendoFoco(`[data-ltd="cm-raio"][data-v="${v}"]`);
+      }
+      case "tour":
+        evento("definicoes_tour");
+        // Já no mapa: fecha o menu e começa aqui, sem recarregar a página.
+        if (window.MapaTour && window.MapaTour.iniciar) {
+          e.preventDefault();
+          if (window.LTMenu) window.LTMenu.fechar();
+          setTimeout(() => window.MapaTour.iniciar({ rever: true }), 350);
+        }
+        return; // fora do mapa, segue o link
     }
   }
 

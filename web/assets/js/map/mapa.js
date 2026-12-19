@@ -212,12 +212,15 @@ document.addEventListener("DOMContentLoaded", () => {
       maxZoom: MAPA.MAX_ZOOM,
       maxBounds: MAPA.MAX_BOUNDS,
       attributionControl: false,
-      dragRotate: false,
-      pitchWithRotate: false,
+      // Rodar e inclinar: com o botão direito (ou Ctrl) e o rato, com dois
+      // dedos a rodar e com dois dedos a subir/descer. Plano por omissão:
+      // inclinado, o MapLibre pede mais tiles e trabalha mais por frame, por
+      // isso só quando o utilizador quer (ou ao seguir um comboio).
+      dragRotate: true,
+      pitchWithRotate: true,
       touchZoomRotate: true,
-      // Mapa sempre plano: o estilo não tem 3D e assim o MapLibre nunca
-      // desenha em perspetiva (mais tiles e mais trabalho por frame).
-      maxPitch: 0,
+      touchPitch: true,
+      maxPitch: 60,
       // Os nomes aparecem de uma vez. Com o fade por omissão (300 ms), depois
       // de cada gesto o mapa continuava a redesenhar-se inteiro só para os
       // nomes acabarem de aparecer: ~16 frames/s medidos, sem nada a mexer.
@@ -227,7 +230,6 @@ document.addEventListener("DOMContentLoaded", () => {
       // pinta menos de metade. Ecrãs até 2x não mudam.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     });
-    mapInstance.touchZoomRotate.disableRotation();
 
     window.MapaRender.setMap(mapInstance);
 
@@ -235,10 +237,24 @@ document.addEventListener("DOMContentLoaded", () => {
     // anteriores: o "i" entra primeiro para ficar por baixo do zoom.
     mapInstance.addControl(new InfoControl(), "bottom-right");
 
+    // A bússola (por baixo do zoom) só aparece com o mapa rodado ou
+    // inclinado: tocá-la volta a norte e a plano (ver .lt-rodado no
+    // mapa.html).
     mapInstance.addControl(
-      new maplibregl.NavigationControl({ showCompass: false }),
+      new maplibregl.NavigationControl({
+        showCompass: true,
+        visualizePitch: true,
+      }),
       "bottom-right",
     );
+    const marcarRodado = () => {
+      const rodado =
+        Math.abs(mapInstance.getBearing()) > 0.5 ||
+        mapInstance.getPitch() > 0.5;
+      document.documentElement.classList.toggle("lt-rodado", rodado);
+    };
+    mapInstance.on("rotate", marcarRodado);
+    mapInstance.on("pitch", marcarRodado);
 
     mapInstance.on("zoom", () => {
       window.MapaRender.onZoomChange(mapInstance.getZoom());

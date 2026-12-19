@@ -1033,6 +1033,7 @@
         <button data-ltg-action="close"
           class="absolute right-4 top-3 md:top-5 w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
           aria-label="Fechar">${ICON_X}</button>
+        ${opts.fav && window.MapaFavoritos ? window.MapaFavoritos.botaoHtml(opts.fav) : ""}
 
         <div class="flex items-center gap-2 mb-3">
           <img src="${escapeHtml(bundle.logo)}" alt="" class="w-5 h-5 object-contain" data-ltg-logo="1">
@@ -1253,6 +1254,7 @@
                <img src="${FERTAGUS_LOGO}" alt="" data-ltg-logo></button>`
           : "",
         title: view.name,
+        fav: view.ref,
         subtitle: active
           ? `Próximas partidas · ${active.label}`
           : "Próximas partidas",
@@ -1385,6 +1387,17 @@
       fromSec: fromSecDe(opts && opts.fromTime),
       state: resolved.entries.length ? "loading" : "unmatched",
       scrollTop: 0,
+    };
+    // A estação como o mapa-favoritos.js a conhece (a estrela): o id de quem
+    // abriu (geojson ou pesquisa) e o stop_id do horário.
+    const coords = resolved.primary && resolved.primary.coordinates;
+    view.ref = {
+      op: bundle.op,
+      id: station.id != null ? station.id : null,
+      stopId: (resolved.primary && resolved.primary.stop_id) || station.stopId,
+      name: view.name,
+      lat: Array.isArray(coords) ? coords[1] : null,
+      lng: Array.isArray(coords) ? coords[0] : null,
     };
 
     if (resolved.entries.length) {

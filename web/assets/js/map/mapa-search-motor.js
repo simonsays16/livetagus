@@ -70,7 +70,7 @@
     },
     fertagus: {
       label: "Fertagus",
-      dot: "#7c3aed",
+      dot: "#5380EE", // azul da LiveTagus
       glyph: "rail",
       logo: "/assets/img/logos/fertagus.png",
     },
@@ -82,13 +82,13 @@
     },
     mts: {
       label: "Metro Sul",
-      dot: "#6cc24a",
+      dot: "#15397F", // azul-escuro do logótipo
       glyph: "metro",
       logo: "/assets/img/logos/mts.png",
     },
     cp: {
       label: "CP",
-      dot: "#0075C9",
+      dot: "#388344", // verde do logótipo
       glyph: "rail",
       logo: "/assets/img/logos/cp.png",
     },
@@ -106,7 +106,6 @@
   // ═══ ÍCONES INLINE (independentes do lucide) ═════════════════════════════════
   const SVG_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
   const SVG_X = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
-  const SVG_CHEVRON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
   const GLYPH_RAIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 12h14"/><path d="M9 18l-2 3"/><path d="M15 18l2 3"/><circle cx="9" cy="15" r="0.9" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="0.9" fill="currentColor" stroke="none"/></svg>`;
   const GLYPH_BUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M3 11h18"/><path d="M7 17v2.2"/><path d="M17 17v2.2"/><circle cx="7.5" cy="14" r="0.9" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="0.9" fill="currentColor" stroke="none"/></svg>`;
   const GLYPH_METRO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 12 5l8 14"/><path d="M8.5 12.2 12 18l3.5-5.8"/></svg>`;
@@ -172,111 +171,102 @@
     .lt-search-btn svg { width: 1.15rem; height: 1.15rem; }
     .lt-search-btn png { width: 1.15rem; height: 1.15rem; }
 
-    /* Overlay */
+    /* Swiss, como as Definições e as páginas novas: fundo liso, cantos
+       retos, régua de 2 px, texto em 14/16/20 em caixa normal e o azul só
+       para estados (escolhido, foco, hover). Sem vidro nem sombras. */
     .lt-search-overlay {
       position: fixed; inset: 0; z-index: 60;
-      background: rgba(9,9,11,.42);
-      -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+      background: rgba(0,0,0,.4);
       opacity: 0; pointer-events: none;
-      transition: opacity .28s cubic-bezier(.16,1,.3,1);
+      transition: opacity .22s ease;
     }
     .lt-search-overlay.lt-open { opacity: 1; pointer-events: auto; }
 
     .lt-search-sheet {
+      --sw-bg: #fff; --sw-ink: #09090b; --sw-soft: #3f3f46; --sw-mute: #71717a;
+      --sw-line: #e4e4e7; --sw-panel: #f4f4f5; --sw-accent: #2563eb;
       position: absolute; top: 0; left: 0; right: 0;
       display: flex; flex-direction: column;
       max-height: 88dvh; overflow: hidden;
-      background: #fff;
-      /* Cantos arredondados em baixo em vez de um corte a régua com uma borda
-         — no telemóvel a borda reta lia-se como uma barra solta. */
-      border-radius: 0 0 16px 16px;
-      box-shadow: 0 24px 48px -12px rgba(0,0,0,.35);
+      background: var(--sw-bg); color: var(--sw-ink);
+      border-bottom: 2px solid var(--sw-ink);
       padding-top: env(safe-area-inset-top, 0px);
       transform: translateY(-14px); opacity: 0;
-      transition: transform .34s cubic-bezier(.16,1,.3,1), opacity .28s ease;
+      transition: transform .28s cubic-bezier(.16,1,.3,1), opacity .22s ease;
     }
-    html.dark .lt-search-sheet { background: #09090b; }
+    html.dark .lt-search-sheet {
+      --sw-bg: #09090b; --sw-ink: #fafafa; --sw-soft: #d4d4d8; --sw-mute: #a1a1aa;
+      --sw-line: rgba(255,255,255,.12); --sw-panel: #131316; --sw-accent: #3b82f6;
+    }
     .lt-search-overlay.lt-open .lt-search-sheet { transform: translateY(0); opacity: 1; }
 
     @media (min-width: 768px) {
       .lt-search-sheet {
         left: 50%; right: auto; transform: translate(-50%, -14px);
         width: 560px; max-width: calc(100vw - 2rem);
-        margin-top: 6vh; border-radius: 14px;
-        border: 1px solid rgb(228 228 231); overflow: hidden;
-        max-height: 78dvh;
+        margin-top: 6vh; max-height: 78dvh;
+        border: 1px solid var(--sw-ink); border-top-width: 2px;
       }
-      html.dark .lt-search-sheet { border-color: rgb(24 24 27); }
       .lt-search-overlay.lt-open .lt-search-sheet { transform: translate(-50%, 0); }
     }
 
     /* Aviso curto (limite de paragens guardadas, por ex.) */
     .lt-search-toast {
-      position: absolute; left: 50%; bottom: .875rem; z-index: 2;
+      position: absolute; left: 50%; bottom: 14px; z-index: 2;
       transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
-      max-width: calc(100% - 2rem); text-align: center;
-      padding: .5rem .8rem; border-radius: 8px;
-      background: #18181b; color: #fff;
-      font-size: 11px; letter-spacing: .02em; line-height: 1.35;
-      box-shadow: 0 8px 24px -8px rgba(0,0,0,.5);
+      max-width: calc(100% - 2rem); text-align: left;
+      padding: 10px 14px; background: var(--sw-ink); color: var(--sw-bg);
+      font-size: 14px; font-weight: 600; line-height: 1.35;
       transition: opacity .2s ease, transform .2s ease;
     }
-    html.dark .lt-search-toast { background: #fafafa; color: #18181b; }
     .lt-search-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
-    /* Cabeçalho: campo + cancelar */
+    /* Cabeçalho: campo + fechar */
     .lt-search-head {
-      display: flex; align-items: center; gap: .625rem;
-      /* .5rem + os 4px de topo dos filtros = os .75rem originais */
-      padding: 1rem 1rem .5rem;
+      display: flex; align-items: center; gap: 12px;
+      /* 8px + os 4px de topo dos filtros */
+      padding: 12px 20px 8px;
     }
     .lt-search-field {
-      flex: 1; display: flex; align-items: center; gap: .625rem;
-      height: 44px; padding: 0 .875rem;
-      border: 1px solid rgb(228 228 231); border-radius: 10px;
-      background: #fafafa; transition: border-color .18s ease, background .18s ease;
+      flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0;
+      height: 52px; border-bottom: 2px solid var(--sw-line);
+      transition: border-color .15s ease;
     }
-    html.dark .lt-search-field { border-color: rgb(39 39 42); background: #131316; }
-    .lt-search-field.is-focus { border-color: #18181b; background: #fff; }
-    html.dark .lt-search-field.is-focus { border-color: #fff; background: #09090b; }
-    .lt-search-field > svg { width: 1.05rem; height: 1.05rem; color: #a1a1aa; flex-shrink: 0; }
-    .lt-search-field > png { width: 1.05rem; height: 1.05rem; color: #a1a1aa; flex-shrink: 0; }
+    .lt-search-field.is-focus { border-bottom-color: var(--sw-ink); }
+    .lt-search-field > svg { width: 20px; height: 20px; color: var(--sw-mute); flex-shrink: 0; }
     .lt-search-input {
-      flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
-      font-family: inherit; font-size: 16px; color: #18181b;
-      letter-spacing: -.01em;
+      flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 0;
+      font-family: inherit; font-size: 20px; font-weight: 600; letter-spacing: -.02em;
+      color: var(--sw-ink);
     }
-    html.dark .lt-search-input { color: #fff; }
-    .lt-search-input::placeholder { color: #a1a1aa; }
+    .lt-search-input::placeholder { color: var(--sw-mute); font-weight: 500; }
+    /* O foco já se vê na régua por baixo do campo. */
+    .lt-search-sheet .lt-search-input:focus-visible { outline: 0; }
     .lt-search-clear {
       display: none; align-items: center; justify-content: center;
-      width: 22px; height: 22px; border: 0; padding: 0; cursor: pointer;
-      border-radius: 9999px; background: rgba(0,0,0,.06); color: #52525b; flex-shrink: 0;
+      width: 36px; height: 36px; border: 0; padding: 0; cursor: pointer;
+      background: transparent; color: var(--sw-ink); flex-shrink: 0;
     }
-    html.dark .lt-search-clear { background: rgba(255,255,255,.1); color: #d4d4d8; }
+    .lt-search-clear:hover { color: var(--sw-accent); }
     .lt-search-clear.is-on { display: inline-flex; }
-    .lt-search-clear svg { width: .7rem; height: .7rem; }
-    .lt-search-clear png { width: .7rem; height: .7rem; }
+    .lt-search-clear svg { width: 16px; height: 16px; }
     .lt-search-cancel {
-      border: 0; background: transparent; cursor: pointer; padding: .25rem .25rem;
-      font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .12em;
-      text-transform: uppercase; color: #71717a; white-space: nowrap;
-      transition: color .15s ease;
+      border: 0; background: transparent; cursor: pointer; padding: 0 2px; min-height: 44px;
+      font-family: inherit; font-size: 16px; font-weight: 600; color: var(--sw-ink);
+      white-space: nowrap; transition: color .15s ease;
     }
-    .lt-search-cancel:hover { color: #18181b; }
-    html.dark .lt-search-cancel:hover { color: #fff; }
+    .lt-search-cancel:hover { color: var(--sw-accent); }
+    .lt-search-sheet :focus-visible { outline: 2px solid var(--sw-accent); outline-offset: 2px; }
 
-    /* Chips de operador */
+    /* Filtros por operador: uma régua de botões quadrados */
     .lt-search-filters {
-      display: flex; align-items: center; gap: .5rem;
+      display: flex; align-items: center;
       /* Não encolhe quando a sheet chega ao max-height: a encolher, esmagava
-         os chips e cortava-os. */
+         os filtros e cortava-os. */
       flex: 0 0 auto;
-      /* O overflow-y: hidden abaixo recorta no limite da caixa. Sem folga em
-         cima, o rebordo dos chips (e o anel de foco) ficava cortado — a linha
-         parecia não ter topo. Os 4px de cima são compensados no .lt-search-head,
-         para o espaçamento total ficar igual. */
-      padding: 4px 1rem .875rem;
+      /* O overflow-y: hidden abaixo recorta no limite da caixa: os 4px de
+         cima são a folga do anel de foco. */
+      padding: 4px 20px 14px;
       /* Com overflow-x: auto, deixar o eixo Y em visible fá-lo computar para
          auto — e qualquer filho mais alto do que a linha punha uma barra
          vertical. Fica hidden, agora com folga. */
@@ -287,38 +277,26 @@
     .lt-search-filters::-webkit-scrollbar { display: none; width: 0; height: 0; }
     .lt-chip {
       display: inline-flex; align-items: center; justify-content: center;
-      /* box-sizing explícito: a altura não pode depender de o build do
-         Tailwind trazer ou não o preflight. align-self fixa o chip
-         independentemente do contentor. */
       box-sizing: border-box; align-self: center;
-      gap: .4rem; flex: 0 0 auto;
-      /* Altura fixa em vez de depender do conteúdo: os chips têm conteúdos
-         diferentes (nada, logótipo, estrela) e ficavam com alturas diferentes. */
-      height: 32px; min-height: 32px; max-height: 32px;
-      padding: 0 .75rem; cursor: pointer;
-      border: 1px solid rgb(228 228 231); border-radius: 9999px;
-      background: transparent; color: #71717a;
-      font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1;
-      letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
-      transition: background .16s ease, color .16s ease, border-color .16s ease;
+      gap: 6px; flex: 0 0 auto;
+      height: 40px; min-height: 40px; max-height: 40px;
+      padding: 0 12px; cursor: pointer;
+      border: 1px solid var(--sw-ink); border-radius: 0;
+      background: transparent; color: var(--sw-ink);
+      font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap;
+      transition: background .15s ease, color .15s ease;
     }
-    /* Nada dentro do chip pode crescer nem encolher. */
+    .lt-chip + .lt-chip { margin-left: -1px; }
+    /* Nada dentro do filtro pode crescer nem encolher. */
     .lt-chip > * { flex-shrink: 0; }
-    html.dark .lt-chip { border-color: rgb(39 39 42); color: #a1a1aa; }
-    .lt-chip:hover { color: #18181b; }
-    html.dark .lt-chip:hover { color: #fff; }
-    .lt-chip .lt-chip-logo { width: 14px; height: 14px; object-fit: contain; display: block; }
-    .lt-chip .lt-chip-star {
-      width: 13px; height: 13px; display: inline-flex; color: #eab308;
-    }
-    /* Sem esta regra o SVG assumia o tamanho por omissão e esticava o chip. */
+    .lt-chip:hover { color: var(--sw-accent); }
+    .lt-chip .lt-chip-logo { width: 16px; height: 16px; object-fit: contain; display: block; }
+    .lt-chip .lt-chip-star { width: 14px; height: 14px; display: inline-flex; color: #eab308; }
     .lt-chip .lt-chip-star svg { width: 100%; height: 100%; display: block; }
-    .lt-chip .lt-chip-star png { width: 100%; height: 100%; display: block; }
     /* Anel de foco por dentro: um outline por fora era recortado pelo
        overflow da linha. */
-    .lt-chip:focus-visible { outline: 2px solid #3b82f6; outline-offset: -3px; }
-    .lt-chip.is-on { background: #18181b; color: #fff; border-color: #18181b; }
-    html.dark .lt-chip.is-on { background: #fff; color: #18181b; border-color: #fff; }
+    .lt-chip:focus-visible { outline: 2px solid var(--sw-accent); outline-offset: -4px; }
+    .lt-chip.is-on { background: var(--sw-ink); color: var(--sw-bg); }
 
     /* Resultados */
     .lt-search-results {
@@ -327,94 +305,79 @@
          punha uma barra horizontal no fundo da lista. */
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      border-top: 1px solid rgb(244 244 245);
+      border-top: 1px solid var(--sw-ink);
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
-    html.dark .lt-search-results { border-top-color: rgb(24 24 27); }
     .lt-sr-hidden {
-      display: block; width: 100%; margin: .5rem 0 .25rem; padding: .7rem .9rem;
-      border: 1px dashed rgb(228 228 231); border-radius: 10px;
-      background: none; font: inherit; font-size: 11px; color: rgb(113 113 122);
+      display: block; width: 100%; margin: 0; padding: 14px 20px;
+      border: 0; border-top: 1px solid var(--sw-line); background: none;
+      font: inherit; font-size: 14px; line-height: 1.45; color: var(--sw-soft);
       text-align: left; cursor: pointer;
     }
-    html.dark .lt-sr-hidden { border-color: rgb(39 39 42); color: rgb(161 161 170); }
-    .lt-sr-hidden b { color: rgb(9 9 11); }
-    html.dark .lt-sr-hidden b { color: #fff; }
-    .lt-sr-hidden:hover { border-style: solid; }
+    .lt-sr-hidden b { color: var(--sw-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .lt-sr-hidden:hover b { color: var(--sw-accent); }
 
-    .lt-search-hint {
-      padding: .875rem 1.25rem .5rem;
-      font-size: 9px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase;
-      color: #a1a1aa;
-    }
+    .lt-search-hint { margin: 0; padding: 14px 20px 4px; font-size: 14px; font-weight: 600; color: var(--sw-mute); }
 
     /* A linha é um contentor (não um botão): tem DOIS alvos independentes,
        abrir e guardar. Um <button> dentro de outro é HTML inválido. */
     .lt-sr-row {
       display: flex; align-items: stretch; width: 100%; min-width: 0;
-      border-bottom: 1px solid rgb(244 244 245);
-      transition: background .14s ease;
+      border-bottom: 1px solid var(--sw-line);
     }
-    html.dark .lt-sr-row { border-bottom-color: rgb(24 24 27); }
-    .lt-sr-row:hover, .lt-sr-row.is-active { background: #fafafa; }
-    html.dark .lt-sr-row:hover, html.dark .lt-sr-row.is-active { background: #131316; }
+    .lt-sr-row.is-active { background: var(--sw-panel); }
 
     .lt-sr-hit {
       flex: 1; min-width: 0;
-      display: flex; align-items: center; gap: .875rem;
-      padding: .8rem .35rem .8rem 1.25rem;
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 4px 12px 20px;
       cursor: pointer; text-align: left; background: transparent; border: 0;
       font-family: inherit; color: inherit;
     }
-    .lt-sr-hit:focus-visible, .lt-sr-fav:focus-visible {
-      outline: 2px solid #3b82f6; outline-offset: -3px;
-    }
+    .lt-sr-hit:focus-visible, .lt-sr-fav:focus-visible { outline-offset: -3px; }
 
     /* Estrela de favorito: alvo de 44px, amarela quando guardado. */
     .lt-sr-fav {
-      flex-shrink: 0; width: 44px; padding: 0; border: 0; cursor: pointer;
+      flex-shrink: 0; width: 48px; padding: 0; border: 0; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
-      background: transparent; color: #d4d4d8;
-      transition: color .16s ease, transform .12s ease;
+      background: transparent; color: var(--sw-mute);
+      transition: color .15s ease;
     }
-    html.dark .lt-sr-fav { color: #3f3f46; }
     .lt-sr-fav svg {
-      width: 1.05rem; height: 1.05rem; display: block;
+      width: 18px; height: 18px; display: block;
       fill: none; stroke: currentColor; stroke-width: 1.7;
     }
-    .lt-sr-fav:hover { color: #a1a1aa; }
-    .lt-sr-fav:active { transform: scale(.86); }
+    .lt-sr-fav:hover { color: var(--sw-ink); }
     .lt-sr-fav.is-on { color: #eab308; }
     .lt-sr-fav.is-on svg { fill: currentColor; stroke: currentColor; }
 
+    /* Logótipo num círculo branco com régua fina, como a lista de
+       operadores do início. */
     .lt-sr-ic {
       position: relative; flex-shrink: 0;
-      width: 38px; height: 38px; border-radius: 10px;
+      width: 30px; height: 30px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
-      border: 1px solid rgb(228 228 231); color: #3f3f46; background: #fff;
+      border: 1px solid var(--sw-line); color: #3f3f46; background: #fff;
     }
-    html.dark .lt-sr-ic { border-color: rgb(39 39 42); color: #d4d4d8; background: #0d0d10; }
-    .lt-sr-ic svg { width: 1.1rem; height: 1.1rem; }
-
-    /* Logótipo do operador dentro do quadrado do resultado */
-    .lt-sr-logo {
-      width: 22px; height: 22px; object-fit: contain; display: block;
-    }
+    .lt-sr-ic svg { width: 16px; height: 16px; }
+    .lt-sr-logo { width: 20px; height: 20px; object-fit: contain; display: block; }
     .lt-sr-ic .lt-sr-glyph { display: none; }
     .lt-sr-ic.is-fallback .lt-sr-logo { display: none; }
     .lt-sr-ic.is-fallback .lt-sr-glyph { display: inline-flex; }
+    /* O círculo é sempre branco: fica o logótipo claro (o da Carris). */
+    .lt-sr-ic .lt-logo-dark { display: none; }
     .lt-logo-light { display: block; }
     .lt-logo-dark { display: none; }
-    html.dark .lt-logo-light { display: none; }
-    html.dark .lt-logo-dark { display: block; }
-    /* Selo de "guardada" no canto do quadrado */
+    .lt-chip .lt-logo-dark { display: none; }
+    html.dark .lt-chip .lt-logo-light { display: none; }
+    html.dark .lt-chip .lt-logo-dark { display: block; }
+    /* Selo de "guardada" no canto do círculo */
     .lt-sr-star {
-      position: absolute; right: -3px; top: -3px;
-      width: 14px; height: 14px; border-radius: 9999px;
+      position: absolute; right: -4px; top: -4px;
+      width: 14px; height: 14px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
-      background: #FFDD00; color: #18181b; border: 2px solid #fff;
+      background: #FFDD00; color: #09090b; border: 2px solid var(--sw-bg);
     }
-    html.dark .lt-sr-star { border-color: #09090b; }
     .lt-sr-star svg { width: 8px; height: 8px; }
 
     /* display:block é o que faz o overflow/ellipsis funcionar — em elementos
@@ -423,49 +386,37 @@
     .lt-sr-main { flex: 1; min-width: 0; display: block; overflow: hidden; }
     .lt-sr-name {
       display: block; max-width: 100%;
-      font-size: 15px; font-weight: 500; letter-spacing: -.01em;
-      color: #18181b; line-height: 1.2;
+      font-size: 16px; font-weight: 600; letter-spacing: -.01em;
+      color: var(--sw-ink); line-height: 1.3; transition: color .15s;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    html.dark .lt-sr-name { color: #fff; }
+    .lt-sr-hit:hover .lt-sr-name { color: var(--sw-accent); }
     .lt-sr-sub {
-      display: flex; align-items: center; gap: .45rem; margin-top: .3rem;
+      display: flex; align-items: center; gap: 8px; margin-top: 4px;
       flex-wrap: nowrap; overflow: hidden; min-width: 0; max-width: 100%;
     }
-    .lt-sr-tag {
-      font-size: 9px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
-      color: #71717a; flex-shrink: 0;
-    }
+    .lt-sr-tag { font-size: 14px; color: var(--sw-mute); flex-shrink: 0; }
     .lt-sr-ctx {
       display: block; flex: 1 1 auto;
-      font-size: 10px; color: #a1a1aa; letter-spacing: .02em;
+      font-size: 14px; color: var(--sw-mute);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
     }
-    .lt-sr-pills { display: inline-flex; gap: .28rem; flex-shrink: 0; }
+    .lt-sr-pills { display: inline-flex; gap: 4px; flex-shrink: 0; }
     .lt-sr-pill {
       display: inline-flex; align-items: center; justify-content: center;
-      min-width: 18px; height: 16px; padding: 0 4px; border-radius: 4px;
-      font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: .01em;
+      min-width: 20px; height: 18px; padding: 0 4px;
+      font-size: 12px; font-weight: 700; line-height: 1;
     }
-    .lt-sr-chev { flex-shrink: 0; color: #d4d4d8; }
-    html.dark .lt-sr-chev { color: #52525b; }
-    .lt-sr-chev svg { width: 1rem; height: 1rem; }
 
-    .lt-sr-empty { padding: 3.5rem 1.5rem; text-align: center; }
-    .lt-sr-empty .lt-sr-empty-ic {
-      width: 44px; height: 44px; margin: 0 auto .75rem;
-      display: inline-flex; align-items: center; justify-content: center;
-      border-radius: 9999px; border: 1px solid rgb(228 228 231); color: #a1a1aa;
-    }
-    html.dark .lt-sr-empty .lt-sr-empty-ic { border-color: rgb(39 39 42); }
-    .lt-sr-empty .lt-sr-empty-ic svg { width: 1.2rem; height: 1.2rem; }
-    .lt-sr-empty p { font-size: 13px; color: #71717a; }
-    .lt-sr-empty p.small { font-size: 11px; color: #a1a1aa; margin-top: .35rem; }
+    .lt-sr-empty { padding: 20px 20px 28px; }
+    .lt-sr-empty p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sw-soft); }
+    .lt-sr-empty p.small { font-size: 14px; color: var(--sw-mute); margin-top: 6px; }
 
     @media (prefers-reduced-motion: reduce) {
       .lt-search-overlay, .lt-search-sheet, .lt-search-toast,
-      .lt-sr-fav { transition: none !important; }
+      .lt-sr-fav, .lt-chip { transition: none !important; }
     }`;
+
     const el = document.createElement("style");
     el.id = "lt-search-styles";
     el.innerHTML = css;
@@ -502,8 +453,23 @@
     return { cm, st };
   }
 
+  // Com o mapa-favoritos.js carregado, é ele que decide (as estrelas dos
+  // painéis e da pesquisa ficam sempre de acordo).
+  function refFav(item) {
+    const f = item.fav;
+    return {
+      op: f.store === "cm" ? "cm" : f.op,
+      id: f.id,
+      name: f.name,
+      lat: item.lat,
+      lng: item.lng,
+      lines: f.lines,
+    };
+  }
+
   function isFav(item, sets) {
     if (!item.fav) return false;
+    if (window.MapaFavoritos) return window.MapaFavoritos.has(refFav(item));
     return item.fav.store === "cm"
       ? sets.cm.has(String(item.fav.id))
       : sets.st.has(`${item.fav.op}:${item.fav.id}`);
@@ -530,6 +496,7 @@
   function toggleFav(item) {
     const fav = item.fav;
     if (!fav) return { saved: false };
+    if (window.MapaFavoritos) return window.MapaFavoritos.toggle(refFav(item));
 
     if (fav.store === "cm" && window.LTParagens) {
       // A lista partilhada trata do limite e vai buscar as linhas da paragem
@@ -1091,8 +1058,9 @@
 
   function rowHtml(item, idx) {
     const meta = OPERATORS[item.op] || {};
+    // O "·" só separa das linhas; sozinho, o contexto não precisa dele.
     const ctx = item.ctx
-      ? `<span class="lt-sr-ctx">· ${escapeHtml(item.ctx)}</span>`
+      ? `<span class="lt-sr-ctx">${item.pills && item.pills.length ? "· " : ""}${escapeHtml(item.ctx)}</span>`
       : "";
     // O operador é identificado pelo logótipo; o glifo só aparece se a imagem
     // não carregar (ver hookLogos). A bolinha de cor saiu — com o logótipo era
@@ -1124,7 +1092,6 @@
               ${ctx}
             </span>
           </span>
-          <span class="lt-sr-chev">${SVG_CHEVRON}</span>
         </button>
         ${star}
       </div>`;
@@ -1147,7 +1114,6 @@
   function emptyHtml(q) {
     return `
       <div class="lt-sr-empty">
-        <span class="lt-sr-empty-ic">${SVG_SEARCH}</span>
         <p>Sem resultados para "${escapeHtml(q)}".</p>
         <p class="small">Tenta outro nome ou muda o operador.</p>
       </div>`;
@@ -1443,6 +1409,9 @@
   // ═══ ABRIR / FECHAR ═══════════════════════════════════════════════════════════
   function open() {
     if (isOpen) return;
+    // Um painel de cada vez: o Perto de mim e o "Mostrar no mapa" fecham-se,
+    // e os painéis do mapa também (mapa-perto.js).
+    window.dispatchEvent(new CustomEvent("lt:painel", { detail: "pesquisa" }));
     // Decidido ANTES de construir o overlay, para o chip certo já nascer activo.
     // Se não houver nada guardado, abrir em "Guardadas" mostrava uma lista
     // vazia — nesse caso abre em "Todos".
@@ -1501,6 +1470,9 @@
   function onKey(e) {
     if (e.key === "Escape") close();
   }
+  window.addEventListener("lt:painel", (e) => {
+    if (e.detail !== "pesquisa") close();
+  });
 
   // ═══ BOTÃO FLUTUANTE ══════════════════════════════════════════════════════════
   function positionButton() {

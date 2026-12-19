@@ -104,6 +104,15 @@
       type="font/woff2"
       crossorigin
     />
+    <!-- As horas e o estado do menu (JetBrains Mono, 6,5 KB): sem isto só se
+         descobre depois do fonts.css e fica no fim da cadeia crítica. -->
+    <link
+      rel="preload"
+      href="/assets/fonts/jetbrains-mono-normal-variavel-v24-horas.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />
 
     <!-- MapLibre GL -->
@@ -520,6 +529,14 @@
         #details-panel[data-state="info"] {
           /* Em desktop não há diferença de altura — o conteúdo decide */
           height: auto;
+        }
+        /* Com a altura em auto, o h-full do .lt-shell não prende nada: a
+           lista crescia para lá dos 80dvh e ficava cortada, sem scroll (a da
+           Carris Metropolitana tem overscroll-behavior: contain e nem passava
+           a roda ao painel). Com o máximo no próprio shell (flex), o cabeçalho
+           fica e é a lista que encolhe e faz scroll. */
+        #details-panel > .lt-shell {
+          max-height: calc(80dvh - 2px);
         }
         /* O translate-y-full desloca o painel exactamente a sua própria altura.
            Em mobile isso chega, porque está colado a bottom: 0. Em desktop está
@@ -1546,6 +1563,21 @@
         + button {
         border-top-color: rgba(255, 255, 255, 0.08);
       }
+      /* Botão 3D dos detalhes do comboio: só enquanto se segue (o atributo
+         hidden não vencia o display:flex das classes). */
+      [data-details-action="3d"][hidden] {
+        display: none !important;
+      }
+      /* Bússola: só com o mapa rodado ou inclinado (classe posta pelo
+         mapa.js); na vista 3D do condutor a câmara é dela, não aparece. */
+      .maplibregl-ctrl-bottom-right .maplibregl-ctrl-compass {
+        display: none;
+      }
+      html.lt-rodado:not(.lt3d-condutor)
+        .maplibregl-ctrl-bottom-right
+        .maplibregl-ctrl-compass {
+        display: block;
+      }
       /* Os ícones +/− do MapLibre são imagens escuras: no tema escuro
          ficavam invisíveis no fundo preto. */
       html.dark .maplibregl-ctrl-group .maplibregl-ctrl-icon {
@@ -1707,8 +1739,17 @@
     <script src="/assets/js/map/mapa-info.js" defer></script>
     <script src="/assets/js/shared/paragens-guardadas.js" defer></script>
     <script src="/assets/js/map/mapa-guardadas.js" defer></script>
+    <!-- Favoritos de todos os operadores e "vistas há pouco" -->
+    <script src="/assets/js/map/mapa-favoritos.js" defer></script>
     <script src="/assets/js/map/mapa-search.js" defer></script>
     <script src="/assets/js/map/mapa-perto.js" defer></script>
     <script src="/assets/js/map/mapa.js" defer></script>
+    <!-- TESTE: vista do condutor em 3D ao seguir um comboio. Para tirar,
+         apagar esta linha, o ficheiro e a entrada no sw.js. -->
+    <script src="/assets/js/map/mapa-3d.js" defer></script>
+    <!-- TESTE: comboio simulado Roma-Areeiro → Coina, só com ?simular no
+         endereço. Para tirar, apagar esta linha, o ficheiro e a entrada no
+         sw.js. -->
+    <script src="/assets/js/map/mapa-simulacao.js" defer></script>
   </body>
 </html>

@@ -41,7 +41,7 @@
   // ═══ CONFIGURAÇÃO ══════════════════════════════════════════════════════
   const BUNDLE = "/data/gtfs/cp-comboios-de-portugal-gtfs-departures";
   const VIEW_GROUP = "cp";
-  const CP_COLOR = "#0075C9"; // cor de marca aproximada (o dot do menu do olho)
+  const CP_COLOR = "#388344"; // o verde do logótipo (o dot do menu do olho)
 
   // De onde vem a GEOMETRIA das linhas:
   //   "geojson" → /data/geojson/cp-lisboa-linhas.geojson: as quatro linhas da região
