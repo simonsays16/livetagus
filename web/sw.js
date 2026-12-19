@@ -1,5 +1,5 @@
 // --- BEGIN VERSIONS ---
-const GLOBAL_VERSION = "livetagus-v.rc11.19122026";
+const GLOBAL_VERSION = "livetagus-v.rc12.19122026";
 const ASSETS_VERSIONS = {
   "./index.html": "v.rc20.15122026",
   "./assets/js/pages/index.js": "v.rc11.15122026",
@@ -58,7 +58,7 @@ const ASSETS_VERSIONS = {
   "./assets/js/map/mapa-config.js": "v.rc1.19122026",
   "./assets/js/map/mapa-geo.js": "v.rc1.14122026",
   "./assets/js/map/mapa-api.js": "v.rc1.14122026",
-  "./assets/js/map/mapa-render.js": "v.rc3.19122026",
+  "./assets/js/map/mapa-render.js": "v.rc4.19122026",
   "./assets/js/map/mapa-icones.js": "v.rc1.14122026",
   "./assets/js/map/mapa-tema.js": "v.rc1.19122026",
   "./assets/js/map/mapa-linha.js": "v.rc1.14122026",

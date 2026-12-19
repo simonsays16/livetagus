@@ -20,6 +20,7 @@
   let routeFocusSignature = "";
   let routeFocusUserDetached = false; // user fez drag/wheel manualmente
   let isFlying = false;
+  let voo = 0; // número do movimento de câmara nosso em curso (ver voar)
 
   // Estações em cluster denso (norte) — precisam de slot system.
   const NORTH_CLUSTER = new Set([
@@ -217,8 +218,7 @@
     const padding = getRouteFocusPadding();
     const duration = subtle ? 700 : MAPA.ROUTE_FOCUS_DURATION_MS;
 
-    isFlying = true;
-    try {
+    voar(() =>
       mainMap.fitBounds(bounds, {
         padding,
         duration,
@@ -230,13 +230,32 @@
         // mapa (se rodar ou inclinar, deixa de se reaplicar).
         bearing: 0,
         pitch: 0,
-      });
-    } catch (e) {
-      console.warn("[MapaRender] fitBounds falhou:", e.message);
-    }
-    mainMap.once("moveend", () => {
+      }),
+    );
+  }
+
+  // Um movimento da câmara feito por nós (enquadrar, focar, seguir). Cada um
+  // leva um número, e só o "moveend" do que está em curso tira o isFlying.
+  // Antes, o moveend do enquadramento do percurso, interrompido por um toque
+  // em "seguir" logo a seguir a abrir o comboio, tirava-o a meio do easeTo
+  // do seguir: o jumpTo de cada frame cancelava esse easeTo e o mapa só
+  // rodava, sem zoom nem inclinação. Sem animação (o sistema a pedir menos
+  // movimento) o moveend já passou durante o mover().
+  function voar(mover, depois) {
+    const meu = ++voo;
+    isFlying = true;
+    const fim = () => {
+      if (meu !== voo) return;
       isFlying = false;
-    });
+      if (depois) depois();
+    };
+    try {
+      mover();
+    } catch (e) {
+      console.warn("[MapaRender] movimento da câmara falhou:", e.message);
+    }
+    if (mainMap.isMoving()) mainMap.once("moveend", fim);
+    else fim();
   }
 
   function recomputeRouteFocusIfNeeded(train) {
@@ -461,17 +480,15 @@
     // Limpa qualquer focus em comboio para evitar conflitos visuais.
     if (routeFocusTrainId) endRouteFocus();
     if (!mainMap || !station) return;
-    isFlying = true;
-    mainMap.flyTo({
-      center: [station.lng, station.lat],
-      zoom: Math.max(mainMap.getZoom(), 14.5),
-      offset: getStationFocusOffset(),
-      speed: 1.1,
-      essential: true,
-    });
-    mainMap.once("moveend", () => {
-      isFlying = false;
-    });
+    voar(() =>
+      mainMap.flyTo({
+        center: [station.lng, station.lat],
+        zoom: Math.max(mainMap.getZoom(), 14.5),
+        offset: getStationFocusOffset(),
+        speed: 1.1,
+        essential: true,
+      }),
+    );
   }
 
   function getStationFocusOffset() {
@@ -2574,7 +2591,6 @@
   }
 
   function camaraSeguir(train, duracao) {
-    isFlying = true;
     const entry = markers.get(train.id);
     const pos = entry
       ? { lng: entry.targetPos.lng, lat: entry.targetPos.lat }
@@ -2585,19 +2601,19 @@
         : entry.targetBearing || entry.bearing || 0
       : pos.bearing || 0;
 
-    mainMap.easeTo({
-      center: [pos.lng, pos.lat],
-      zoom: SEGUIR_ZOOM,
-      pitch: SEGUIR_PITCH,
-      bearing: bearing,
-      padding: paddingSeguir(),
-      duration: duracao,
-    });
-
-    mainMap.once("moveend", () => {
-      isFlying = false; // liberta a flag e passa a ser atualizado frame-a-frame no jumpTo()
-      acordarCiclo();
-    });
+    // No fim, a câmara passa a ser atualizada frame-a-frame no jumpTo().
+    voar(
+      () =>
+        mainMap.easeTo({
+          center: [pos.lng, pos.lat],
+          zoom: SEGUIR_ZOOM,
+          pitch: SEGUIR_PITCH,
+          bearing: bearing,
+          padding: paddingSeguir(),
+          duration: duracao,
+        }),
+      acordarCiclo,
+    );
     acordarCiclo();
   }
 
@@ -2609,18 +2625,19 @@
       // no ecrã: o MapLibre desistia em silêncio); depois, o foco do
       // percurso.
       followModeTrainId = null;
-      isFlying = true;
-      mainMap.easeTo({
-        pitch: 0,
-        bearing: 0,
-        padding: { top: 0, bottom: 0, left: 0, right: 0 },
-        duration: 500,
-      });
-      mainMap.once("moveend", () => {
-        isFlying = false;
-        if (routeFocusTrainId === train.id && !followModeTrainId)
-          applyRouteFocus(train, { subtle: false });
-      });
+      voar(
+        () =>
+          mainMap.easeTo({
+            pitch: 0,
+            bearing: 0,
+            padding: { top: 0, bottom: 0, left: 0, right: 0 },
+            duration: 500,
+          }),
+        () => {
+          if (routeFocusTrainId === train.id && !followModeTrainId)
+            applyRouteFocus(train, { subtle: false });
+        },
+      );
       return false;
     } else {
       followModeTrainId = train.id;
