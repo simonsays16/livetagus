@@ -1074,81 +1074,191 @@ function closeDetails() {
 
 let ipPopupDismissed = false;
 
+// Comunicado em Swiss (o design da nova versão): fundo liso, cantos retos,
+// réguas e o azul só para estados. Estilos próprios, para não depender das
+// classes que o output.css já tem compiladas.
+const COMUNICADO_CSS = `
+  #ip-down-popup {
+    --c-bg: #fff; --c-ink: #09090b; --c-soft: #3f3f46; --c-mute: #71717a;
+    --c-line: #e4e4e7; --c-accent: #2563eb;
+    position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+    padding-top: calc(71px + env(safe-area-inset-top, 0px));
+    background: var(--c-bg); color: var(--c-ink); text-align: left;
+  }
+  html.dark #ip-down-popup {
+    --c-bg: #09090b; --c-ink: #fafafa; --c-soft: #d4d4d8; --c-mute: #a1a1aa;
+    --c-line: rgba(255,255,255,.14); --c-accent: #3b82f6;
+  }
+  #ip-down-popup :focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+  .ltc-in { width: 100%; max-width: 800px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
+  .ltc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .ltc-topo { flex: none; border-bottom: 1px solid var(--c-line); }
+  .ltc-topo .ltc-in { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+  .ltc-topo p { font-size: 14px; font-weight: 600; }
+  .ltc-x {
+    display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+    margin-right: -12px; color: var(--c-ink); cursor: pointer;
+  }
+  .ltc-x:hover { color: var(--c-accent); }
+  .ltc-x svg { width: 20px; height: 20px; }
+
+  /* O anúncio: bloco azul de margem a margem */
+  .ltc-destaque { background: #2563eb; color: #fff; }
+  .ltc-destaque .ltc-in { padding-top: 28px; padding-bottom: 32px; }
+  .ltc-data { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--c-accent); }
+  .ltc-destaque .ltc-data { color: #fff; }
+  .ltc-destaque h2 {
+    margin: 8px 0 16px; font-size: clamp(38px, 11vw, 56px); font-weight: 700;
+    letter-spacing: -.045em; line-height: 1;
+  }
+  .ltc-lead { font-size: 18px; line-height: 1.45; max-width: 32em; }
+  .ltc-ate { margin-top: 20px; padding-top: 16px; border-top: 2px solid #fff; }
+  .ltc-ate b { font-weight: 600; }
+
+  .ltc-p { font-size: 16px; line-height: 1.55; color: var(--c-soft); max-width: 36em; }
+  .ltc-p b { font-weight: 600; color: var(--c-ink); }
+
+  .ltc-h { padding: 28px 0 14px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+  /* Cada atualização abre ao toque: à vista só a data e o título */
+  .ltc-item { border-top: 1px solid var(--c-line); }
+  .ltc-item summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 0; min-height: 44px; cursor: pointer; list-style: none;
+  }
+  .ltc-item summary::-webkit-details-marker { display: none; }
+  .ltc-tit { display: block; margin-top: 2px; font-size: 18px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
+  .ltc-item:not([open]) summary:hover .ltc-tit { color: var(--c-accent); }
+  .ltc-mais { position: relative; flex: none; width: 18px; height: 18px; color: var(--c-accent); }
+  .ltc-mais::before, .ltc-mais::after { content: ""; position: absolute; left: 0; top: 8px; width: 18px; height: 2px; background: currentColor; }
+  .ltc-mais::after { transform: rotate(90deg); transition: transform .2s ease; }
+  .ltc-item[open] .ltc-mais::after { transform: none; }
+  .ltc-corpo { padding: 2px 0 4px 16px; margin-bottom: 24px; border-left: 2px solid var(--c-accent); }
+  .ltc-item .ltc-p + .ltc-p { margin-top: 10px; }
+  .ltc-item ul { margin-top: 6px; max-width: 36em; }
+  .ltc-item li { padding: 8px 0; border-bottom: 1px solid var(--c-line); font-size: 16px; line-height: 1.45; color: var(--c-soft); }
+  .ltc-item li:last-child { border-bottom: 0; }
+  @media (min-width: 768px) {
+    .ltc-destaque .ltc-in { padding-top: 44px; padding-bottom: 48px; }
+    .ltc-item summary > span:first-child { display: grid; grid-template-columns: 160px 1fr; align-items: baseline; }
+    .ltc-tit { margin-top: 0; }
+    .ltc-corpo { margin-left: 160px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ltc-mais::after { transition: none; } }
+
+  .ltc-btn {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px;
+    padding: 0 16px; box-sizing: border-box; border: 2px solid var(--c-ink); font-size: 16px;
+    font-weight: 600; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s;
+  }
+  .ltc-btn.is-p { background: var(--c-ink); color: var(--c-bg); }
+  .ltc-btn.is-p:hover { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .ltc-btn.is-s { margin: 32px 0; }
+  .ltc-btn.is-s:hover { background: var(--c-ink); color: var(--c-bg); }
+  .ltc-barra {
+    flex: none; border-top: 1px solid var(--c-line); background: var(--c-bg);
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+`;
+
+// Do mais recente para o mais antigo; o de cima (21 de dezembro) é o destaque.
+const COMUNICADO_HTML = `
+  <style>${COMUNICADO_CSS}</style>
+  <div class="ltc-topo">
+    <div class="ltc-in">
+      <p>Comunicado LiveTagus</p>
+      <button type="button" class="ltc-x" data-action="dismiss-ip-popup" aria-label="Fechar comunicado">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="ltc-scroll" tabindex="0" role="region" aria-label="Texto do comunicado">
+    <section class="ltc-destaque">
+      <div class="ltc-in">
+        <time class="ltc-data" datetime="2026-12-21">21 de dezembro</time>
+        <h2>A LiveTagus volta em janeiro!</h2>
+        <p class="ltc-lead">Vai voltar tudo a funcionar, e com grandes novidades, por volta de meados ou fins de janeiro. Obrigado por terem continuado a usar a LiveTagus durante este período!</p>
+        <p class="ltc-lead ltc-ate"><b>Até lá, a página da App continua bloqueada em modo offline, mas o mapa está online, com o GPS dos comboios em tempo real.</b></p>
+      </div>
+    </section>
+
+    <div class="ltc-in">
+      <h3 class="ltc-h">O que aconteceu até aqui</h3>
+
+      <details class="ltc-item">
+        <summary>
+          <span><time class="ltc-data" datetime="2026-12-18">18 de dezembro</time><span class="ltc-tit">Retorno dos dados e construção de um novo motor</span></span>
+          <span class="ltc-mais" aria-hidden="true"></span>
+        </summary>
+        <div class="ltc-corpo">
+          <p class="ltc-p">Com a abertura de dados por parte da Infraestruturas de Portugal (IP), a LiveTagus volta a ter acesso aos dados de circulação dos comboios.</p>
+          <p class="ltc-p">Os dados chegam num formato diferente, por isso está a ser construído um novo motor, que os vai usar em conjunto com o GPS.</p>
+        </div>
+      </details>
+
+      <details class="ltc-item">
+        <summary>
+          <span><time class="ltc-data" datetime="2026-09-17">17 de setembro</time><span class="ltc-tit">Continuação dos trabalhos para o retorno dos dados</span></span>
+          <span class="ltc-mais" aria-hidden="true"></span>
+        </summary>
+        <div class="ltc-corpo">
+          <p class="ltc-p">Continuamos a trabalhar e a tentar encontrar uma via de solução para recuperar os dados de circulação.</p>
+        </div>
+      </details>
+
+      <details class="ltc-item">
+        <summary>
+          <span><time class="ltc-data" datetime="2026-06-15">15 de junho</time><span class="ltc-tit">Esclarecimento</span></span>
+          <span class="ltc-mais" aria-hidden="true"></span>
+        </summary>
+        <div class="ltc-corpo">
+          <p class="ltc-p"><b>A Fertagus não está envolvida, em qualquer sentido, no bloqueio do nosso servidor.</b></p>
+          <p class="ltc-p">A LiveTagus usava pontos de acesso não oficiais da IP, que foram bloqueados por uma medida de segurança compreensível da parte deles.</p>
+        </div>
+      </details>
+
+      <details class="ltc-item">
+        <summary>
+          <span><time class="ltc-data" datetime="2026-06-13">13 de junho</time><span class="ltc-tit">Comunicado LiveTagus</span></span>
+          <span class="ltc-mais" aria-hidden="true"></span>
+        </summary>
+        <div class="ltc-corpo">
+          <p class="ltc-p">Infelizmente, a LiveTagus (projeto independente) perdeu o acesso aos dados que alimentam os estados de circulação em tempo real desde sexta-feira, dia 12 de junho.</p>
+          <p class="ltc-p">A causa é uma alteração técnica do lado da fonte de dados. Mesmo sem certezas, acredito que se trata de uma medida de segurança abrangente, e não algo direcionado à LiveTagus.</p>
+          <p class="ltc-p">Neste momento, a aplicação mantém apenas acesso ao sinal de GPS dos comboios. Estes sinais, por si só, não são suficiente para garantir o funcionamento fiável das páginas da App e das partidas por estações da LiveTagus.</p>
+          <p class="ltc-p">Lamento profundamente ter de limitar estas páginas, mas não é possível assegurar a fiabilidade da informação aqui partilhada.</p>
+          <p class="ltc-p"><b>A página do Mapa continua disponível</b>, e estou a focar os meus esforços para melhorar a informação lá apresentada. Vou continuar a trabalhar de forma proativa para resolver e ultrapassar esta limitação.</p>
+          <p class="ltc-p"><b>Neste momento, a LiveTagus não consegue:</b></p>
+          <ul>
+            <li>Mostrar comboios suprimidos;</li>
+            <li>Detetar comboios extra e indicar corretamente a sua circulação;</li>
+            <li>Identificar trajetos anormais ou alterações operacionais;</li>
+            <li>Mostrar o estado atualizado dos comboios futuros do dia;</li>
+            <li>Validar a informação obtida por GPS.</li>
+          </ul>
+        </div>
+      </details>
+
+      <button type="button" class="ltc-btn is-s" data-action="dismiss-ip-popup">Fechar e ver horários offline</button>
+    </div>
+  </div>
+
+  <!-- Fora do scroll: fica sempre no fundo do ecrã e sai com o comunicado -->
+  <div class="ltc-barra">
+    <div class="ltc-in">
+      <a href="/mapa" class="ltc-btn is-p">Abrir mapa em tempo real <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+`;
+
 function showIpDownPopup() {
   if (ipPopupDismissed) return;
   if (document.getElementById("ip-down-popup")) return;
 
   const overlay = document.createElement("div");
   overlay.id = "ip-down-popup";
-
-  overlay.className =
-    "fixed inset-0 z-30 bg-zinc-50 dark:bg-[#09090b] w-full h-[100dvh] overflow-y-auto animate-fade-in supports-[height:100svh]:h-[100svh]";
-
-  overlay.innerHTML = `
-    <div class="relative w-full max-w-3xl mx-auto flex flex-col px-6 pb-12" style="padding-top: calc(6rem + env(safe-area-inset-top)); min-h: 100%;">
-      
-      <div class="relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 shadow-xl rounded-3xl p-6 md:p-10 w-full flex flex-col items-center text-center">
-        
-        <button data-action="dismiss-ip-popup" class="absolute top-4 right-4 md:top-6 md:right-6 p-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white transition-all active:scale-95" aria-label="Fechar comunicado">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-
-        <div class="w-16 h-16 bg-zinc-100 dark:bg-zinc-800 rounded-full flex items-center justify-center mb-6 shrink-0 mt-2">
-          <i data-lucide="wifi-off" class="w-8 h-8 text-zinc-700 dark:text-zinc-300"></i>
-        </div>
-
-        <div class="text-sm md:text-base text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed space-y-2 text-left w-full">
-          <p>Esta página encontra-se bloqueada em modo offline sem perspetiva de regresso a curto prazo. <b class="text-zinc-800 dark:text-zinc-200">O mapa continua com os GPS em Tempo Real.</b></p>
-        </div>
-
-        <a href="/mapa" class="w-full py-4 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-sm font-bold tracking-widest uppercase transition-all active:scale-95 mb-6 flex justify-center items-center shadow-lg">
-          Abrir Mapa
-        </a>
-
-        <h2 class="text-2xl font-bold text-zinc-900 dark:text-white mb-6 mt-2 leading-tight">Comunicado LiveTagus</h2>
-
-        <div class="w-full text-left mb-6 bg-amber-500/10 dark:bg-amber-500/5 rounded-xl p-5 border border-amber-500/30">
-          <p class="text-sm text-amber-800 dark:text-amber-200 leading-relaxed">
-            <strong class="font-bold text-black dark:text-white">ESCLARECIMENTO:</strong> A Fertagus não está envolvida em qualquer sentido no bloqueio do nosso servidor. A LiveTagus usava pontos não-oficiais da IP, que devido a uma compreensiva medida de segurança por parte deles, foi bloqueado.
-          </p>
-        </div>
-
-        <div class="text-sm text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed space-y-4 text-left w-full">
-          <p>Infelizmente, a LiveTagus (projeto independente) perdeu o acesso aos dados que alimentam os estados de circulação em tempo real desde sexta-feira, dia 12 de junho.</p>
-          
-          <p>A causa é uma alteração técnica do lado da fonte de dados. Mesmo sem certezas, acredito que se trata de uma medida de segurança abrangente, e não algo direcionado à LiveTagus.</p>
-          
-          <p>Neste momento, a aplicação mantém apenas acesso ao sinal de GPS dos comboios. Estes sinais, por si só, não são suficiente para garantir o funcionamento fiável das páginas da App e das partidas por estações da LiveTagus.</p>
-
-          <p>Lamento profundamente ter de limitar estas páginas, mas não é possível assegurar a fiabilidade da informação aqui partilhada.</p>
-          
-          <p><b class="text-zinc-800 dark:text-zinc-200">A página do Mapa continua disponível</b>, e estou a focar os meus esforços para melhorar a informação lá apresentada. Vou continuar a trabalhar de forma proativa para resolver e ultrapassar esta limitação.</p>
-        </div>
-
-        <div class="w-full text-left mb-8 bg-zinc-50 dark:bg-zinc-800/40 rounded-xl p-5 border border-zinc-100 dark:border-zinc-800/50">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-4">Neste momento, a LiveTagus não consegue:</p>
-          <ul class="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed space-y-3">
-            <li class="flex gap-3"><span class="text-zinc-300 dark:text-zinc-600 shrink-0 mt-0.5">—</span> Mostrar comboios suprimidos;</li>
-            <li class="flex gap-3"><span class="text-zinc-300 dark:text-zinc-600 shrink-0 mt-0.5">—</span> Detetar comboios extra e indicar corretamente a sua circulação;</li>
-            <li class="flex gap-3"><span class="text-zinc-300 dark:text-zinc-600 shrink-0 mt-0.5">—</span> Identificar trajetos anormais ou alterações operacionais;</li>
-            <li class="flex gap-3"><span class="text-zinc-300 dark:text-zinc-600 shrink-0 mt-0.5">—</span> Mostrar o estado atualizado dos comboios futuros do dia;</li>
-            <li class="flex gap-3"><span class="text-zinc-300 dark:text-zinc-600 shrink-0 mt-0.5">—</span> Validar a informação obtida por GPS.</li>
-          </ul>
-        </div>
-        
-        <div class="text-sm text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed space-y-4 text-left w-full">
-          <p class="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400 italic bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-xl border border-zinc-100 dark:border-zinc-700/50 my-4">
-            <span class="font-bold text-zinc-700 dark:text-zinc-300">Última Atualização:</span> 17 Jun 26
-          </p>
-        </div>
-
-        <button data-action="dismiss-ip-popup" class="w-full py-4 rounded-xl border-2 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-sm font-bold tracking-widest uppercase transition-all active:scale-95 text-center">
-          Ver Horários Offline
-        </button>
-      </div>
-    </div>
-  `;
-
+  overlay.className = "animate-fade-in";
+  overlay.innerHTML = COMUNICADO_HTML;
   document.body.appendChild(overlay);
 }
 
