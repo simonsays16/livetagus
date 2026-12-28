@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>403 | Acesso Restrito - LiveTagus</title>
+    <link rel="shortcut icon" href="https://livetagus.pt/imagens/favicon-96x96.png" type="image/x-icon" />
+    <meta name="robots" content="noindex, nofollow" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <script>
+      tailwind.config = {
+        darkMode: 'media', // Adapta-se automaticamente ao tema do sistema do utilizador
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'sans-serif'] }
+          }
+        }
+      }
+    </script>
+    <style>
+      @keyframes float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+      }
+      .animate-float {
+        animation: float 6s ease-in-out infinite;
+      }
+    </style>
+  </head>
+
+  <body class="bg-white text-zinc-900 dark:bg-[#09090b] dark:text-white overflow-hidden transition-colors duration-500 flex flex-col min-h-screen selection:bg-red-500/30">
+    <main class="flex-grow flex flex-col items-center justify-center px-6 relative">
+      
+      <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[60vw] h-[60vh] bg-red-500/5 dark:bg-red-900/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
+
+      <div class="relative z-10 text-center max-w-2xl w-full">
+        <h1 class="text-[120px] md:text-[180px] font-thin leading-none tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-zinc-300 to-transparent dark:from-zinc-700 dark:to-transparent select-none animate-float">
+          403
+        </h1>
+
+        <h2 class="text-2xl md:text-4xl font-light tracking-tight mb-4 mt-[-20px]">
+          Acesso Restrito.
+        </h2>
+
+        <p class="text-zinc-500 dark:text-zinc-400 font-light mb-10 text-lg leading-relaxed">
+          A API é de uso exclusivo da <span class="font-medium text-zinc-900 dark:text-zinc-200">livetagus.pt</span>.
+          <br />
+          O acesso não autorizado é bloqueado e monitorizado.
+        </p>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="https://github.com/simonsays16/livetagus?tab=readme-ov-file#important-note-about-the-api"
+             target="_blank" 
+             rel="noopener noreferrer"
+             class="inline-flex items-center w-72 sm:w-auto justify-center px-8 py-4 border border-zinc-200 dark:border-white/20 text-zinc-900 dark:text-white hover:bg-zinc-100 dark:hover:bg-white/5 font-medium text-sm uppercase tracking-widest transition-all rounded-sm group">
+            Ver Código
+            <span class="ml-2 group-hover:translate-x-1 transition-transform">
+              →
+            </span>
+          </a>
+          
+          <a href="https://livetagus.pt/"
+             class="inline-flex items-center w-72 sm:w-auto justify-center px-8 py-4 border border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium text-sm uppercase tracking-widest transition-all rounded-sm group">
+            <span class="mr-2 group-hover:-translate-x-1 transition-transform">
+              ←
+            </span>
+            Voltar à LiveTagus
+          </a>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

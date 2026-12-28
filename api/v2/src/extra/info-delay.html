@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Atraso da informação · LiveTagus</title>
+<style>
+/* Mesmos tokens e regras do swiss.css. IP = preto, GPS = azul. */
+:root {
+  --bg: #fff; --fg: #0a0a0a; --soft: #3f3f46; --faint: #71717a;
+  --hair: rgba(10, 10, 10, 0.14); --accent: #2563eb; --tint: 37, 99, 235; --ink: 10, 10, 10;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09090b; --fg: #fafafa; --soft: #b4b4bb; --faint: #8b8b94;
+    --hair: rgba(255, 255, 255, 0.16); --accent: #3b82f6; --tint: 59, 130, 246; --ink: 250, 250, 250;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 400 16px/1.5 "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+}
+*:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sw { max-width: 1280px; margin: 0 auto; padding: 24px 20px 96px; }
+.top { display: flex; justify-content: space-between; gap: 16px; border-top: 2px solid var(--fg); padding-top: 12px; font-size: 14px; font-weight: 600; }
+.top span:last-child { color: var(--faint); text-align: right; }
+h1 { font-size: clamp(2.6rem, 8vw, 6.4rem); font-weight: 750; letter-spacing: -0.055em; line-height: 0.92; margin: 36px 0 44px -0.04em; text-wrap: balance; }
+h1 span { color: var(--accent); }
+.ctl { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-bottom: 64px; }
+.seg { display: flex; flex-wrap: wrap; border: 0; margin: 0; padding: 0; }
+.seg button {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--faint); background: none; cursor: pointer;
+  border: 0; border-bottom: 2px solid var(--hair); padding: 10px 14px 10px 0; margin: 0;
+}
+.seg button:hover { color: var(--accent); }
+.seg button[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); }
+section { margin-bottom: 88px; }
+.g > * { min-width: 0; }
+.g { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; border-top: 2px solid var(--fg); padding-top: 14px; }
+h2 { font-size: 20px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.15; margin: 0; }
+.nota { font-size: 14px; color: var(--faint); margin: 10px 0 0; max-width: 30em; }
+.figs { display: grid; gap: 32px 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.k { display: block; border-top: 1px solid var(--fg); padding-top: 10px; font-size: 14px; font-weight: 600; color: var(--faint); }
+.fig { display: block; font-size: clamp(2.8rem, 6vw, 4.6rem); font-weight: 750; letter-spacing: -0.055em; line-height: 0.95; margin: 12px 0 8px; white-space: nowrap; }
+.fig small { font-size: 0.42em; font-weight: 600; letter-spacing: 0; margin-left: 0.1em; }
+.fig.a { color: var(--accent); }
+.sub { font-size: 14px; color: var(--soft); }
+.leg { display: flex; gap: 20px; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+.leg i { display: inline-block; width: 18px; height: 6px; margin-right: 8px; vertical-align: 2px; background: var(--fg); }
+.leg i.a { background: var(--accent); }
+.ln { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--hair); }
+.ln:last-child { border-bottom: 1px solid var(--hair); }
+.ln b { font-weight: 600; font-size: 15px; line-height: 1.25; }
+.ln b small { display: block; font-weight: 400; font-size: 13px; color: var(--faint); }
+.bar { display: flex; align-items: center; gap: 10px; height: 18px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.bar i { height: 8px; background: var(--fg); flex: none; min-width: 1px; }
+.bar.a i { background: var(--accent); }
+.bar em { font-style: normal; font-weight: 400; color: var(--faint); font-size: 13px; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 9px 8px; text-align: right; border-top: 1px solid var(--hair); white-space: nowrap; }
+th { font-weight: 600; color: var(--faint); }
+thead th { border-top: 0; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 1px solid var(--hair); }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+tbody th { color: var(--fg); position: sticky; left: 0; background: var(--bg); }
+.mx td { min-width: 44px; font-weight: 600; }
+.mx td.x { color: var(--faint); font-weight: 400; }
+.l { text-align: left; }
+.az { color: var(--accent); font-weight: 600; }
+.vazio { padding: 28px 0; border-top: 1px solid var(--hair); color: var(--soft); }
+a { color: inherit; text-underline-offset: 4px; }
+a:hover { color: var(--accent); }
+@media (max-width: 599px) { .bar em { display: none; } }
+@media (min-width: 900px) {
+  .g { grid-template-columns: 3fr 9fr; }
+  .figs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ln { grid-template-columns: 11rem minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<main class="sw">
+  <div class="top"><span>LiveTagus API v2</span><span id="quando" role="status">A carregar…</span></div>
+  <h1>Atraso da <span>informação</span></h1>
+
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Período" data-k="dias">
+      <button data-v="1">Hoje</button><button data-v="7">7 dias</button><button data-v="14">14 dias</button><button data-v="31">31 dias</button>
+    </div>
+    <div class="seg" role="group" aria-label="Acontecimento" data-k="tipo">
+      <button data-v="">Chegadas e partidas</button><button data-v="chegada">Chegadas</button><button data-v="partida">Partidas</button>
+    </div>
+    <div class="seg" role="group" aria-label="Medida" data-k="med">
+      <button data-v="media">Média</button><button data-v="mediana">Mediana</button><button data-v="p90">Pior 10%</button>
+    </div>
+  </div>
+
+  <section class="g">
+    <div><h2>Resumo</h2><p class="nota">Segundos entre a hora real, dada pela IP, e o momento em que cada fonte no-la mostrou.</p></div>
+    <div class="figs" id="figs"></div>
+  </section>
+  <section class="g" id="sec-mot" hidden>
+    <div><h2>Os dois motores</h2><p class="nota">Com as mesmas respostas da IP e da TML. Cada comboio entra uns minutos depois de acabar a viagem, quando já se sabem as horas reais.</p></div>
+    <div class="scroll" id="mot" tabindex="0" role="region" aria-label="Comparação dos dois motores"></div>
+  </section>
+  <section class="g">
+    <div><h2>Por estação</h2><p class="nota">De Setúbal para Lisboa.</p></div>
+    <div><div class="leg"><span><i></i>IP</span><span><i class="a"></i>GPS</span></div><div id="est"></div></div>
+  </section>
+  <section class="g">
+    <div><h2>Por hora</h2><p class="nota">Hora a que o comboio chegou ou partiu.</p></div>
+    <div><div class="leg"><span><i></i>IP</span><span><i class="a"></i>GPS</span></div><div id="hor"></div></div>
+  </section>
+  <section class="g">
+    <div><h2>Estação e hora</h2><p class="nota">Quanto mais carregada a cor, maior o atraso. Sem cor: menos de 3 medidas.</p></div>
+    <div>
+      <div class="seg" role="group" aria-label="Fonte" data-k="fonte"><button data-v="ip">IP</button><button data-v="gps">GPS</button></div>
+      <div class="scroll" id="mx" tabindex="0" role="region" aria-label="Atraso por estação e hora"></div>
+    </div>
+  </section>
+  <section class="g">
+    <div><h2>Últimas passagens</h2><p class="nota">Para conferir à mão. Um traço quer dizer que não houve medida.</p></div>
+    <div class="scroll" id="ult" tabindex="0" role="region" aria-label="Últimas passagens"></div>
+  </section>
+  <section class="g">
+    <div><h2>Como ler</h2></div>
+    <div>
+      <p style="margin:0 0 12px;max-width:44em" id="margem"></p>
+      <p style="margin:0 0 12px;max-width:44em">O GPS deteta a entrada e a saída da zona da estação, e não a paragem. Por isso as chegadas dão menos segundos e as partidas dão mais. O atraso real dele anda a meio das duas, e pode até aparecer negativo numa chegada.</p>
+      <p style="margin:0"><a id="json" href="#">Ver em JSON</a></p>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var S = { dias: "1", tipo: "", med: "media", fonte: "ip" };
+  try { Object.assign(S, JSON.parse(localStorage.getItem("info-delay") || "{}")); } catch (e) {}
+  var $ = function (i) { return document.getElementById(i); };
+  var D = null;
+  var MIN_N = 3;
+
+  // Só entra texto escapado ou números.
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function nome(s) {
+    return s.toLowerCase().replace(/(^|[\s-])(\S)/g, function (m, a, b) { return a + b.toUpperCase(); }).replace(/\b(De|Do)\b/g, function (m) { return m.toLowerCase(); });
+  }
+  function val(o) { return o && o.n ? o[S.med] : null; }
+  function url() { return "/v2/info-delay?formato=json&dias=" + S.dias + (S.tipo ? "&tipo=" + S.tipo : ""); }
+
+  function fig(k, v, u, sub, a) {
+    return '<div><span class="k">' + k + '</span><span class="fig' + (a ? " a" : "") + '">' + (v == null ? "–" : v + "<small>" + u + "</small>") + '</span><span class="sub">' + sub + "</span></div>";
+  }
+  function bars(rows) {
+    var max = 1;
+    rows.forEach(function (r) { [r.o.ip, r.o.gps].forEach(function (x) { var v = val(x); if (v > max) max = v; }); });
+    var bar = function (x, a) {
+      var v = val(x);
+      if (v == null) return '<div class="bar' + a + '"><em>sem medidas</em></div>';
+      return '<div class="bar' + a + '"><i style="width:' + (Math.max(0, v) / max * 72).toFixed(1) + '%"></i>' + v + " s<em>" + x.n + (x.n === 1 ? " medida" : " medidas") + "</em></div>";
+    };
+    return rows.map(function (r) {
+      return '<div class="ln"><b>' + esc(r.t) + "</b><div>" + bar(r.o.ip, "") + bar(r.o.gps, " a") + "</div></div>";
+    }).join("") || '<p class="vazio">Ainda não há medidas. Aparecem à medida que os comboios passam nas estações.</p>';
+  }
+  // 05h → 04h: o dia de serviço, não o civil
+  function ord(h) { return (+h + 19) % 24; }
+
+  // Metas do plano. menor = quanto menos, melhor.
+  var MET = [
+    ["Erro nas estações, mediana", "m", function (x) { return x.estacao.mediana; }, 1, "–"],
+    ["Erro nas estações, pior 10%", "m", function (x) { return x.estacao.p90; }, 1, "–"],
+    ["Erro entre estações, mediana", "m", function (x) { return x.troco.mediana; }, 1, "120 m"],
+    ["Erro entre estações, pior 10%", "m", function (x) { return x.troco.p90; }, 1, "500 m"],
+    ["Contra o GPS seguinte, mediana", "m", function (x) { return x.gps.mediana; }, 1, "–"],
+    ["Contra o GPS seguinte, pior 10%", "m", function (x) { return x.gps.p90; }, 1, "–"],
+    ["Parado com o comboio a andar", "%", function (x) { return x.parado; }, 1, "0,2%"],
+    ["Saltos", "", function (x) { return x.saltos; }, 1, "0"],
+    ["Mudanças bruscas de velocidade", "%", function (x) { return x.solavancos; }, 1, "2%"],
+    ["Acima de 150 km/h", "%", function (x) { return x.depressa; }, 1, "0%"],
+    ["Boarding certo", "%", function (x) { return x.boarding; }, 0, "85%"],
+    ["Boarding sem lá estar", "%", function (x) { return x.boardingFalso; }, 1, "8%"],
+    ["Posição marcada como real", "%", function (x) { return x.real; }, 0, "–"]
+  ];
+  function drawMot(m) {
+    $("sec-mot").hidden = !(m && m.atual && m.novo);
+    if ($("sec-mot").hidden) return;
+    if (!m.novo.comboios) { $("mot").innerHTML = '<p class="vazio">Ainda não acabou nenhum comboio desde que a API arrancou.</p>'; return; }
+    var f = function (v, u) { return v == null ? "–" : String(v).replace(".", ",") + (u === "m" ? " m" : u); };
+    $("mot").innerHTML = '<table><thead><tr><th scope="col">' + m.novo.comboios + (m.novo.comboios === 1 ? " comboio" : " comboios") + '</th><th scope="col">Atual</th><th scope="col">Novo</th><th scope="col">Meta</th></tr></thead><tbody>' +
+      MET.map(function (r) {
+        var a = r[2](m.atual), b = r[2](m.novo), best = a == null || b == null || a === b ? 0 : (r[3] ? b < a : b > a) ? 2 : 1;
+        return '<tr><th scope="row">' + r[0] + "</th><td>" + (best === 1 ? "<b>" + f(a, r[1]) + "</b>" : f(a, r[1])) + '</td><td class="' + (best === 2 ? "az" : "") + '">' + f(b, r[1]) + '</td><td style="color:var(--faint)">' + r[4] + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+
+  function draw() {
+    if (!D) return;
+    var t = D.total, p = t.primeiro, tot = p ? p.ip + p.gps : 0;
+    $("figs").innerHTML =
+      fig("IP", val(t.ip), "s", t.ip.n ? "de " + t.ip.min + " a " + t.ip.max + " s" : "sem medidas") +
+      fig("GPS", val(t.gps), "s", t.gps.n ? "de " + t.gps.min + " a " + t.gps.max + " s" : "sem medidas", 1) +
+      fig("GPS soube primeiro", tot ? Math.round(100 * p.gps / tot) : null, "%", tot ? p.gps + " de " + tot + " passagens" : "sem passagens com as duas") +
+      fig("Medidas", t.ip.n + t.gps.n, "", t.ip.n + " da IP, " + t.gps.n + " do GPS" + (t.semIp ? ". A IP falhou " + t.semIp : "") + (t.semGps ? ". O GPS falhou " + t.semGps : ""));
+
+    drawMot(D.motores);
+
+    var est = Object.keys(D.estacoes).map(function (k) { return Object.assign({ id: k }, D.estacoes[k]); });
+    est.sort(function (a, b) { return a.ordem - b.ordem; });
+    $("est").innerHTML = bars(est.map(function (e) { return { t: nome(e.nome), o: e }; }));
+    var hs = Object.keys(D.horas).sort(function (a, b) { return ord(a) - ord(b); });
+    $("hor").innerHTML = bars(hs.map(function (h) { return { t: h + "h", o: D.horas[h] }; }));
+
+    var max = 1;
+    est.forEach(function (e) { hs.forEach(function (h) { var v = val((e.horas[h] || {})[S.fonte]); if (v > max) max = v; }); });
+    $("mx").innerHTML = hs.length ? '<table class="mx"><thead><tr><th scope="col">Estação</th>' + hs.map(function (h) { return '<th scope="col">' + h + "h</th>"; }).join("") + "</tr></thead><tbody>" +
+      est.map(function (e) {
+        return '<tr><th scope="row">' + esc(nome(e.nome)) + "</th>" + hs.map(function (h) {
+          var x = (e.horas[h] || {})[S.fonte], v = val(x);
+          if (v == null) return '<td class="x">–</td>';
+          var a = (0.04 + 0.34 * Math.max(0, v) / max).toFixed(2);
+          if (x.n < MIN_N) return '<td class="x" title="' + x.n + ' medidas">' + v + "</td>";
+          return '<td title="' + x.n + ' medidas" style="background:rgba(var(--' + (S.fonte === "ip" ? "ink" : "tint") + ")," + a + ')">' + v + "</td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table>" : '<p class="vazio">Ainda não há medidas.</p>';
+
+    var nm = {};
+    est.forEach(function (e) { nm[e.id] = nome(e.nome); });
+    $("ult").innerHTML = D.ultimas.length ? '<table><thead><tr><th scope="col">Hora real</th><th scope="col" class="l">Comboio</th><th scope="col" class="l">Estação</th><th scope="col" class="l">O quê</th><th scope="col">IP</th><th scope="col">GPS</th></tr></thead><tbody>' +
+      D.ultimas.map(function (r) {
+        return "<tr><td>" + esc(r.real) + '</td><td class="l">' + esc(r.c) + '</td><td class="l">' + esc(nm[r.e] || r.e) + '</td><td class="l">' + (r.t === "chegada" ? "Chegada" : "Partida") + "</td><td><b>" + (r.ip != null ? "+" + r.ip + " s" : "–") + '</b></td><td class="az">' + (r.gps != null ? (r.gps >= 0 ? "+" : "−") + Math.abs(r.gps) + " s" : "–") + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<p class="vazio">Ainda não há passagens registadas.</p>';
+
+    $("margem").textContent = D.margemIp != null
+      ? "Só perguntamos à IP de tempos a tempos: em média, passaram " + D.margemIp + " s desde a consulta anterior. O atraso da IP pode ter até isso a mais, e em média tem metade."
+      : "Só perguntamos à IP de tempos a tempos, por isso o atraso dela aparece um pouco acima do verdadeiro.";
+    $("json").href = url();
+  }
+
+  function press() {
+    document.querySelectorAll(".seg").forEach(function (g) {
+      g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === S[g.dataset.k])); });
+    });
+  }
+  var seq = 0;
+  function load() {
+    var me = ++seq;
+    return fetch(url()).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      if (me !== seq) return;
+      D = d;
+      $("quando").textContent = "Atualizado às " + new Date(d.ts * 1000).toLocaleTimeString("pt-PT");
+      draw();
+    }).catch(function () {
+      if (me === seq) $("quando").textContent = "Sem ligação à API. Volto a tentar.";
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".seg button");
+    if (!b) return;
+    var k = b.parentNode.dataset.k;
+    S[k] = b.dataset.v;
+    try { localStorage.setItem("info-delay", JSON.stringify(S)); } catch (x) {}
+    press();
+    if (k === "dias" || k === "tipo") load(); else draw();
+  });
+  press();
+  load();
+  setInterval(function () { if (!document.hidden) load(); }, 15000);
+})();
+</script>
+</body>
+</html>

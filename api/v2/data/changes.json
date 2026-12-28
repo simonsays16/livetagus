@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "description": "Obras de 6 a 10 de Abril",
+      "targetDates": [
+        "2026-04-06",
+        "2026-04-10"
+      ],
+      "suppressed": [
+        "14003",
+        "14007",
+        "14306",
+        "14200"
+      ],
+      "replacements": {
+        "14305": "91245",
+        "14309": "91249"
+      },
+      "extras": []
+    }
+  ]
+}
