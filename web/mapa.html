@@ -1277,7 +1277,9 @@
 
       /* ═══ VIDRO DOS PAINÉIS ═══════════════════════════════════════════
          Um só vidro, definido aqui e só aqui, para todos os painéis que usam o
-         #details-panel (estação Fertagus, CP, Metro, MTS, Carris, comboio).
+         #details-panel (estação Fertagus, CP, Metro, MTS, Carris, comboio) e
+         para as folhas com a classe .lt-vidro (Perto de mim, pesquisa e
+         "Mostrar no mapa"), que só tratam da forma e da posição.
          Os invólucros dos módulos são
          transparentes. CSS simples, sem classes do Tailwind: não depende de
          recompilar o output.css.
@@ -1287,7 +1289,8 @@
          todo o texto cumpre WCAG AA (4,5:1; 3:1 no texto grande) nos dois
          temas. O partidas.js lê estas variáveis quando está aqui dentro; na
          página da estação usa as suas por omissão. */
-      #details-panel {
+      #details-panel,
+      .lt-vidro {
         --lt-glass: rgba(250, 250, 251, 0.74);
         --lt-edge: rgba(255, 255, 255, 0.75);
         --lt-shadow: 0 -12px 40px -14px rgba(0, 0, 0, 0.28);
@@ -1302,9 +1305,11 @@
         --lt-soft: rgba(255, 255, 255, 0.5);
         --lt-hover: rgba(9, 9, 11, 0.045);
         --lt-ring: rgba(255, 255, 255, 0.95);
+        --lt-botao: #fff;
         color: var(--lt-ink);
       }
-      html.dark #details-panel {
+      html.dark #details-panel,
+      html.dark .lt-vidro {
         --lt-glass: rgba(20, 20, 24, 0.74);
         --lt-edge: rgba(255, 255, 255, 0.09);
         --lt-shadow: 0 -12px 40px -14px rgba(0, 0, 0, 0.7);
@@ -1319,28 +1324,34 @@
         --lt-soft: rgba(255, 255, 255, 0.05);
         --lt-hover: rgba(255, 255, 255, 0.05);
         --lt-ring: #1c1c21;
+        --lt-botao: #09090b;
       }
       /* Sem desfoque (browser antigo) ou com "reduzir transparência" pedido
          pelo sistema: quase sólido, para o texto nunca ficar por cima do mapa. */
       @supports not (
         (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
       ) {
-        #details-panel {
+        #details-panel,
+        .lt-vidro {
           --lt-glass: rgba(250, 250, 251, 0.97);
         }
-        html.dark #details-panel {
+        html.dark #details-panel,
+        html.dark .lt-vidro {
           --lt-glass: rgba(20, 20, 24, 0.97);
         }
       }
       @media (prefers-reduced-transparency: reduce) {
-        #details-panel {
+        #details-panel,
+        .lt-vidro {
           --lt-glass: rgba(250, 250, 251, 0.97);
         }
-        html.dark #details-panel {
+        html.dark #details-panel,
+        html.dark .lt-vidro {
           --lt-glass: rgba(20, 20, 24, 0.97);
         }
       }
-      #details-panel.lt-glass {
+      #details-panel.lt-glass,
+      .lt-vidro {
         background: var(--lt-glass);
         -webkit-backdrop-filter: var(--lt-blur);
         backdrop-filter: var(--lt-blur);
@@ -1475,7 +1486,10 @@
       :root {
         --lt-safe-top: env(safe-area-inset-top, 0px);
         --lt-safe-bottom: env(safe-area-inset-bottom, 0px);
-        --lt-gap-bottom: calc(var(--lt-safe-bottom) + 1rem);
+        /* --vg-h: a barra "Seguir Viagem" (viagem.js), quando existe */
+        --lt-gap-bottom: calc(
+          max(var(--lt-safe-bottom), var(--vg-h, 0px)) + 1rem
+        );
       }
       html,
       body {
@@ -1524,12 +1538,18 @@
          vez de ficarem tapados. */
       @media (min-width: 768px) {
         .maplibregl-ctrl-bottom-right {
-          bottom: 2rem;
+          bottom: calc(2rem + var(--vg-h, 0px));
           transition: transform 0.3s ease;
         }
         body:has(#details-panel:not([data-state="closed"]))
           .maplibregl-ctrl-bottom-right {
           transform: translateX(calc(-440px - 1.25rem));
+        }
+      }
+      /* A barra "Seguir Viagem" é um cartão de 360px no mesmo canto. */
+      @media (min-width: 1280px) {
+        html.lt-vg-on .maplibregl-ctrl-bottom-right {
+          transform: translateX(calc(-360px - 2rem));
         }
       }
       .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group,

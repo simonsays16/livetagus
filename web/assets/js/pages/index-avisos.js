@@ -275,6 +275,7 @@
     if (!a) return;
     if (!sheet) criarSheet();
     const t = tipo(a);
+    window.LTEvento?.("aviso_abrir", { tipo: t });
     sheet.dataset.tipo = t;
     sheet.querySelector("[data-sheet-ic]").innerHTML = SVG[t];
     sheet.querySelector("[data-sheet-k]").textContent =

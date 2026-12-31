@@ -29,10 +29,11 @@
  *   getLiveTrain(id)      versão mais fresca do comboio (refresh/acções)
  *   beforeOpen()          fecha outros painéis que partilhem o mesmo DOM
  *   ligacoes              { load(), list(nome) → [{op,name,stopId}],
- *                           open(alvo) }  — ligações que funcionam
- *                         ou { unavailable: true, load(), list(nome) } —
- *                           os logótipos aparecem mas, ao tocar, um aviso
- *                           diz que ainda não estão disponíveis aqui
+ *                           preparar?(alvo) → Promise, open(alvo) }
+ *                         Fora do mapa: DetalhesComboio.ligacoesPadrao().
+ *                         Ao tocar, as partidas do operador ocupam este mesmo
+ *                         painel. O alvo leva fromTime (a hora a que o comboio
+ *                         lá chega), voltar (função) e aoFechar (função)
  *   defaultState          "mini" | "expanded" (por omissão "mini")
  *   semMini               true → sem estado "mini": abre sempre expandido, não
  *                         há botão para reduzir e arrastar para baixo só fecha
@@ -40,7 +41,9 @@
  *   zIndex                só com autoMount: camada do painel e do fundo
  *                         (ex.: acima de um cabeçalho fixo da página)
  *
- * API da instância: open(train, {state, semFoco, onClose, voltar}) · close() · isOpen() · refresh(train)
+ * API da instância: open(train, {state, semFoco, onClose, voltar, entrada}) · close() · isOpen() · refresh(train)
+ *                   (entrada: chave da estação de onde se abriu o comboio; é a
+ *                    entrada proposta no "Seguir Viagem", ver viagem.js)
  *                   (semFoco: true → abre sem foco do percurso; o mapa não se mexe;
  *                    com routeFocus.mostrar/esconder, o trajeto que falta vê-se
  *                    na mesma)
@@ -66,7 +69,8 @@
  * do trajeto normal que este comboio salta (trajeto anormal): aparece riscada,
  * com "Não passa nesta estação". Com semMapa: true (comboio sem marcador,
  * ex.: programado aberto a partir de uma estação) não há seguir, foco do
- * percurso nem linha de localização.
+ * percurso nem linha de localização. Com foraDeHoje: true (comboio de outro
+ * dia) não há "Seguir Viagem".
  */
 
 (function () {
@@ -240,6 +244,9 @@
       '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
     "satellite-dish":
       '<path d="M4 10a7.31 7.31 0 0 0 10 10Z"/><path d="m9 15 3-3"/><path d="M17 13a6 6 0 0 0-6-6"/><path d="M21 13A10 10 0 0 0 11 3"/>',
+    entrar:
+      '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
+    sair: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
     route:
       '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
   };
@@ -285,6 +292,10 @@
     .dp-tag{display:block;margin-top:2px;font-size:8px;font-weight:700;letter-spacing:.24em;
       text-transform:uppercase;color:var(--lt-ink-3)}
     .dp-tag.is-next{color:var(--dp-line)}
+    .dp-sub{display:flex;align-items:center;gap:7px;margin-top:3px}
+    .dp-sub .dp-tag{margin-top:0;white-space:nowrap}
+    .dp-linha{font-size:10px;font-weight:500;line-height:1.2;color:var(--lt-ink-3);white-space:nowrap}
+    .dp-row.is-next .dp-linha{color:var(--dp-line);font-weight:700}
     .dp-ligs{display:flex;align-items:center;gap:4px;flex-shrink:0}
     .dp-lig{width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;
       border-radius:999px;border:1px solid rgba(0,0,0,.55);background:#fff;cursor:pointer;
@@ -322,7 +333,64 @@
     .dp-past-toggle[aria-expanded="false"] .dp-chev{transform:rotate(180deg)}
     .dp-past{padding-bottom:4px;border-bottom:1px dashed rgba(0,0,0,.12)}
     html.dark .dp-past{border-bottom-color:rgba(255,255,255,.1)}
-    .dp-lig.is-na{opacity:.55}
+    /* Zona de toque de 40px à volta do logótipo de 26, sem mexer no desenho */
+    .dp-lig{position:relative}
+    .dp-lig::after{content:"";position:absolute;inset:-10px -2px}
+    .dp-lig.is-busy{opacity:.45;pointer-events:none}
+    /* "Seguir Viagem" (viagem.js): por baixo dos botões do cabeçalho */
+    .dp-de{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px}
+    .dp-de p{margin:0;min-width:0}
+    /* O contorno e as letras do painel ("Mais detalhes", "Entras em"): sem
+       cheios. O azul do símbolo é o do percurso. */
+    .dp-vou{position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 11px;
+      background:none;border:1px solid var(--lt-line-strong);border-radius:0;cursor:pointer;font:inherit;font-size:9px;
+      font-weight:700;letter-spacing:.2em;text-transform:uppercase;line-height:1;color:var(--lt-ink);white-space:nowrap;
+      transition:border-color .15s ease,color .15s ease}
+    .dp-vou::after{content:"";position:absolute;inset:-2px -8px -12px}
+    .dp-vou svg{flex:none;width:13px;height:13px;color:#2563eb}
+    html.dark .dp-vou svg{color:#60a5fa}
+    .dp-vou.is-on{color:var(--lt-ink-2)}
+    @media (hover:hover){.dp-vou:hover{border-color:var(--lt-ink);color:var(--lt-ink)}}
+    .dp-vou:focus-visible,.dp-vg button:focus-visible,.dp-marca:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+    .dp-vou[disabled]{opacity:.5;cursor:default}
+    .dp-vg{margin:-6px 0 14px}
+    /* Origem da localização: só o símbolo, ao lado do número */
+    .dp-pos{display:inline-flex;flex:none;color:var(--lt-ink-3)}
+    .dp-pos.is-real{color:rgb(5,150,105)}
+    html.dark .dp-pos.is-real{color:rgb(52,211,153)}
+    .dp-pos svg{width:12px;height:12px}
+    .dp-vg-slots{display:flex;border:1px solid var(--lt-line-strong)}
+    .dp-vg-slots button{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:9px;min-height:56px;padding:7px 10px;
+      background:none;border:0;border-radius:0;cursor:pointer;font:inherit;text-align:left;color:var(--lt-ink)}
+    .dp-vg-slots button+button{border-left:1px solid var(--lt-line-strong)}
+    .dp-vg-slots button:hover{background:var(--lt-hover)}
+    .dp-vg-slots [aria-pressed="true"]{box-shadow:inset 0 -2px #3b82f6}
+    .dp-vg-slots svg{flex:none;width:17px;height:17px;color:var(--lt-ink-3)}
+    .dp-vg-slots [aria-pressed="true"] svg{color:#3b82f6}
+    .dp-vg-slots small{display:block;font-size:12px;line-height:1.2;color:var(--lt-ink-3)}
+    .dp-vg-slots b{display:block;margin-top:2px;font-size:14px;line-height:1.2;font-weight:600;letter-spacing:-.015em;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .dp-vg-slots .is-vazio b{font-weight:500;color:var(--lt-ink-3)}
+    .dp-vg-nota{margin:9px 0 0;font-size:13px;line-height:1.4;color:var(--lt-ink-3)}
+    /* Entrar e sair: o símbolo ocupa o lugar do ponto na linha. As ligações e
+       a hora não se mexem. Cheio, é a estação escolhida. */
+    .dp-marca,.dp-marcada{position:absolute;z-index:2;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;
+      display:flex;align-items:center;justify-content:center;padding:0;background:none;border:0;color:var(--dp-line)}
+    .dp-marca{cursor:pointer}
+    .dp-marca::before,.dp-marcada::before{content:"";position:absolute;inset:9px;border-radius:999px;background:#fff;
+      border:1.5px solid var(--dp-line)}
+    html.dark .dp-marca::before{background:#09090b}
+    .dp-marcada{pointer-events:none;color:#fff}
+    .dp-marcada::before,html.dark .dp-marcada::before{background:var(--dp-line)}
+    .dp-marca svg,.dp-marcada svg{position:relative;width:14px;height:14px}
+    @media (hover:hover){.dp-marca:hover{color:#fff}.dp-marca:hover::before,html.dark .dp-marca:hover::before{background:var(--dp-line)}}
+    .dp-row.is-escolher{cursor:pointer}
+    .dp-row.is-fora{opacity:.5}
+    .dp-row.is-fora .dp-rail::before{background:rgba(127,127,135,.3)}
+    @media (max-width:339.98px){.dp-vg-slots button{padding:7px 7px;gap:7px}.dp-vg-slots b{font-size:13px}.dp-vou{padding:0 9px;letter-spacing:.14em}.dp-de{gap:8px}}
+    /* Roma-Areeiro tem quatro ligações: em 320px o nome ficava cortado */
+    @media (max-width:359.98px){.dp-marca::before,.dp-marcada::before{inset:11px}.dp-row{gap:8px}.dp-ligs{gap:2px}.dp-lig{width:24px;height:24px}.dp-time{min-width:2.5rem}
+      .dp-sub{gap:5px}.dp-sub .dp-tag{letter-spacing:.12em}}
     .dp-pill{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));
       z-index:5;transform:translate(-50%,8px);opacity:0;pointer-events:none;
       max-width:calc(100% - 32px);padding:8px 14px;border-radius:999px;
@@ -336,7 +404,8 @@
       color:var(--lt-ink-3);opacity:.85}
     .dp-voltar{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px -3px;padding:4px 0;
       background:none;border:0;cursor:pointer;font:inherit;font-size:10px;font-weight:700;
-      letter-spacing:.2em;text-transform:uppercase;color:var(--lt-ink-3,#71717a)}
+      letter-spacing:.2em;text-transform:uppercase;color:var(--lt-ink-3,#71717a);position:relative}
+    .dp-voltar::after{content:"";position:absolute;inset:-9px -14px}
     .dp-voltar:hover{color:#18181b} html.dark .dp-voltar:hover{color:#fff}`;
     document.head.appendChild(el);
   }
@@ -356,17 +425,22 @@
       overflow-y:auto!important}
     ${P}[data-state="closed"]{visibility:hidden;transition:transform .36s cubic-bezier(.22,.61,.36,1),height .32s cubic-bezier(.22,.61,.36,1),visibility 0s linear .36s}
     ${B}{transition:opacity .3s ease}
+    /* As ligações escurecem o fundo, o comboio não: aqui o painel é o mesmo e
+       não pode mudar de cor de um para o outro. */
+    @media (max-width:767.98px){${B}{opacity:0!important}}
     ${zIndex != null ? `${P},${B}{z-index:${Number(zIndex)}}` : ""}
     @media (max-width:767.98px){
       ${P}{left:0;right:0;bottom:0;height:50dvh;max-height:92dvh}
       ${P}[data-state="mini"]{height:max(clamp(250px,36dvh,310px),min(var(--dp-mini-min,0px),60dvh))}
       ${P}[data-state="expanded"]{height:92dvh}
+      ${P}[data-state="station"]{height:92dvh}
       ${P}[data-state="closed"]{height:${semMini ? "92dvh" : "max(clamp(250px,36dvh,310px),min(var(--dp-mini-min,0px),60dvh))"}}
       ${P}[data-state="mini"] .dp-expanded-content{display:none}
     }
     @media (min-width:768px){
       ${P}{left:auto;right:2rem;bottom:2rem;top:auto;width:440px;max-height:80dvh;height:auto}
-      ${P}[data-state="mini"],${P}[data-state="expanded"]{height:auto}
+      ${P}[data-state="mini"],${P}[data-state="expanded"],${P}[data-state="station"]{height:auto}
+      ${P}>.lt-shell{max-height:calc(80dvh - 2px)}
       ${P}[data-state="closed"]{transform:translateY(calc(100% + 4rem))!important;pointer-events:none}
       ${P} .dp-expanded-content{display:block}
       ${P} .dp-toggle-wrap{display:none}
@@ -384,6 +458,9 @@
     ${P} [data-details-scroll]::-webkit-scrollbar{width:4px}
     ${P} [data-details-scroll]::-webkit-scrollbar-thumb{background:rgba(161,161,170,.25);border-radius:2px}
     body.is-ios ${P} .pb-safe-ios{padding-bottom:env(safe-area-inset-bottom)}
+    ${P} .cm-logo-light{display:block}
+    ${P} .cm-logo-dark,html.dark ${P} .cm-logo-light{display:none}
+    html.dark ${P} .cm-logo-dark{display:block}
     @media (prefers-reduced-motion:reduce){
       ${P},${P} .dp-toggle-chevron{animation:none!important;transition:none!important}
     }
@@ -442,6 +519,12 @@
   // outra ordem, por isso sem isto a app, a estação e os horários diferiam.
   const LIG_ORDEM = { mts: 0, ml: 1, cp: 2, cm: 3 };
   const ordemLig = (op) => (op in LIG_ORDEM ? LIG_ORDEM[op] : 9);
+  const ordenarLig = (alvos) =>
+    alvos
+      .filter((a) => LIG_LOGO[a.op])
+      .map((a, k) => ({ a, k }))
+      .sort((x, y) => ordemLig(x.a.op) - ordemLig(y.a.op) || x.k - y.k)
+      .map(({ a }) => a);
   let ligMapa = null;
   let ligPromessa = null;
 
@@ -472,7 +555,7 @@
           const tipos = Object.keys(e.ligacoes).filter(
             (t) => (e.ligacoes[t] || []).length && LIG_TIPO_OP[t],
           );
-          if (tipos.length) m.set(normEstacao(e.name), tipos);
+          if (tipos.length) m.set(normEstacao(e.name), { id, tipos });
         }
         ligMapa = m;
         return m;
@@ -486,10 +569,84 @@
 
   function ligacoesDaEstacao(nome) {
     if (!ligMapa) return [];
-    return (ligMapa.get(normEstacao(nome)) || []).map((t) => ({
-      op: LIG_TIPO_OP[t],
-      name: nome,
-    }));
+    const e = ligMapa.get(normEstacao(nome));
+    if (!e) return [];
+    const out = [];
+    for (const t of e.tipos) {
+      const op = LIG_TIPO_OP[t];
+      if (op === "cp")
+        out.push({
+          op,
+          name: nome,
+          stopId: "94_" + (CP_STOP[e.id] || e.id).slice(2),
+        });
+      else if (op === "cm") out.push({ op, name: nome });
+      else
+        for (const n of (LIG_NOMES[op] || {})[e.id] || [])
+          out.push({ op, name: n });
+    }
+    return out;
+  }
+
+  // Como a mesma estação se chama no Metro e no MTS, e os dois códigos que na
+  // CP não são os da IP (o mesmo cruzamento do mapa-gtfs-horarios.js).
+  const LIG_NOMES = {
+    mts: { 9417087: ["Pragal"], 9417137: ["Corroios"] },
+    ml: {
+      9466076: ["Jardim Zoológico"],
+      9466050: ["Entre Campos"],
+      9466035: ["Areeiro", "Roma"],
+    },
+  };
+  const CP_STOP = { 9467033: "9460004", 9468098: "9468080" };
+
+  // Ligações fora do mapa: os painéis são os mesmos do mapa, carregados só
+  // quando se toca num logótipo (a Carris à parte, que é a maior).
+  const SRC_HORARIOS = "/assets/js/map/mapa-gtfs-horarios.js";
+  const SRC_CM = "/assets/js/map/mapa-cm.js";
+  const scripts = new Map();
+  function carregarScript(src, pronto) {
+    if (pronto()) return Promise.resolve();
+    if (!scripts.has(src))
+      scripts.set(
+        src,
+        new Promise((ok, erro) => {
+          const s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.onload = () => (pronto() ? ok() : erro(new Error(src)));
+          s.onerror = () => {
+            scripts.delete(src); // deixa tentar outra vez
+            s.remove();
+            erro(new Error(src));
+          };
+          document.head.appendChild(s);
+        }),
+      );
+    return scripts.get(src);
+  }
+
+  function ligacoesPadrao() {
+    return {
+      load: carregarLigacoes,
+      list: ligacoesDaEstacao,
+      preparar: (alvo) =>
+        alvo.op === "cm"
+          ? carregarScript(SRC_CM, () => !!window.MapaCM).then(() =>
+              window.MapaCM.prepararSemMapa(),
+            )
+          : carregarScript(SRC_HORARIOS, () => !!window.GtfsHorarios),
+      open: (alvo) => {
+        if (alvo.op === "cm") return window.MapaCM.openEstacao(alvo.name, alvo);
+        const G = window.GtfsHorarios;
+        return alvo.stopId
+          ? G.openStop(alvo.op, alvo.stopId, alvo)
+          : G.open(
+              { name: alvo.name },
+              Object.assign({ operator: alvo.op }, alvo),
+            );
+      },
+    };
   }
 
   // ═══ INSTÂNCIA ══════════════════════════════════════════════════════════
@@ -509,6 +666,9 @@
     let currentState = "closed"; // 'closed' | 'mini' | 'expanded'
     let aoFechar = null; // opts.onClose do open() em curso
     let voltarFn = null; // opts.voltar do open() em curso
+    let optsAbertura = null; // o opts inteiro, para voltar de uma ligação
+    let entradaKey = null; // opts.entrada
+    let escolher = null; // "entra" | "sai": o que as estações do percurso marcam
     let soTrajeto = false; // semFoco com o trajeto à vista (routeFocus.mostrar)
     let dragActive = false;
     let dragStartY = 0;
@@ -649,9 +809,8 @@
     // já passadas ficam fechadas numa linha só — são as que menos interessam
     // e, a meio do percurso, empurravam a próxima estação para fora do ecrã.
     //
-    // Antes da hora, um botão por cada ligação intermodal da estação. No mapa
-    // abre o painel desse operador já filtrado pela hora de chegada; fora do
-    // mapa (por agora) mostra só que ainda não está disponível.
+    // Antes da hora, um botão por cada ligação intermodal da estação: abre as
+    // partidas desse operador, já filtradas pela hora de chegada.
 
     function ligacoesHtml(nomeEstacao, n) {
       if (!lig || typeof lig.list !== "function") return "";
@@ -663,18 +822,14 @@
       }
       if (!alvos.length) return "";
       const ts = chegadaEpoch(n);
-      const na = !!lig.unavailable;
-      return alvos
-        .filter((a) => LIG_LOGO[a.op])
-        .map((a, k) => ({ a, k }))
-        .sort((x, y) => ordemLig(x.a.op) - ordemLig(y.a.op) || x.k - y.k)
-        .map(({ a }) => {
+      return ordenarLig(alvos)
+        .map((a) => {
           const l = LIG_LOGO[a.op];
-          return `<button type="button" class="dp-lig${na ? " is-na" : ""}" data-dp-lig="1"
+          return `<button type="button" class="dp-lig" data-dp-lig="1"
           data-op="${a.op}" data-name="${escapeHtml(a.name || "")}"
           data-stop="${escapeHtml(a.stopId || "")}" data-ts="${ts || ""}"
-          title="${escapeHtml(l.nome)}${na ? " · ainda não disponível aqui" : " a partir da chegada"}"
-          aria-label="${na ? `${escapeHtml(l.nome)} em ${escapeHtml(a.name || nomeEstacao)} (ainda não disponível aqui)` : `Ver ${escapeHtml(l.nome)} em ${escapeHtml(a.name || nomeEstacao)} a partir da chegada`}">
+          title="${escapeHtml(l.nome)} a partir da chegada"
+          aria-label="Ver ${escapeHtml(l.nome)} em ${escapeHtml(a.name || nomeEstacao)} a partir da chegada">
           <img src="${l.src}" alt="" data-dp-lig-img></button>`;
         })
         .join("");
@@ -727,24 +882,46 @@
       </div>`;
       }
 
-      const etiqueta = proxima
-        ? `<span class="dp-tag is-next">Próxima</span>`
-        : n === servidas[servidas.length - 1]
-          ? `<span class="dp-tag">Chegada</span>`
-          : n === servidas[0]
-            ? `<span class="dp-tag">Partida</span>`
-            : "";
+      // A viagem de quem disse que vai neste comboio (viagem.js).
+      const vg = opts.viagem;
+      const k = vg ? vg.chave(n) : null;
+      const eEntra = !!k && k === vg.entra;
+      const eSai = !!k && k === vg.sai;
+      const fora = !!vg && (i < vg.iE || (vg.iS >= 0 && i > vg.iS));
+      const marca = vg && k ? vg.marca(i, k, passou) : "";
+
+      const etiqueta = eEntra
+        ? `<span class="dp-tag is-next">Entras aqui</span>`
+        : eSai
+          ? `<span class="dp-tag is-next">Sais aqui</span>`
+          : proxima
+            ? `<span class="dp-tag is-next">Próxima</span>`
+            : n === servidas[servidas.length - 1]
+              ? `<span class="dp-tag">Chegada</span>`
+              : n === servidas[0]
+                ? `<span class="dp-tag">Partida</span>`
+                : "";
+
+      // Linha (plataforma) em que para. Numa estação já passada não serve.
+      const escolhida =
+        eEntra || eSai
+          ? `<span class="dp-marcada">${icone(eSai ? "sair" : "entrar")}</span>`
+          : "";
+      const linha =
+        n.Linha && !passou && !train.isSuppressed
+          ? `<span class="dp-linha">Linha ${escapeHtml(n.Linha)}</span>`
+          : "";
 
       // Ligações só onde ainda há viagem a fazer: numa estação já passada o
       // filtro "a partir da chegada" não filtrava nada.
       const ligs = !passou && !opts.semLigacoes ? ligacoesHtml(nome, n) : "";
 
       return `
-      <div class="dp-row ${passou ? "is-past" : ""} ${proxima ? "is-next" : ""}">
-        <span class="${trilho}"><span class="${bola}"></span></span>
+      <div class="dp-row ${passou ? "is-past" : ""} ${proxima ? "is-next" : ""}${fora && !marca ? " is-fora" : ""}${marca ? " is-escolher" : ""}">
+        <span class="${trilho}">${marca || escolhida || `<span class="${bola}"></span>`}</span>
         <div class="dp-name">
           <p class="dp-nm">${escapeHtml(nome)}</p>
-          ${etiqueta}
+          ${linha ? `<div class="dp-sub">${etiqueta}${linha}</div>` : etiqueta}
         </div>
         ${ligs ? `<div class="dp-ligs">${ligs}</div>` : ""}
         <div class="dp-time">
@@ -765,7 +942,11 @@
       const resto = [];
       nodes.forEach((n, i) => (n.ComboioPassou ? passadas : resto).push(i));
 
-      const aberto = passadasAbertas.has(train.id);
+      const viagem = viagemDe(train, nodes);
+      // Já dentro do comboio, a entrada pode ser uma estação que já passou.
+      const aberto =
+        passadasAbertas.has(train.id) ||
+        !!(viagem && viagem.escolher === "entra");
       let html = "";
       if (passadas.length) {
         html += `
@@ -778,15 +959,303 @@
         if (aberto) {
           html += `<div class="dp-past">${passadas
             .map((i) =>
-              linhaHtml(train, nodes[i], i, nodes, { semLigacoes: true }),
+              linhaHtml(train, nodes[i], i, nodes, {
+                semLigacoes: true,
+                viagem,
+              }),
             )
             .join("")}</div>`;
         }
       }
       html += resto
-        .map((i) => linhaHtml(train, nodes[i], i, nodes, {}))
+        .map((i) => linhaHtml(train, nodes[i], i, nodes, { viagem }))
         .join("");
       return `<div class="dp-tl">${html}</div>`;
+    }
+
+    // ─── "SEGUIR VIAGEM" (viagem.js) ───────────────────────────────
+    // O botão e as estações de entrada e de saída vivem aqui; o que fica
+    // guardado, as regras e a barra vivem no viagem.js, que só é carregado
+    // quando alguém toca no botão ou já vai num comboio.
+
+    function vaiNeste(train) {
+      const V = window.LTViagem;
+      return !!(V && train && V.id() === String(train.id));
+    }
+
+    // Só em comboios de hoje, a andar ou que partem na próxima hora: marcar
+    // o de logo à noite já era planear.
+    function podeIr(train) {
+      if (!window.LTCarregarViagem || train.isSuppressed || train.foraDeHoje)
+        return false;
+      const nos = (train.nodes || []).filter((n) => !n.NaoPassa);
+      if (nos.length < 2 || nos[nos.length - 1].ComboioPassou) return false;
+      const agora = new Date();
+      const seg =
+        agora.getHours() * 3600 + agora.getMinutes() * 60 + agora.getSeconds();
+      const daqui = (n) => {
+        const s = segDoDia(
+          n.HoraPrevista && !n.HoraPrevista.startsWith("HH")
+            ? n.HoraPrevista
+            : n.HoraProgramada,
+        );
+        if (s == null) return null;
+        return ((s - seg + 43200 + 86400) % 86400) - 43200; // −12 h … +12 h
+      };
+      const ini = daqui(nos[0]);
+      const fim = daqui(nos[nos.length - 1]);
+      return ini != null && ini <= 3600 && fim != null && fim > 0;
+    }
+
+    function viagemDe(train, nodes) {
+      if (!vaiNeste(train)) return null;
+      const V = window.LTViagem;
+      const g = V.get();
+      const chave = (n) => V.chaveDe(n.NomeEstacao);
+      const pos = (key) =>
+        key ? nodes.findIndex((n) => chave(n) === key) : -1;
+      const iE = pos(g.entra);
+      const iS = pos(g.sai);
+      return {
+        chave,
+        entra: g.entra,
+        sai: g.sai,
+        hi: g.hi,
+        iE,
+        iS,
+        escolher,
+        marca: (i, key, passou) => {
+          if (!escolher || key === g[escolher]) return "";
+          // Sai-se depois de entrar e ainda à frente do comboio; entra-se em
+          // qualquer estação antes da saída.
+          if (escolher === "sai" && (passou || i <= iE || i === 0)) return "";
+          if (
+            escolher === "entra" &&
+            (i === nodes.length - 1 || (iS >= 0 && i >= iS))
+          )
+            return "";
+          const nome = V.nomeDe(key);
+          return `<button type="button" class="dp-marca" data-dp-marca="${escapeHtml(key)}"
+            title="${escolher === "sai" ? "Sair" : "Entrar"} em ${escapeHtml(nome)}"
+            aria-label="${escolher === "sai" ? "Sair" : "Entrar"} em ${escapeHtml(nome)}">${icone(escolher === "sai" ? "sair" : "entrar")}</button>`;
+        },
+      };
+    }
+
+    function viagemHtml(train) {
+      const vg = viagemDe(train, train.nodes || []);
+      if (!vg) return "";
+      const V = window.LTViagem;
+      const lado = (qual, rotulo) => {
+        const nome = vg[qual] ? V.nomeDe(vg[qual]) : "";
+        return `<button type="button" data-dp-lado="${qual}" aria-pressed="${escolher === qual}"${nome ? "" : ' class="is-vazio"'}>
+            ${icone(qual === "sai" ? "sair" : "entrar")}
+            <span style="min-width:0"><small>${rotulo}</small><b>${escapeHtml(nome || "Escolher")}</b></span>
+          </button>`;
+      };
+      const nota =
+        escolher === "sai"
+          ? "Toca no símbolo de saída da estação onde sais."
+          : escolher === "entra"
+            ? "Toca no símbolo de entrada da estação onde entras."
+            : vg.hi === "es"
+              ? "Entrada e saída do teu horário inteligente."
+              : vg.hi === "s"
+                ? "Saída do teu horário inteligente."
+                : vg.hi === "e"
+                  ? "Entrada do teu horário inteligente."
+                  : "";
+      return `
+        <div class="dp-vg">
+          <div class="dp-vg-slots">${lado("entra", "Entras em")}${lado("sai", "Sais em")}</div>
+          ${nota ? `<p class="dp-vg-nota">${nota}</p>` : ""}
+        </div>`;
+    }
+
+    // No cabeçalho, por baixo dos botões: está sempre à vista, também no
+    // painel reduzido do mapa.
+    function vouHtml(train) {
+      if (vaiNeste(train))
+        return `<button type="button" class="dp-vou is-on" data-dp-naovou="1">Deixar viagem</button>`;
+      return podeIr(train)
+        ? `<button type="button" class="dp-vou" data-dp-vou="1">${icone("entrar")}Seguir viagem</button>`
+        : "";
+    }
+
+    function redesenhar() {
+      const train = getCurrentTrain();
+      if (!train) return;
+      // O teclado não perde o sítio quando o conteúdo é trocado.
+      const a = document.activeElement;
+      const attr =
+        a && panel.contains(a)
+          ? ["data-dp-lado", "data-dp-vou", "data-dp-naovou"].find((x) =>
+              a.hasAttribute(x),
+            )
+          : null;
+      const sel = attr ? `[${attr}="${a.getAttribute(attr)}"]` : null;
+      refresh(train);
+      const novo = sel && panel.querySelector(sel);
+      if (novo) novo.focus({ preventScroll: true });
+    }
+
+    function irNeste(b) {
+      const train = getCurrentTrain();
+      if (!train || b.disabled) return;
+      b.disabled = true;
+      window
+        .LTCarregarViagem()
+        .then((V) => {
+          if (currentTrainId !== train.id) return;
+          const agora = getCurrentTrain() || train;
+          if (!V.iniciar(agora, { entrada: entradaKey })) {
+            b.disabled = false;
+            return;
+          }
+          window.LTEvento?.("viagem_iniciar");
+          escolher = V.get().sai ? null : "sai";
+          redesenhar();
+          if (!semMini && currentState === "mini") setState("expanded");
+        })
+        .catch(() => {
+          b.disabled = false;
+          showPill("Sem ligação à internet");
+        });
+    }
+
+    function marcar(key) {
+      const V = window.LTViagem;
+      if (!V || !escolher) return;
+      const qual = escolher;
+      escolher = null;
+      V.definir(qual, key);
+      // Mudar a entrada para depois da saída deixa a saída por escolher.
+      if (qual === "entra" && !V.get().sai) escolher = "sai";
+      redesenhar();
+    }
+
+    let ligadoViagem = false;
+    function ouvirViagem() {
+      if (ligadoViagem) return;
+      ligadoViagem = true;
+      window.addEventListener("lt:viagem", () => {
+        if (!isOpen()) return;
+        if (!vaiNeste(getCurrentTrain())) escolher = null;
+        redesenhar();
+      });
+    }
+
+    // ─── LIGAÇÕES NO MESMO PAINEL ──────────────────────────────────────
+    // As partidas do outro operador ocupam este painel, e "Voltar ao comboio"
+    // traz o comboio de volta, no mesmo sítio do percurso. O Voltar do
+    // telemóvel faz o mesmo: enquanto as partidas estão abertas há uma entrada
+    // a mais no histórico, que sai com elas.
+
+    async function abrirLigacao(b) {
+      if (!lig || typeof lig.open !== "function") return;
+      const train = getCurrentTrain();
+      if (!train || panel.querySelector(".dp-lig.is-busy")) return;
+      const ts = Number(b.dataset.ts);
+      const alvo = {
+        op: b.dataset.op,
+        name: b.dataset.name,
+        stopId: b.dataset.stop,
+        fromTime: isFinite(ts) && ts > 0 ? ts : undefined,
+      };
+      if (typeof lig.preparar === "function") {
+        b.classList.add("is-busy");
+        try {
+          await lig.preparar(alvo);
+        } catch (_) {
+          b.classList.remove("is-busy");
+          showPill("Sem ligação à internet");
+          return;
+        }
+        if (currentTrainId !== train.id) return; // entretanto fechou
+      }
+
+      const sc = panel.querySelector('[data-details-scroll="1"]');
+      const topo = sc ? sc.scrollTop : 0;
+      const opts = Object.assign({}, optsAbertura, {
+        state: currentState,
+        scroll: topo,
+      });
+      mostrarLigacao(train, alvo, opts);
+    }
+
+    // Uma ligação sem ter o painel do comboio aberto (a barra do viagem.js):
+    // "Voltar ao comboio" abre-o na mesma. Falha se não houver rede.
+    async function ligacaoDe(train, alvo) {
+      if (typeof lig.preparar === "function") await lig.preparar(alvo);
+      ensureElements();
+      mostrarLigacao(train, alvo, { state: "expanded" });
+    }
+
+    function mostrarLigacao(train, alvo, opts) {
+      const reabrir = () => {
+        const agora =
+          (typeof cfg.getLiveTrain === "function" &&
+            cfg.getLiveTrain(train.id)) ||
+          train;
+        instancia.open(agora, opts);
+      };
+
+      let noHistorico = false;
+      let aVoltar = false;
+      const onPop = () => {
+        if (!noHistorico) return;
+        // Dentro do percurso de uma partida: um passo de cada vez.
+        const M = alvo.op === "cm" ? window.MapaCM : window.GtfsHorarios;
+        if (M && typeof M.recuar === "function" && M.recuar()) {
+          history.pushState({ ltLigacao: 1 }, "");
+          return;
+        }
+        noHistorico = false;
+        window.removeEventListener("popstate", onPop);
+        aVoltar = true;
+        M.close();
+        reabrir();
+      };
+      const largarHistorico = () => {
+        if (!noHistorico) return;
+        noHistorico = false;
+        window.removeEventListener("popstate", onPop);
+        // A entrada de baixo pode trazer o #comboio (mapa): fechado o painel,
+        // o endereço fica limpo para não o voltar a abrir.
+        const limpo = !isOpen();
+        window.addEventListener(
+          "popstate",
+          () => {
+            if (limpo && /^#\d+$/.test(location.hash))
+              history.replaceState(
+                null,
+                "",
+                location.pathname + location.search,
+              );
+          },
+          { once: true },
+        );
+        history.back();
+      };
+
+      alvo.voltar = () => {
+        aVoltar = true;
+        reabrir();
+        largarHistorico();
+      };
+      alvo.aoFechar = () => {
+        if (!aVoltar) largarHistorico();
+      };
+
+      close();
+      const r = lig.open(alvo);
+      if (r === false) return reabrir();
+      try {
+        history.pushState({ ltLigacao: 1 }, "");
+        noHistorico = true;
+        window.addEventListener("popstate", onPop);
+      } catch (_) {}
+      window.LTEvento?.("ligacao_abrir", { operador: alvo.op });
     }
 
     // ─── PAINEL COMPLETO ───────────────────────────────────────────────
@@ -825,14 +1294,10 @@
       const src = cfg.positionSource(train);
       if (src !== "real" && src !== "estimated") return "";
       const real = src === "real";
-      return `
-          <!-- ORIGEM DA LOCALIZAÇÃO (real TML vs estimada) -->
-          <div class="mt-3 flex items-center gap-1.5">
-            ${icone(real ? "satellite-dish" : "route", `w-3 h-3 ${real ? "text-emerald-500" : "text-zinc-400"} shrink-0`)}
-            <span class="text-[9px] font-medium uppercase tracking-[0.2em] ${real ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-400 dark:text-zinc-500"}">
-              ${real ? "Localização Real do Comboio" : "Localização do Comboio Estimada"}
-            </span>
-          </div>`;
+      const texto = real
+        ? "Localização real do comboio"
+        : "Localização estimada do comboio";
+      return `<span class="dp-pos${real ? " is-real" : ""}" role="img" aria-label="${texto}" title="${texto}">${icone(real ? "satellite-dish" : "route")}</span>`;
     }
 
     function buildContent(train) {
@@ -865,6 +1330,7 @@
         "--:--";
       const mapUrl =
         typeof cfg.mapUrl === "function" ? cfg.mapUrl(train) : null;
+      const vou = vouHtml(train);
 
       return `
     <div class="lt-shell flex flex-col h-full" data-dp-shell="1">
@@ -939,15 +1405,19 @@
             ${train.isExtra ? `<span class="text-[9px] font-bold tracking-[0.3em] uppercase text-blue-500 border border-blue-500/30 px-2 py-0.5">Extra</span>` : ""}
             <span class="h-px flex-1 max-w-12 bg-zinc-200 dark:bg-zinc-800"></span>
             <span class="text-[9px] font-mono tracking-wider text-zinc-400">#${escapeHtml(train.numero)}</span>
+            ${positionHtml(train)}
           </div>
 
           <h2 class="text-[22px] md:text-2xl font-light tracking-tighter text-zinc-900 dark:text-white leading-tight pr-24">
             ${escapeHtml(train.destino)} <span class="font-mono text-base font-light text-zinc-400 tracking-tight">${arriveTime}</span>
           </h2>
-          <p class="text-[10px] uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-500 mt-1.5">
+          <div class="dp-de">
+          <p class="text-[10px] uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-500">
             De <span class="text-zinc-700 dark:text-zinc-300">${escapeHtml(train.origem)}</span>
             <span class="font-mono text-[10px] text-zinc-400 normal-case tracking-tight ml-1">${departTime}</span>
           </p>
+          ${vou}
+          </div>
         </div>
 
         <!-- MINI CONTENT (sempre visível) -->
@@ -956,7 +1426,6 @@
             ${combinedCarriagesHtml(train)}
             ${statusNextStationHtml(train)}
           </div>
-${positionHtml(train)}
           ${
             train.isSuppressed
               ? `<div class="mt-4 flex items-start gap-2 p-3 rounded-sm bg-red-500/5 border border-red-500/20">
@@ -979,7 +1448,7 @@ ${positionHtml(train)}
           }
         </div>
 
-        <!-- BOTÃO EXPANDIR / COLAPSAR (só onde há estado mini) -->
+        <!-- EXPANDIR / COLAPSAR (só onde há mini) -->
         ${
           semMini
             ? ""
@@ -1000,6 +1469,7 @@ ${positionHtml(train)}
 
         <!-- EXPANDED CONTENT (só visível em state="expanded") -->
         <div class="dp-expanded-content flex-1 overflow-y-auto px-6 py-6" data-details-scroll="1">
+          ${viagemHtml(train)}
           ${timelineHtml(train)}
           <div class="h-4 pb-safe-ios"></div>
         </div>
@@ -1371,7 +1841,7 @@ ${positionHtml(train)}
       const alvo =
         e.target && e.target.closest
           ? e.target.closest(
-              "[data-details-action],[data-dp-past],[data-dp-lig]",
+              "[data-details-action],[data-dp-past],[data-dp-lig],[data-dp-vou],[data-dp-lado],[data-dp-naovou],.dp-row.is-escolher",
             )
           : null;
       if (!alvo || !panel.contains(alvo) || !alvo.closest("[data-dp-shell]"))
@@ -1379,20 +1849,26 @@ ${positionHtml(train)}
 
       if (alvo.hasAttribute("data-dp-lig")) {
         e.stopPropagation();
-        if (!lig) return;
-        if (lig.unavailable || typeof lig.open !== "function") {
-          showPill("Ligações ainda não disponíveis aqui · abre no mapa");
-          return;
-        }
-        const ts = Number(alvo.dataset.ts);
-        const destino = {
-          op: alvo.dataset.op,
-          name: alvo.dataset.name,
-          stopId: alvo.dataset.stop,
-          fromTime: isFinite(ts) && ts > 0 ? ts : undefined,
-        };
-        close();
-        setTimeout(() => lig.open(destino), 140);
+        abrirLigacao(alvo);
+        return;
+      }
+
+      if (alvo.hasAttribute("data-dp-vou")) return irNeste(alvo);
+      if (alvo.hasAttribute("data-dp-naovou")) {
+        escolher = null;
+        window.LTViagem.terminar(); // o "lt:viagem" redesenha
+        return;
+      }
+      if (alvo.hasAttribute("data-dp-lado")) {
+        const qual = alvo.getAttribute("data-dp-lado");
+        escolher = escolher === qual ? null : qual;
+        redesenhar();
+        return;
+      }
+      // A escolher: a linha inteira conta, não só o símbolo.
+      if (alvo.classList.contains("is-escolher")) {
+        const m = alvo.querySelector("[data-dp-marca]");
+        if (m) marcar(m.getAttribute("data-dp-marca"));
         return;
       }
 
@@ -1557,6 +2033,10 @@ ${positionHtml(train)}
       aoFechar =
         opts && typeof opts.onClose === "function" ? opts.onClose : null;
       voltarFn = opts && typeof opts.voltar === "function" ? opts.voltar : null;
+      optsAbertura = opts || null;
+      entradaKey = (opts && opts.entrada) || null;
+      escolher = null;
+      ouvirViagem();
       const initialState = semMini
         ? "expanded"
         : (opts && opts.state) || cfg.defaultState || "mini";
@@ -1595,7 +2075,7 @@ ${positionHtml(train)}
 
       // Reset do scroll
       const sc = panel.querySelector('[data-details-scroll="1"]');
-      if (sc) sc.scrollTop = 0;
+      if (sc) sc.scrollTop = (opts && opts.scroll) || 0;
 
       panel.classList.remove("translate-y-full");
       panel.classList.add("translate-y-0");
@@ -1808,7 +2288,9 @@ ${positionHtml(train)}
       if (newSc) newSc.scrollTop = top;
     }
 
-    return {
+    // As ligações reabrem o comboio por aqui e não pelo open() de dentro: o
+    // mapa envolve este método (pede a viagem do comboio que se abre).
+    const instancia = {
       open,
       close,
       isOpen,
@@ -1816,12 +2298,21 @@ ${positionHtml(train)}
       getCurrentId,
       getModalState,
       setState,
+      ligacaoDe, // (train, alvo) → Promise
+      montar: ensureElements, // o painel no DOM, para as partidas de outro operador
     };
+    return instancia;
   }
 
   window.DetalhesComboio = {
     create,
     carregarLigacoes, // → Promise; depois disso, ligacoesDaEstacao(nome)
-    ligacoesDaEstacao, // → [{ op, name }] para o gancho ligacoes.list
+    ligacoesDaEstacao, // → [{ op, name, stopId? }]
+    // As mesmas, pela ordem dos botões e com o logótipo: [{ …, src, nome }]
+    botoesLigacao: (nome) =>
+      ordenarLig(ligacoesDaEstacao(nome)).map((a) =>
+        Object.assign({}, a, LIG_LOGO[a.op]),
+      ),
+    ligacoesPadrao, // o gancho "ligacoes" das páginas sem mapa
   };
 })();

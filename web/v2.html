@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="LiveTagus v2 — mapa multimodal, painel de detalhes único, basemap próprio e um mapa que abre em menos de metade do tempo e gasta muito menos bateria. Tudo o que mudou."
+      content="O que há de novo na LiveTagus 2: segue a tua viagem, procura pelo destino, vê as ligações de cada estação e um mapa muito mais rápido."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://livetagus.pt/v2" />
     <meta property="og:title" content="LiveTagus v2 | O que há de novo" />
     <meta
       property="og:description"
-      content="Mapa multimodal, painel de detalhes único, basemap próprio e um mapa que abre em menos de metade do tempo e gasta muito menos bateria."
+      content="Segue a tua viagem, procura pelo destino, vê as ligações de cada estação e um mapa muito mais rápido."
     />
     <meta
       property="og:image"
@@ -51,35 +51,6 @@
     <link rel="stylesheet" href="/assets/css/swiss.css" />
     <style>
       /* ---------- VELOCIDADE ---------- */
-      .speed {
-        border-top: 1px solid var(--fg);
-        padding-top: 12px;
-      }
-      .speed-top {
-        display: grid;
-        gap: 24px;
-        margin: 18px 0 40px;
-      }
-      @media (min-width: 760px) {
-        .speed-top {
-          grid-template-columns: auto minmax(0, 1fr);
-          align-items: end;
-          gap: 40px;
-        }
-      }
-      .speed-top .it-p {
-        max-width: 30em;
-      }
-      .speed-was {
-        display: block;
-        font-size: 16px;
-        font-weight: 600;
-        margin-bottom: 10px;
-      }
-      .speed-was s {
-        color: var(--faint);
-        font-weight: 500;
-      }
       .bars {
         display: grid;
         gap: 28px;
@@ -99,7 +70,7 @@
       }
       .bar {
         display: grid;
-        grid-template-columns: 2rem minmax(0, 1fr) 4rem;
+        grid-template-columns: 1.6rem minmax(0, 1fr) 4.4rem;
         align-items: center;
         gap: 12px;
         padding: 6px 0;
@@ -247,31 +218,745 @@
         height: 20px;
       }
 
-      /* ---------- BASEMAP ---------- */
-      .v2-swatches {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
+      /* ---------- BARRA DA VIAGEM (maquete) ---------- */
+      .vg {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        max-width: 460px;
+        min-height: 64px;
+        padding: 10px 16px;
+        margin-top: 12px;
+        background: #09090b;
+        color: #fff;
+      }
+      .it-p + .vg,
+      .ls + .vg {
         margin-top: 24px;
       }
-      .v2-map {
+      html.dark .vg {
+        background: #1c1c20;
+      }
+      .vg.ja,
+      html.dark .vg.ja {
+        background: #1d4ed8;
+      }
+      .vg > span:first-child {
+        flex: 1;
+        min-width: 0;
+      }
+      .vg b,
+      .vg small {
+        display: block;
+        line-height: 1.3;
+      }
+      .vg b {
+        font-size: 15px;
+        font-weight: 600;
+        color: #fff;
+      }
+      .vg small {
+        font-size: 13px;
+        opacity: 0.8;
+      }
+      .vg .n {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .vg .ligs img {
+        width: 30px;
+        height: 30px;
+        padding: 6px;
+        border-radius: 50%;
+        background: #fff;
+        object-fit: contain;
+      }
+
+      /* ---------- SECÇÕES À LARGURA TODA ---------- */
+      @media (min-width: 900px) {
+        .larga .sec-h,
+        .larga .sec-b {
+          grid-column: 1 / -1;
+          position: static;
+        }
+        .larga .sec-h {
+          margin-bottom: 20px;
+        }
+      }
+      .sec {
+        padding-bottom: 72px;
+      }
+      .sec-t {
+        margin-bottom: 32px;
+      }
+      .nota {
+        margin: 20px 0 0;
+        max-width: 44em;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--faint);
+      }
+      .sec-b ul,
+      .sec-b ol {
+        list-style: none;
+        padding: 0;
+      }
+
+      /* ---------- FILAS QUE DESLIZAM (passos, linha do tempo) ---------- */
+      .passos,
+      .tempo {
+        display: grid;
+        grid-auto-flow: column;
+        gap: 16px;
+        margin: 0 0 0 -20px;
+        padding: 0 0 8px 20px !important;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-padding-left: 20px;
+        scrollbar-width: none;
+      }
+      .passos {
+        grid-auto-columns: min(78vw, 280px);
+      }
+      .passos > *,
+      .tempo > * {
+        scroll-snap-align: start;
+      }
+      @media (min-width: 768px) {
+        .passos,
+        .tempo {
+          margin: 0;
+          padding: 0 0 12px !important;
+          scroll-padding-left: 0;
+          scrollbar-width: thin;
+        }
+      }
+      @media (min-width: 1100px) {
+        .passos {
+          grid-auto-columns: minmax(0, 1fr);
+          gap: 24px;
+        }
+      }
+      .passo p {
+        margin: 14px 0 0;
+        font-size: 16px;
+        line-height: 1.45;
+        color: var(--soft);
+      }
+      .passo p b {
+        display: block;
+        color: var(--fg);
+        font-weight: 650;
+      }
+      .ecra {
         position: relative;
-        height: 150px;
+        height: 300px;
         overflow: hidden;
-        border: 1px solid var(--hair);
+        border: 1px solid var(--fg);
+        background: var(--panel);
+        padding: 16px 16px 0;
       }
-      .v2-map svg {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
+      .ecra h4,
+      .panel h4 {
+        margin: 8px 0 0;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
       }
-      .v2-map span {
+      .ecra h4 span {
+        font-size: 15px;
+        color: var(--soft);
+      }
+      .ecra .vg {
         position: absolute;
-        left: 10px;
-        bottom: 8px;
+        inset: auto 0 0;
+        max-width: none;
+        margin: 0;
+      }
+      .ecra .tl li {
+        min-height: 52px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+      }
+      .tl .ligs {
+        margin-left: auto;
+      }
+      .m-btn {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 9px 12px;
+        border: 1px solid var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .sai {
+        position: absolute;
+        z-index: 1;
+        left: -7px;
+        top: 50%;
+        width: 24px;
+        height: 24px;
+        margin-top: -12px;
+        padding: 5px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+      }
+      .tl li.aqui {
+        font-weight: 700;
+      }
+      .sud {
+        display: grid;
+        grid-template-columns: repeat(9, 1fr);
+        border: solid var(--fg);
+        border-width: 2px 0 0 2px;
+      }
+      .sud i {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        border: solid var(--hair);
+        border-width: 0 1px 1px 0;
+        font:
+          600 14px/1 "Inter",
+          sans-serif;
+      }
+      .sud i:nth-child(3n) {
+        border-right: 2px solid var(--fg);
+      }
+      .sud i:nth-child(n + 19):nth-child(-n + 27),
+      .sud i:nth-child(n + 46):nth-child(-n + 54) {
+        border-bottom: 2px solid var(--fg);
+      }
+      .part > span {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .volta {
+        color: var(--soft);
+      }
+      .part .desde {
+        margin-top: 14px;
+        padding: 12px;
+        border: 1px solid var(--accent);
+        color: var(--accent);
+      }
+
+      /* ---------- DESTINO E LIGAÇÕES ---------- */
+      .maq {
+        border: 1px solid var(--fg);
+        background: var(--panel);
+        padding: 16px;
+      }
+      .cam {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px;
+        border: 1px solid var(--fg);
+        background: var(--bg);
+        font-weight: 600;
+      }
+      .cam svg {
+        width: 20px;
+      }
+      .cam span {
+        margin-left: auto;
+        color: var(--faint);
+      }
+      .pts {
+        margin: 6px 0 0;
+      }
+      .pts li {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 14px 0;
+        border-top: 1px solid var(--hair);
+        font-weight: 600;
+      }
+      .pts li:first-child {
+        border-top: 0;
+      }
+      .pts b {
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.04em;
+      }
+      .pts small {
+        display: block;
+        margin-top: 2px;
+        font-size: 14px;
+        color: var(--accent);
+      }
+      .pts .fora {
+        color: var(--faint);
+      }
+      .pts .fora b {
+        text-decoration: line-through;
+        text-decoration-thickness: 1px;
+      }
+      .pts .fora small {
+        color: inherit;
+        font-weight: 500;
+      }
+      .esq {
+        margin: 0;
+      }
+      .esq li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 32px;
+        padding-left: 28px;
+        font-size: 15px;
+        font-weight: 550;
+      }
+      .esq li::before {
+        content: "";
+        position: absolute;
+        left: 6px;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: var(--accent);
+      }
+      .esq li:first-child::before {
+        top: 50%;
+      }
+      .esq li:last-child::before {
+        bottom: 50%;
+      }
+      .esq li::after {
+        content: "";
+        position: absolute;
+        left: 1px;
+        top: 50%;
+        width: 13px;
+        height: 13px;
+        margin-top: -6.5px;
+        border: 3px solid var(--accent);
+        border-radius: 50%;
+        background: var(--bg);
+      }
+      .esq .ligs img {
+        width: 24px;
+        height: 24px;
+      }
+
+      /* ---------- DESENHOS ANOTADOS ---------- */
+      .anot {
+        display: grid;
+        gap: 28px;
+        align-items: start;
+      }
+      @media (min-width: 900px) {
+        .anot {
+          grid-template-columns: 460px minmax(0, 1fr);
+          gap: 48px;
+        }
+        .anot.m {
+          grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        }
+      }
+      .nn,
+      .leg li::before {
+        flex: none;
+        display: inline-grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--fg);
+        color: var(--bg);
+        font:
+          700 12px/1 "Inter",
+          sans-serif;
+        letter-spacing: 0;
+      }
+      .nn {
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .leg {
+        margin: 0;
+        counter-reset: l;
+      }
+      .leg li {
+        position: relative;
+        counter-increment: l;
+        padding: 9px 0 9px 32px;
+        border-top: 1px solid var(--hair);
+        font-size: 16px;
+        line-height: 1.4;
+        color: var(--soft);
+      }
+      .leg li::before {
+        content: counter(l);
+        position: absolute;
+        left: 0;
+        top: 10px;
+      }
+      .leg b,
+      .tri b {
+        color: var(--fg);
+        font-weight: 650;
+      }
+      .est {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 14px 0 8px;
         font-size: 14px;
         font-weight: 600;
+      }
+      .est .ok {
+        color: #059669;
+      }
+      html.dark .est .ok {
+        color: #34d399;
+      }
+      .lot {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 3px;
+      }
+      .lot i {
+        height: 8px;
+        background: var(--track);
+      }
+      .lot .on {
+        background: var(--amber);
+      }
+      .cais {
+        margin-left: auto;
+        font-size: 13px;
+        color: var(--soft);
+      }
+      .panel .skip .nn {
+        margin-left: auto;
+      }
+      .mapa,
+      .v3 {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--fg);
+      }
+      .m-dia {
+        --m-t: #f3f2ee;
+        --m-e: #e2e0d8;
+        --m-a: #cfe3f3;
+        --m-b: #7da7c7;
+        --m-l: #2563eb;
+      }
+      .m-noite {
+        --m-t: #0e0e11;
+        --m-e: #1d1d23;
+        --m-a: #14202c;
+        --m-b: #45617a;
+        --m-l: #fafafa;
+      }
+      .pi circle {
+        fill: #0a0a0a;
+        stroke: #fff;
+        stroke-width: 3;
+      }
+      .pi text {
+        fill: #fff;
+        font-size: 20px;
+        font-weight: 700;
+        text-anchor: middle;
+      }
+      .v3 {
+        --v-c: #dbeafe;
+        --v-a: #8fb8d8;
+        --v-e: #a9b4c2;
+        --v-t: #6b7280;
+        --v-d: #4b5563;
+        --v-r: #e5e7eb;
+        --v-p: #b4371f;
+        max-height: 460px;
+      }
+      html.dark .v3 {
+        --v-c: #101a2c;
+        --v-a: #14283a;
+        --v-e: #26334a;
+        --v-t: #27272a;
+        --v-d: #3f3f46;
+        --v-r: #a1a1aa;
+        --v-p: #9f3420;
+      }
+      .tri {
+        display: grid;
+        gap: 10px 24px;
+        margin: 18px 0 0;
+        font-size: 16px;
+        line-height: 1.45;
+        color: var(--soft);
+      }
+      @media (min-width: 760px) {
+        .tri {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+
+      /* ---------- E AINDA: mosaicos e secções que se abrem ---------- */
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px 16px;
+        margin: 0;
+      }
+      @media (min-width: 1000px) {
+        .tiles {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 24px;
+        }
+      }
+      .tv {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 8px;
+        height: 132px;
+        padding: 14px;
+        overflow: hidden;
+        border: 1px solid var(--fg);
+        background: var(--panel);
+      }
+      .tv img {
+        width: 72px;
+        height: 72px;
+        border-radius: 16px;
+      }
+      .tiles p {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.45;
+        color: var(--soft);
+      }
+      .tiles .it-t {
+        font-size: 18px;
+        margin: 12px 0 6px;
+      }
+      .gr {
+        font-size: clamp(3.4rem, 9vw, 5.4rem);
+        font-weight: 750;
+        letter-spacing: -0.06em;
+        line-height: 0.9;
+        color: var(--accent);
+      }
+      .gr small {
+        margin-left: 4px;
+        font-size: 16px;
+        letter-spacing: 0;
+      }
+      .hi {
+        font-size: 13px;
+        line-height: 1.35;
+        font-weight: 500;
+      }
+      .hi b {
+        display: block;
+        color: var(--accent);
+      }
+      .avi {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 -14px;
+        padding: 12px 14px;
+        background: var(--amber);
+        color: #0a0a0a;
+        font-size: 14px;
+        line-height: 1.25;
+        font-weight: 600;
+      }
+      .avi b {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        display: grid;
+        place-items: center;
+        border: 2px solid;
+        border-radius: 50%;
+      }
+      .acs {
+        margin-top: 40px;
+        border-bottom: 1px solid var(--fg);
+      }
+      .ac {
+        border-top: 1px solid var(--fg);
+      }
+      .ac summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 24px;
+        gap: 2px 16px;
+        align-items: center;
+        padding: 14px 0;
+        cursor: pointer;
+        list-style: none;
+      }
+      .ac summary::-webkit-details-marker {
+        display: none;
+      }
+      .ac h3 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .ac summary span {
+        grid-column: 1;
+        font-size: 14px;
+        color: var(--faint);
+      }
+      .ac summary::after {
+        content: "+";
+        grid-column: 2;
+        grid-row: 1 / 3;
+        font-size: 28px;
+        font-weight: 300;
+        line-height: 1;
+        text-align: center;
+      }
+      .ac[open] summary::after {
+        content: "−";
+      }
+      .ac summary:hover h3,
+      .ac summary:hover::after {
+        color: var(--accent);
+      }
+      @media (min-width: 760px) {
+        .ac summary {
+          grid-template-columns: 16rem minmax(0, 1fr) 24px;
+        }
+        .ac summary span {
+          grid-column: 2;
+        }
+        .ac summary::after {
+          grid-column: 3;
+          grid-row: 1;
+        }
+      }
+      .ac-b {
+        padding: 12px 0 40px;
+      }
+
+      /* ---------- NÚMEROS E LINHA DO TEMPO ---------- */
+      .nums {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px 16px;
+        margin: 0;
+      }
+      @media (min-width: 1000px) {
+        .nums {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      .nums b {
+        display: block;
+        font-size: clamp(1.45rem, 3vw, 2.3rem);
+        font-weight: 750;
+        letter-spacing: -0.04em;
+        white-space: nowrap;
+        color: var(--accent);
+      }
+      .nums small {
+        margin-left: 3px;
+        font-size: 0.55em;
+        letter-spacing: 0;
+      }
+      .nums span {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .tempo {
+        grid-auto-columns: 220px;
+        gap: 0;
+      }
+      .tempo li {
+        position: relative;
+        padding: 26px 24px 0 0;
+      }
+      .tempo li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 6px;
+        height: 3px;
+        background: var(--accent);
+      }
+      .tempo li:last-child::before {
+        right: calc(100% - 8px);
+      }
+      .tempo li::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 15px;
+        height: 15px;
+        border: 3px solid var(--accent);
+        border-radius: 50%;
+        background: var(--bg);
+      }
+      .tempo .row-t {
+        margin: 4px 0 6px;
+      }
+      .tempo .row-p {
+        font-size: 14px;
+      }
+
+      @media (max-width: 899px) {
+        .ops {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          column-gap: 16px;
+        }
+        .ops li {
+          font-size: 14px;
+          line-height: 1.2;
+        }
+        .ops li:last-child {
+          border-bottom: 0;
+        }
+        .hero {
+          padding-bottom: 72px;
+        }
+        .hero-t {
+          margin-bottom: 36px;
+        }
+      }
+      @media (max-width: 359px) {
+        .avi {
+          gap: 6px;
+          padding: 12px 8px;
+          font-size: 12px;
+        }
+      }
+
+      /* o conteúdo não passa por baixo do comboio da barra de scroll */
+      @media (min-width: 768px) and (max-width: 1379px) {
+        html.ltts-on .larga .sec-b {
+          padding-right: 32px;
+        }
+      }
+      @media (max-width: 639px) {
+        .ac-b .cols {
+          gap: 0;
+        }
+        .ac-b .ls + .ls {
+          border-top: 1px solid var(--hair);
+          padding-top: 11px;
+        }
       }
 
       /* ---------- EXPERIMENTA ---------- */
@@ -290,8 +975,8 @@
       .tech {
         background: var(--fg);
         color: var(--bg);
-        padding: 24px 0 104px;
-        margin-bottom: 112px;
+        padding: 24px 0 64px;
+        margin-bottom: 72px;
       }
       .tech .hero-k {
         border-color: var(--bg);
@@ -350,19 +1035,12 @@
             <span>2</span>
           </h1>
           <p class="hero-lead">
-            A LiveTagus deixou de ser só a Fertagus. A versão 2 junta
-            <b>cinco operadores num só mapa</b>
-            , um
-            <b>painel de detalhes igual</b>
-            em todo o lado e um mapa desenhado à medida. E apesar de fazer muito
-            mais, o mapa fica pronto em
-            <b>menos de metade do tempo</b>
-            , gasta um quarto da bateria com o mapa aberto e pesa menos, num
-            alojamento verde.
+            Diz em que comboio vais e a LiveTagus acompanha-te
+            <b>até à tua estação</b>, com as <b>ligações à chegada</b>.
           </p>
           <div class="hero-ops">
             <span class="it-k" style="margin-bottom: 10px">
-              Cinco operadores
+              A Fertagus e as ligações
             </span>
             <ul class="ops">
               <li>
@@ -401,689 +1079,1122 @@
         </div>
       </section>
 
-      <!-- ===================== 01 · O ESSENCIAL ===================== -->
-      <section class="sec l" data-estacao="O essencial">
+      <section class="sec larga" data-estacao="A tua viagem">
         <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">O essencial</span>
-          </div>
+          <div class="sec-h"><span class="sec-k">A tua viagem</span></div>
           <div class="sec-b">
-            <h2 class="sec-t">Mais rápida e mais leve do que a v1</h2>
-
-            <div class="speed" data-reveal>
-              <span class="it-k">
-                Velocidade · Mapa pronto, num telemóvel médio em 4G
-              </span>
-              <div class="speed-top">
-                <span class="fig xl a">
-                  4,1
-                  <small>s</small>
-                </span>
-                <div>
-                  <span class="speed-was">
-                    −64% · antes
-                    <s class="n">11,5 s</s>
-                  </span>
-                  <p class="it-p">
-                    Na primeira visita, o mapa fica pronto em
-                    <b>menos de metade do tempo</b>
-                    . Ao voltar, vem quase todo do telemóvel:
-                    <b class="n">8,1 → 3,3 s</b>
-                    .
-                  </p>
-                </div>
-              </div>
-              <div class="bars">
-                <div>
-                  <span class="bars-k">Primeira visita</span>
-                  <div class="bar">
-                    <span>v1</span>
-                    <i style="--w: 1"></i>
-                    <span>11,5 s</span>
-                  </div>
-                  <div class="bar novo">
-                    <span>v2</span>
-                    <i style="--w: 0.357"></i>
-                    <span>4,1 s</span>
-                  </div>
-                </div>
-                <div>
-                  <span class="bars-k">Ao voltar</span>
-                  <div class="bar">
-                    <span>v1</span>
-                    <i style="--w: 0.704"></i>
-                    <span>8,1 s</span>
-                  </div>
-                  <div class="bar novo">
-                    <span>v2</span>
-                    <i style="--w: 0.287"></i>
-                    <span>3,3 s</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="rows" style="margin-top: 64px">
-              <div class="row">
-                <span class="row-k">Bateria</span>
-                <p class="row-v a">
-                  −76
-                  <small>%</small>
-                </p>
-                <p class="row-p">
-                  Processador com o mapa aberto e os comboios a circular:
-                  <b class="n">40,5% → 9,6%</b>
-                  . O telemóvel gasta e aquece menos.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Dados móveis</span>
-                <p class="row-v a">
-                  −94
-                  <small>%</small>
-                </p>
-                <p class="row-p">
-                  A explorar o mapa durante um minuto:
-                  <b class="n">1476 → 85 kB</b>
-                  . O mapa reaproveita o que já descarregou.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Ao voltar</span>
-                <p class="row-v">
-                  4
-                  <small>kB</small>
-                </p>
-                <p class="row-p">
-                  Dados para reabrir o mapa: a Fertagus fica guardada no
-                  telemóvel e só vão à rede os dados ao vivo.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Transportes</span>
-                <p class="row-v">5</p>
-                <p class="row-p">
-                  Fertagus, Metro, MTS, CP e Carris Metropolitana no mesmo mapa.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Peso</span>
-                <p class="row-v">
-                  −8
-                  <small>%</small>
-                </p>
-                <p class="row-p">
-                  Primeira visita ao mapa:
-                  <b class="n">1199 → 1103 kB</b>
-                  , mesmo com quatro operadores novos.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Fluidez</span>
-                <h3 class="row-t">Comboios sem saltos</h3>
-                <p class="row-p">
-                  Deslizam pela linha, mesmo nas curvas, sem saltar de sítio em
-                  sítio.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Alojamento</span>
-                <h3 class="row-t">Hosting verde</h3>
-                <p class="row-p">
-                  O site passou para a Cloudflare: alojamento verde, servido
-                  perto de quem o abre.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 02 · MAPA MULTIMODAL ===================== -->
-      <section class="sec" data-estacao="Mapa multimodal">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">Mapa multimodal</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">Cinco operadores no mesmo mapa</h2>
-            <div class="cols c2">
-              <div class="it">
-                <span class="it-k">Cinco operadores</span>
-                <h3 class="it-t">Partidas de todos no mesmo sítio</h3>
-                <ul class="ls">
-                  <li>
-                    <b>Metro de Lisboa, MTS, CP e Carris Metropolitana</b>
-                    no mesmo mapa, com as partidas de cada estação e paragem.
-                  </li>
-                  <li>
-                    Cada estação com o
-                    <b>logótipo do operador</b>
-                    ; a que escolhes fica destacada a azul.
-                  </li>
-                  <li>
-                    As tuas
-                    <b>paragens guardadas</b>
-                    estão sempre à vista.
-                  </li>
-                  <li>
-                    Nas estações partilhadas com a CP, um
-                    <b>botão troca de operador</b>
-                    sem sair do painel.
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k">Ligações</span>
-                <h3 class="it-t">Da Fertagus para tudo o resto</h3>
-                <ul class="ls">
-                  <li>
-                    Em cada estação do percurso, vês
-                    <b>com que transportes há ligação</b>
-                    : Metro, MTS, CP e Carris.
-                  </li>
-                  <li>
-                    Um toque e abrem as partidas do outro transporte,
-                    <b>a partir da hora a que chegas</b>
-                    .
-                  </li>
-                  <li>
-                    A Carris mostra
-                    <b>todas as paragens da estação numa lista só</b>
-                    , e podes filtrar por carreira.
-                  </li>
-                </ul>
-              </div>
-            </div>
-            <div class="cols c3">
-              <div class="it">
-                <span class="it-k">Pesquisa</span>
-                <h3 class="it-t">Encontra qualquer paragem</h3>
-                <p class="it-p">
-                  De todos os operadores, com favoritos marcados com estrela.
-                </p>
-              </div>
-              <div class="it">
-                <span class="it-k">Perto de mim</span>
-                <h3 class="it-t">Fica no teu telemóvel</h3>
-                <p class="it-p">
-                  A tua localização nunca sai do dispositivo. O mapa pode abrir
-                  já na tua zona.
-                </p>
-              </div>
-              <div class="it">
-                <span class="it-k">Carris</span>
-                <h3 class="it-t">Autocarros ao vivo</h3>
-                <p class="it-p">
-                  Toca numa partida e vê o percurso com a hora prevista em cada
-                  paragem.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 03 · PAINEL DE DETALHES ===================== -->
-      <section class="sec" data-estacao="Detalhes do comboio">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">Detalhes do comboio</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">O mesmo painel no mapa, nas estações e na app</h2>
-            <div class="cols c2">
-              <div class="it">
-                <span class="it-k">Mapa · estações · app</span>
-                <h3 class="it-t">O mesmo em todo o lado</h3>
-                <p class="it-p" style="margin-bottom: 24px">
-                  Tocas num comboio e vês sempre o mesmo painel, seja no mapa,
-                  na página de uma estação ou na app: as paragens que faltam, a
-                  hora em cada uma e as ligações.
-                </p>
-                <div class="panel" aria-hidden="true">
+            <h2 class="sec-t">Diz em que comboio vais</h2>
+            <ol
+              class="passos"
+              tabindex="0"
+              aria-label="Seguir viagem em quatro passos"
+            >
+              <li class="passo">
+                <div class="ecra" aria-hidden="true">
                   <div class="panel-top">
-                    <span>Fertagus</span>
-                    <span>#14262</span>
+                    <span>Fertagus</span><span>#14279</span>
                   </div>
-                  <h4>
-                    Roma-Areeiro
-                    <span class="n">16:46</span>
-                  </h4>
+                  <h4>Setúbal <span class="n">19:31</span></h4>
+                  <span class="m-btn">Seguir viagem</span>
                   <ul class="tl">
                     <li>
-                      <span>
-                        <span class="nm">Pinhal Novo</span>
-                        <span class="tag">Próxima</span>
-                      </span>
-                      <span class="ligs">
-                        <img src="/assets/img/logos/cp.png" alt="" />
-                        <img src="/assets/img/logos/cm-light.svg" alt="" />
-                      </span>
-                      <span class="t">15:56</span>
-                    </li>
-                    <li class="skip">
-                      <span>
-                        <span class="nm">Penalva</span>
-                        <span class="tag">Não passa nesta estação</span>
-                      </span>
-                      <span class="t">16:04</span>
+                      <span><span class="nm">Entrecampos</span></span
+                      ><span class="t">18:35</span>
                     </li>
                     <li>
-                      <span><span class="nm">Coina</span></span>
-                      <span class="ligs">
-                        <img src="/assets/img/logos/cm-light.svg" alt="" />
-                      </span>
-                      <span class="t">16:13</span>
+                      <span><span class="nm">Sete Rios</span></span
+                      ><span class="ligs"
+                        ><img src="/assets/img/logos/metro.png" alt="" /><img
+                          src="/assets/img/logos/cp.png"
+                          alt="" /></span
+                      ><span class="t">18:39</span>
                     </li>
                     <li>
-                      <span><span class="nm">Corroios</span></span>
-                      <span class="ligs">
-                        <img src="/assets/img/logos/cm-light.svg" alt="" />
-                        <img src="/assets/img/logos/mts.png" alt="" />
-                      </span>
-                      <span class="t">16:24</span>
+                      <span><span class="nm">Campolide</span></span
+                      ><span class="t">18:42</span>
                     </li>
                   </ul>
                 </div>
+                <p><b>1. Toca em Seguir viagem</b> no painel do teu comboio.</p>
+              </li>
+              <li class="passo">
+                <div class="ecra" aria-hidden="true">
+                  <ul class="tl">
+                    <li>
+                      <span><span class="nm">Campolide</span></span
+                      ><span class="t">18:42</span>
+                    </li>
+                    <li>
+                      <span><span class="nm">Pragal</span></span
+                      ><span class="ligs"
+                        ><img src="/assets/img/logos/mts.png" alt="" /><img
+                          src="/assets/img/logos/cp.png"
+                          alt="" /><img
+                          src="/assets/img/logos/cm-light.svg"
+                          alt="" /></span
+                      ><span class="t">18:50</span>
+                    </li>
+                    <li class="aqui">
+                      <svg
+                        class="sai"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path
+                          d="m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+                        /></svg
+                      ><span
+                        ><span class="nm">Corroios</span
+                        ><span class="tag">Sais aqui</span></span
+                      ><span class="ligs"
+                        ><img src="/assets/img/logos/mts.png" alt="" /><img
+                          src="/assets/img/logos/cm-light.svg"
+                          alt="" /></span
+                      ><span class="t">18:55</span>
+                    </li>
+                    <li>
+                      <span><span class="nm">Foros de Amora</span></span
+                      ><span class="ligs"
+                        ><img
+                          src="/assets/img/logos/cm-light.svg"
+                          alt="" /></span
+                      ><span class="t">18:58</span>
+                    </li>
+                    <li>
+                      <span><span class="nm">Fogueteiro</span></span
+                      ><span class="ligs"
+                        ><img
+                          src="/assets/img/logos/cm-light.svg"
+                          alt="" /></span
+                      ><span class="t">19:02</span>
+                    </li>
+                  </ul>
+                </div>
+                <p><b>2. Marca onde sais</b> no símbolo ao lado da estação.</p>
+              </li>
+              <li class="passo">
+                <div class="ecra" aria-hidden="true">
+                  <div class="sud">
+                    <i>5</i><i>3</i><i></i><i></i><i>7</i><i></i><i></i><i></i
+                    ><i></i><i>6</i><i></i><i></i><i>1</i><i>9</i><i>5</i><i></i
+                    ><i></i><i></i><i></i><i>9</i><i>8</i><i></i><i></i><i></i
+                    ><i></i><i>6</i><i></i><i>8</i><i></i><i></i><i></i><i>6</i
+                    ><i></i><i></i><i></i><i>3</i><i>4</i><i></i><i></i><i>8</i
+                    ><i></i><i>3</i><i></i><i></i><i>1</i><i>7</i><i></i><i></i
+                    ><i></i><i>2</i><i></i><i></i><i></i><i>6</i>
+                  </div>
+                  <div class="vg">
+                    <span
+                      ><b>Próxima: Pragal</b
+                      ><small>Sais em Corroios às 18:55</small></span
+                    ><span class="n">18:50</span>
+                  </div>
+                </div>
+                <p>
+                  <b>3. A barra vai contigo</b> em todas as páginas, com o
+                  atraso. Até no sudoku.
+                </p>
+              </li>
+              <li class="passo">
+                <div class="ecra" aria-hidden="true">
+                  <div class="part">
+                    <span class="volta">‹ Voltar ao comboio</span>
+                    <h4>Corroios</h4>
+                    <span class="desde">Partidas a partir das 18:55</span>
+                  </div>
+                  <div class="vg ja">
+                    <span
+                      ><b>Sais na próxima</b
+                      ><small>Corroios às 18:55</small></span
+                    ><span class="ligs"
+                      ><img src="/assets/img/logos/mts.png" alt="" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt=""
+                    /></span>
+                  </div>
+                </div>
+                <p>
+                  <b>4. Quase a chegar</b> avisa-te e mostra as ligações. Um
+                  toque abre as partidas dessa hora.
+                </p>
+              </li>
+            </ol>
+            <p class="nota">
+              Fica só no teu telemóvel e apaga-se sozinha no fim da viagem.
+              Funciona com a LiveTagus aberta: com o telemóvel bloqueado não há
+              avisos.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec larga" data-estacao="Destino e ligações">
+        <div class="sw g">
+          <div class="sec-h"><span class="sec-k">Destino e ligações</span></div>
+          <div class="sec-b">
+            <h2 class="sec-t">Para onde vais?</h2>
+            <div class="cols c2">
+              <div class="it">
+                <h3 class="it-t">Procura pelo destino</h3>
+                <div class="maq" aria-hidden="true">
+                  <span class="cam"
+                    ><svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                    >
+                      <circle cx="10.5" cy="10.5" r="6.5" />
+                      <path d="m20 20-4.7-4.7" /></svg
+                    >Pinhal Novo<span>×</span></span
+                  >
+                  <ul class="pts">
+                    <li>
+                      <b class="n">18:35</b
+                      ><span>Setúbal<small>Pinhal Novo às 19:18</small></span>
+                    </li>
+                    <li class="fora">
+                      <b class="n">18:45</b
+                      ><span
+                        >Coina<small>Não vai até lá: sai da lista</small></span
+                      >
+                    </li>
+                    <li>
+                      <b class="n">18:55</b
+                      ><span>Setúbal<small>Pinhal Novo às 19:38</small></span>
+                    </li>
+                  </ul>
+                </div>
+                <p class="nota">
+                  Só ficam os comboios que param lá, com a hora de chegada. Na
+                  Fertagus, na CP, no Metro de Lisboa e no Metro Sul do Tejo.
+                </p>
+              </div>
+              <div class="it">
+                <h3 class="it-t">Vê o que apanhas em cada estação</h3>
+                <ul class="esq">
+                  <li>
+                    <span>Roma-Areeiro</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/metro.png"
+                        alt="Metro de Lisboa"
+                        title="Metro de Lisboa" /><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Entrecampos</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/metro.png"
+                        alt="Metro de Lisboa"
+                        title="Metro de Lisboa" /><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Sete Rios</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/metro.png"
+                        alt="Metro de Lisboa"
+                        title="Metro de Lisboa" /><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Campolide</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Pragal</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/mts.png"
+                        alt="Metro Sul do Tejo"
+                        title="Metro Sul do Tejo" /><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Corroios</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/mts.png"
+                        alt="Metro Sul do Tejo"
+                        title="Metro Sul do Tejo" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Foros de Amora</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Fogueteiro</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Coina</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Penalva</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Pinhal Novo</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Venda do Alcaide</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Palmela</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                  <li>
+                    <span>Setúbal</span
+                    ><span class="ligs"
+                      ><img
+                        src="/assets/img/logos/cp.png"
+                        alt="CP"
+                        title="CP" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="Carris Metropolitana"
+                        title="Carris Metropolitana"
+                    /></span>
+                  </li>
+                </ul>
+                <p class="nota">
+                  Toca num logótipo e abrem as partidas, no mapa, na app, nas
+                  estações e nos horários.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec larga" data-estacao="O teu comboio">
+        <div class="sw g">
+          <div class="sec-h"><span class="sec-k">O teu comboio</span></div>
+          <div class="sec-b">
+            <h2 class="sec-t">Tudo num painel</h2>
+            <div class="anot">
+              <div class="panel" aria-hidden="true">
+                <div class="panel-top">
+                  <span>Fertagus</span><span>#14279</span>
+                </div>
+                <h4>Setúbal <span class="n">19:31</span></h4>
+                <div class="est">
+                  <span>8 carruagens · 70%<i class="nn">1</i></span
+                  ><span class="ok">A horas<i class="nn">2</i></span>
+                </div>
+                <span class="lot"
+                  ><i class="on"></i><i class="on"></i><i class="on"></i
+                  ><i class="on"></i><i class="on"></i><i class="on"></i><i></i
+                  ><i></i
+                ></span>
+                <ul class="tl">
+                  <li>
+                    <span
+                      ><span class="nm">Coina</span
+                      ><span class="tag">Próxima<i class="nn">3</i></span></span
+                    ><span class="ligs"
+                      ><img src="/assets/img/logos/cm-light.svg" alt="" /></span
+                    ><i class="nn">4</i><span class="t">19:07</span>
+                  </li>
+                  <li class="skip">
+                    <span
+                      ><span class="nm">Penalva</span
+                      ><span class="tag">Não passa nesta estação</span></span
+                    ><i class="nn">5</i><span class="t">19:11</span>
+                  </li>
+                  <li>
+                    <span><span class="nm">Pinhal Novo</span></span
+                    ><span class="cais">Linha 2</span><i class="nn">6</i
+                    ><span class="t">19:18</span>
+                  </li>
+                  <li>
+                    <span><span class="nm">Setúbal</span></span
+                    ><span class="ligs"
+                      ><img src="/assets/img/logos/cp.png" alt="" /><img
+                        src="/assets/img/logos/cm-light.svg"
+                        alt="" /></span
+                    ><span class="t">19:31</span>
+                  </li>
+                </ul>
               </div>
               <div>
-                <div class="it">
-                  <span class="it-k">O que mostra</span>
-                  <h3 class="it-t">Tudo sobre o teu comboio</h3>
+                <ol class="leg">
+                  <li>
+                    <b>Carruagens e lotação</b> estimada, em todos os dias
+                    úteis.
+                  </li>
+                  <li>
+                    <b>Estado</b> sempre atualizado: a horas, atrasado ou
+                    suprimido.
+                  </li>
+                  <li>
+                    <b>Próxima paragem</b> em destaque. As anteriores ficam
+                    escondidas até as pedires.
+                  </li>
+                  <li><b>Ligações</b> de cada estação, a um toque.</li>
+                  <li><b>Estação saltada</b> aparece riscada e com aviso.</li>
+                  <li><b>Linha do cais,</b> quando há essa informação.</li>
+                </ol>
+                <p class="nota">
+                  É o mesmo painel no mapa, na app, nas estações e nos horários.
+                  Podes enviar o link do comboio a quem está à tua espera.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec larga" data-estacao="No mapa">
+        <div class="sw g">
+          <div class="sec-h"><span class="sec-k">No mapa</span></div>
+          <div class="sec-b">
+            <h2 class="sec-t">A linha, ao vivo</h2>
+            <div class="anot m">
+              <svg
+                class="mapa"
+                viewBox="0 0 600 470"
+                role="img"
+                aria-label="Desenho do mapa, com os números da legenda"
+              >
+                <defs>
+                  <g id="mbase">
+                    <rect width="600" height="470" fill="var(--m-t)" />
+                    <path
+                      d="M0 25H600M60 0 40 180M330 0 300 190M470 0 520 200M0 400 230 470M90 260 60 470M330 300 600 350M420 250 380 470M540 240V470"
+                      stroke="var(--m-e)"
+                      stroke-width="7"
+                      fill="none"
+                    />
+                    <path
+                      d="M0 150C90 125 150 165 260 150S470 110 600 135V235C500 215 420 270 300 250S90 235 0 262Z"
+                      fill="var(--m-a)"
+                    />
+                    <path
+                      d="M330 168C350 205 390 215 430 236"
+                      stroke="var(--m-b)"
+                      stroke-width="2.5"
+                      stroke-dasharray="2 6"
+                      fill="none"
+                    />
+                    <path
+                      d="M155.0 -20.0 155.6 -2.9 157.2 13.1 159.8 28.1 163.1 42.4 167.2 55.9 171.9 68.9 177.1 81.5 182.7 93.7 188.5 105.8 194.5 117.9 201.5 135.1 207.2 152.7 211.8 170.6 215.8 188.9 219.3 207.2 222.6 225.7 226.1 244.1 229.9 262.4 234.4 280.6 239.7 298.4 246.7 312.6 256.1 322.5 268.0 329.4 282.2 334.2 298.4 337.6 316.1 340.4 334.8 343.7 354.2 348.3 373.6 355.4 392.8 365.8 407.5 376.4 421.6 386.6 436.0 396.3 451.7 405.3 469.4 413.5 490.0 420.6 514.6 426.6 543.9 431.1 578.7 434.0 620.0 435.0 620.0 435.0M145.0 -20.0 145.6 -2.2 147.3 14.4 150.0 30.1 153.5 45.0 157.8 59.1 162.6 72.5 168.0 85.5 173.6 98.0 179.5 110.2 185.5 122.1 192.1 138.5 197.6 155.5 202.1 172.9 206.0 190.8 209.5 209.0 212.8 227.5 216.3 246.0 220.2 264.6 224.7 283.2 230.3 301.6 238.5 318.3 250.0 330.4 264.0 338.6 279.7 343.9 296.6 347.4 314.5 350.3 332.9 353.5 351.4 357.9 369.6 364.5 387.2 374.2 401.6 384.5 415.8 394.8 430.7 404.8 447.1 414.2 465.6 422.8 487.2 430.2 512.7 436.4 542.7 441.0 578.2 444.0 620.0 445.0 620.0 445.0"
+                      stroke="var(--m-l)"
+                      stroke-width="4"
+                      fill="none"
+                    />
+                  </g>
+                  <clipPath id="mnoite">
+                    <path d="M400 0H600V470H330Z" />
+                  </clipPath>
+                </defs>
+                <use href="#mbase" class="m-dia" />
+                <g clip-path="url(#mnoite)">
+                  <use href="#mbase" class="m-noite" />
+                </g>
+                <path d="M400 0 330 470" stroke="#fff" stroke-width="3" />
+                <g fill="none" stroke-width="7.5" stroke="#1d4ed8">
+                  <path
+                    d="M245.4 310.6 247.8 314.1 250.5 317.4 253.5 320.4 256.8 323.0M258.8 324.5 262.5 326.7 266.3 328.6 270.2 330.3 274.1 331.8M276.5 332.6 280.6 333.8 284.7 334.8 288.9 335.8 293.0 336.6M295.5 337.1 299.7 337.8 303.9 338.5 308.1 339.2 312.3 339.8M314.7 340.2 318.9 340.9 323.1 341.6 327.3 342.3 331.5 343.0M333.9 343.5 338.1 344.4 342.3 345.3 346.4 346.2 350.5 347.3M352.9 348.0 357.0 349.2 361.0 350.5 365.0 351.9 369.0 353.4M371.3 354.4 375.2 356.1 379.0 357.9 382.8 359.9 386.5 362.0"
+                  />
+                  <path
+                    d="M162.7 72.8 164.3 76.7 165.9 80.7 167.6 84.6 169.3 88.5M170.3 90.7 172.1 94.6 173.9 98.5 175.7 102.3 177.5 106.1M178.6 108.4 180.5 112.2 182.4 116.0 184.3 119.8 186.1 123.6M187.1 125.9 188.8 129.8 190.3 133.8 191.8 137.8 193.2 141.8"
+                  />
+                  <path
+                    d="M423.3 400.0 426.9 402.3 430.5 404.6 434.1 406.9 437.7 409.0M439.9 410.3 443.6 412.4 447.4 414.4 451.1 416.3 455.0 418.1M457.3 419.2 461.1 420.9 465.1 422.5 469.0 424.1 473.0 425.6M475.3 426.4 479.4 427.8 483.4 429.1 487.5 430.3 491.6 431.5M494.0 432.1 498.1 433.2 502.2 434.1 506.4 435.1 510.5 436.0M513.0 436.5 517.2 437.2 521.4 438.0 525.5 438.7 529.7 439.3M532.2 439.7 536.4 440.3 540.6 440.8 544.9 441.3 549.1 441.7M551.6 442.0 555.8 442.4 560.0 442.8 564.3 443.1 568.5 443.4"
+                  />
+                </g>
+                <circle
+                  cx="159.8"
+                  cy="49.1"
+                  r="9"
+                  fill="#fff"
+                  stroke="#2563eb"
+                  stroke-width="4"
+                />
+                <circle
+                  cx="234.0"
+                  cy="297.0"
+                  r="20"
+                  fill="#facc15"
+                  opacity=".55"
+                />
+                <circle
+                  cx="234.0"
+                  cy="297.0"
+                  r="20"
+                  fill="none"
+                  stroke="#facc15"
+                  stroke-width="2.5"
+                />
+                <circle
+                  cx="234.0"
+                  cy="297.0"
+                  r="9"
+                  fill="#fff"
+                  stroke="#2563eb"
+                  stroke-width="4"
+                />
+                <circle
+                  cx="409.7"
+                  cy="384.2"
+                  r="9"
+                  fill="#fff"
+                  stroke="#2563eb"
+                  stroke-width="4"
+                />
+                <circle cx="105" cy="355" r="46" fill="#2563eb" opacity=".14" />
+                <circle
+                  cx="105"
+                  cy="355"
+                  r="9"
+                  fill="#2563eb"
+                  stroke="#fff"
+                  stroke-width="4"
+                />
+                <circle
+                  cx="162.0"
+                  cy="70.9"
+                  r="13"
+                  fill="#fff"
+                  stroke="#f59e0b"
+                  stroke-width="5"
+                />
+                <path
+                  d="M157.5 65.9h9v8h-9zM159.0 76.4h6"
+                  fill="#1e3a8a"
+                  stroke="#1e3a8a"
+                  stroke-width="1.6"
+                />
+                <circle
+                  cx="388.2"
+                  cy="363.0"
+                  r="13"
+                  fill="#fff"
+                  stroke="#10b981"
+                  stroke-width="5"
+                />
+                <path
+                  d="M383.7 358.0h9v8h-9zM385.2 368.5h6"
+                  fill="#1e3a8a"
+                  stroke="#1e3a8a"
+                  stroke-width="1.6"
+                />
+                <circle
+                  cx="421.7"
+                  cy="398.9"
+                  r="13"
+                  fill="#fff"
+                  stroke="#ef4444"
+                  stroke-width="5"
+                />
+                <path
+                  d="M417.2 393.9h9v8h-9zM418.7 404.4h6"
+                  fill="#1e3a8a"
+                  stroke="#1e3a8a"
+                  stroke-width="1.6"
+                />
+                <circle cx="95" cy="72" r="15" fill="#fff" stroke="#0002" />
+                <image
+                  href="/assets/img/logos/metro.png"
+                  x="85"
+                  y="62"
+                  width="20"
+                  height="20"
+                />
+                <circle cx="95" cy="108" r="15" fill="#fff" stroke="#0002" />
+                <image
+                  href="/assets/img/logos/cp.png"
+                  x="85"
+                  y="98"
+                  width="20"
+                  height="20"
+                />
+                <circle cx="379" cy="432" r="15" fill="#fff" stroke="#0002" />
+                <image
+                  href="/assets/img/logos/mts.png"
+                  x="369"
+                  y="422"
+                  width="20"
+                  height="20"
+                />
+                <circle cx="415" cy="432" r="15" fill="#fff" stroke="#0002" />
+                <image
+                  href="/assets/img/logos/cm-light.svg"
+                  x="405"
+                  y="422"
+                  width="20"
+                  height="20"
+                />
+                <g class="pi">
+                  <circle cx="343" cy="405" r="17" />
+                  <text x="343" y="412">1</text>
+                </g>
+                <g class="pi">
+                  <circle cx="208" cy="71" r="17" />
+                  <text x="208" y="78">2</text>
+                </g>
+                <g class="pi">
+                  <circle cx="442" cy="357" r="17" />
+                  <text x="442" y="364">3</text>
+                </g>
+                <g class="pi">
+                  <circle cx="188" cy="301" r="17" />
+                  <text x="188" y="308">4</text>
+                </g>
+                <g class="pi">
+                  <circle cx="54" cy="90" r="17" />
+                  <text x="54" y="97">5</text>
+                </g>
+                <g class="pi">
+                  <circle cx="105" cy="418" r="17" />
+                  <text x="105" y="425">6</text>
+                </g>
+                <g class="pi">
+                  <circle cx="420" cy="40" r="17" />
+                  <text x="420" y="47">7</text>
+                </g>
+              </svg>
+              <div>
+                <ol class="leg">
+                  <li><b>Carruagens</b> que seguem a via, mesmo nas curvas.</li>
+                  <li>
+                    <b>Cada sentido</b> no seu lado: já não ficam uns por cima
+                    dos outros.
+                  </li>
+                  <li>
+                    <b>A cor é o atraso:</b> verde a horas, amarelo atrasado,
+                    vermelho a partir de 10 min.
+                  </li>
+                  <li><b>Estações favoritas</b> com auréola amarela.</li>
+                  <li>
+                    <b>Metro, CP, MTS e Carris</b> com o logótipo. Toca e vê as
+                    partidas.
+                  </li>
+                  <li>
+                    <b>Perto de mim:</b> a tua localização nunca sai do
+                    telemóvel.
+                  </li>
+                  <li>
+                    <b>Claro ou escuro,</b> dois mapas desenhados de raiz, com
+                    os nomes em português.
+                  </li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec larga" data-estacao="Vista 3D">
+        <div class="sw g">
+          <div class="sec-h"><span class="sec-k">Vista 3D</span></div>
+          <div class="sec-b">
+            <h2 class="sec-t">Vê a linha como o maquinista</h2>
+            <svg
+              class="v3"
+              viewBox="110 0 680 400"
+              preserveAspectRatio="xMidYMid slice"
+              role="img"
+              aria-label="Desenho da vista 3D: a ponte vista da frente do comboio, com o painel da próxima estação"
+            >
+              <rect width="900" height="420" fill="var(--v-c)" />
+              <rect y="210" width="900" height="210" fill="var(--v-a)" />
+              <g fill="var(--v-e)">
+                <path d="M0 212V154h44V212z" />
+                <path d="M48 212V178h30V212z" />
+                <path d="M84 212V142h34V212z" />
+                <path d="M124 212V170h40V212z" />
+                <path d="M170 212V158h26V212z" />
+                <path d="M204 212V184h38V212z" />
+                <path d="M250 212V172h24V212z" />
+                <path d="M280 212V192h40V212z" />
+                <path d="M585 212V188h36V212z" />
+                <path d="M628 212V168h26V212z" />
+                <path d="M660 212V182h40V212z" />
+                <path d="M706 212V150h32V212z" />
+                <path d="M744 212V174h38V212z" />
+                <path d="M790 212V138h36V212z" />
+                <path d="M832 212V166h30V212z" />
+                <path d="M868 212V152h34V212z" />
+              </g>
+              <path d="M443 210h14L760 420H140z" fill="var(--v-t)" />
+              <path
+                d="M431 226H469M423 235H477M412 248H488M397 265H503M376 289H524M347 321H553M309 364H591M264 416H636"
+                stroke="var(--v-d)"
+                stroke-width="5"
+              />
+              <path
+                d="M445 214L112 420M448 214L338 420M452 214L562 420M455 214L788 420"
+                stroke="var(--v-r)"
+                stroke-width="4"
+              />
+              <path
+                d="M411.0 172.5L396.0 215.8M489.0 172.5L504.0 215.8M396.0 160.0L375.0 220.0M504.0 160.0L525.0 220.0M375.0 142.5L345.0 226.0M525.0 142.5L555.0 226.0M345.0 117.5L300.0 235.0M555.0 117.5L600.0 235.0M300.0 80.0L234.0 248.2M600.0 80.0L666.0 248.2M234.0 25.0L135.0 268.0M666.0 25.0L765.0 268.0"
+                stroke="var(--v-p)"
+                stroke-width="4"
+                opacity=".55"
+              />
+              <path
+                d="M411.0 234.9V172.5H489.0V234.9M411.0 181.6L422.7 172.5M489.0 181.6L477.3 172.5"
+                stroke="var(--v-p)"
+                stroke-width="3.4"
+                fill="none"
+              />
+              <path
+                d="M396.0 246.4V160.0H504.0V246.4M396.0 172.6L412.2 160.0M504.0 172.6L487.8 160.0"
+                stroke="var(--v-p)"
+                stroke-width="4.7"
+                fill="none"
+              />
+              <path
+                d="M375.0 262.5V142.5H525.0V262.5M375.0 160.0L397.5 142.5M525.0 160.0L502.5 142.5"
+                stroke="var(--v-p)"
+                stroke-width="6.5"
+                fill="none"
+              />
+              <path
+                d="M345.0 285.5V117.5H555.0V285.5M345.0 142.0L376.5 117.5M555.0 142.0L523.5 117.5"
+                stroke="var(--v-p)"
+                stroke-width="9.1"
+                fill="none"
+              />
+              <path
+                d="M300.0 320.0V80.0H600.0V320.0M300.0 115.0L345.0 80.0M600.0 115.0L555.0 80.0"
+                stroke="var(--v-p)"
+                stroke-width="13.0"
+                fill="none"
+              />
+              <path
+                d="M234.0 370.6V25.0H666.0V370.6M234.0 75.4L298.8 25.0M666.0 75.4L601.2 25.0"
+                stroke="var(--v-p)"
+                stroke-width="18.7"
+                fill="none"
+              />
+              <path
+                d="M135.0 446.5V-57.5H765.0V446.5M135.0 16.0L229.5 -57.5M765.0 16.0L670.5 -57.5"
+                stroke="var(--v-p)"
+                stroke-width="27.3"
+                fill="none"
+              />
+              <g transform="translate(486 92)">
+                <path
+                  d="M56 104v52M128 104v52"
+                  stroke="#09090b"
+                  stroke-width="5"
+                />
+                <rect width="184" height="108" fill="#1d4ed8" />
+                <text
+                  x="16"
+                  y="38"
+                  font-size="25"
+                  font-weight="700"
+                  fill="#fff"
+                >
+                  Corroios
+                </text>
+                <text
+                  x="16"
+                  y="82"
+                  font-size="34"
+                  font-weight="700"
+                  fill="#fff"
+                >
+                  18:55
+                </text>
+                <rect x="116" y="52" width="26" height="26" fill="#fff" />
+                <image
+                  href="/assets/img/logos/mts.png"
+                  x="119"
+                  y="55"
+                  width="20"
+                  height="20"
+                />
+                <rect x="146" y="52" width="26" height="26" fill="#fff" />
+                <image
+                  href="/assets/img/logos/cm-light.svg"
+                  x="149"
+                  y="55"
+                  width="20"
+                  height="20"
+                />
+              </g>
+            </svg>
+            <ul class="tri">
+              <li><b>Segue um comboio</b> no mapa e toca em 3D.</li>
+              <li>
+                <b>Arrasta</b> para olhar à volta. Dois toques e voltas à
+                frente.
+              </li>
+              <li>
+                <b>Em cada estação,</b> um painel com o nome, a hora e as
+                ligações.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec larga" data-estacao="Mais rápida">
+        <div class="sw g">
+          <div class="sec-h"><span class="sec-k">Mais rápida</span></div>
+          <div class="sec-b">
+            <h2 class="sec-t">Menos de metade do tempo</h2>
+            <div class="bars" data-reveal>
+              <div>
+                <span class="bars-k">Abrir o mapa pela primeira vez</span>
+                <div class="bar">
+                  <span>v1</span><i style="--w: 1"></i><span>11,5 s</span>
+                </div>
+                <div class="bar novo">
+                  <span>v2</span><i style="--w: 0.357"></i><span>4,1 s</span>
+                </div>
+              </div>
+              <div>
+                <span class="bars-k">Abrir o mapa outra vez</span>
+                <div class="bar">
+                  <span>v1</span><i style="--w: 1"></i><span>8,1 s</span>
+                </div>
+                <div class="bar novo">
+                  <span>v2</span><i style="--w: 0.407"></i><span>3,3 s</span>
+                </div>
+              </div>
+              <div>
+                <span class="bars-k"
+                  >Esforço do telemóvel, com o mapa aberto</span
+                >
+                <div class="bar">
+                  <span>v1</span><i style="--w: 1"></i><span>40,5%</span>
+                </div>
+                <div class="bar novo">
+                  <span>v2</span><i style="--w: 0.237"></i><span>9,6%</span>
+                </div>
+              </div>
+              <div>
+                <span class="bars-k"
+                  >Dados móveis, um minuto a explorar o mapa</span
+                >
+                <div class="bar">
+                  <span>v1</span><i style="--w: 1"></i><span>1476 kB</span>
+                </div>
+                <div class="bar novo">
+                  <span>v2</span><i style="--w: 0.058"></i><span>85 kB</span>
+                </div>
+              </div>
+            </div>
+            <p class="nota">Tempos medidos num telemóvel médio, em 4G.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec larga" data-estacao="Também novo">
+        <div class="sw g">
+          <div class="sec-h"><span class="sec-k">Também novo</span></div>
+          <div class="sec-b">
+            <h2 class="sec-t">E ainda</h2>
+            <ul class="tiles">
+              <li>
+                <div class="tv" aria-hidden="true">
+                  <span class="gr">90<small>dias</small></span>
+                </div>
+                <h3 class="it-t">Escolhe o dia e a hora</h3>
+                <p>A partir de uma hora, ou para chegar a tempo.</p>
+              </li>
+              <li>
+                <div class="tv" aria-hidden="true">
+                  <span class="hi"><b>Manhã</b>Corroios → Entrecampos</span
+                  ><span class="hi"><b>Tarde</b>Entrecampos → Corroios</span>
+                </div>
+                <h3 class="it-t">Horário inteligente</h3>
+                <p>
+                  Dizes uma vez as tuas viagens e a app abre no sentido certo.
+                </p>
+              </li>
+              <li>
+                <div class="tv" aria-hidden="true">
+                  <span class="avi"><b>!</b>Perturbação na linha</span>
+                </div>
+                <h3 class="it-t">Avisos da Fertagus</h3>
+                <p>
+                  Na página inicial, na app, no mapa, nas estações e nos
+                  horários.
+                </p>
+              </li>
+              <li>
+                <div class="tv" aria-hidden="true">
+                  <img src="/apple-touch-icon.png" alt="" />
+                </div>
+                <h3 class="it-t">Instala no telemóvel</h3>
+                <p>Android, iPhone e computador, pelo menu.</p>
+              </li>
+            </ul>
+            <div class="acs">
+              <details class="ac">
+                <summary>
+                  <h3>App e partidas</h3>
+                  <span>Link da pesquisa, contagem, tempo real</span>
+                </summary>
+                <div class="ac-b">
+                  <div class="cols c2">
+                    <ul class="ls">
+                      <li>
+                        <b>Partilha uma pesquisa</b>
+                        com um link: quem o abre vê a mesma coisa.
+                      </li>
+                      <li>
+                        O botão de atualizar mostra se estás em
+                        <b>tempo real</b>, renovado a cada 15 segundos.
+                      </li>
+                    </ul>
+                    <ul class="ls">
+                      <li>
+                        Escolhe o destino:
+                        <b>Lisboa, Coina ou Setúbal</b>.
+                      </li>
+                      <li>
+                        <b>Contagem decrescente</b>
+                        na próxima hora; depois disso, a hora da partida.
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </details>
+              <details class="ac">
+                <summary>
+                  <h3>Mapa</h3>
+                  <span>Pesquisa, paragens guardadas, tour</span>
+                </summary>
+                <div class="ac-b">
+                  <div class="cols c2">
+                    <ul class="ls">
+                      <li>
+                        <b>Pesquisa</b> qualquer paragem de todos os operadores
+                        e marca as favoritas com estrela.
+                      </li>
+                      <li>
+                        Na <b>Carris</b>, toca numa partida e vê o percurso com
+                        a hora prevista em cada paragem. As paragens da estação
+                        vêm numa lista só, e podes filtrar por carreira.
+                      </li>
+                      <li>
+                        As tuas <b>paragens guardadas</b> estão sempre à vista.
+                      </li>
+                      <li>
+                        Nas estações partilhadas com a CP, um
+                        <b>botão troca de operador</b> sem sair do painel.
+                      </li>
+                      <li>
+                        Ao seguir um comboio, <b>o mapa roda com a linha</b> e
+                        mostra o percurso até ao destino.
+                      </li>
+                    </ul>
+                    <ul class="ls">
+                      <li>
+                        Um <b>tour</b> de cerca de um minuto na primeira visita,
+                        que podes rever quando quiseres.
+                      </li>
+                      <li>
+                        Junto a uma estação, o mapa pode
+                        <b>abrir logo nela</b>
+                        em vez da lista.
+                      </li>
+                      <li>
+                        Abres um comboio a partir da estação e, ao fechar,
+                        <b>voltas à estação</b>
+                        sem o mapa sair do sítio.
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </details>
+              <details class="ac">
+                <summary>
+                  <h3>Definições</h3>
+                  <span>Página inicial, Modo leve, privacidade</span>
+                </summary>
+                <div class="ac-b">
+                  <div class="cols c2">
+                    <ul class="ls">
+                      <li>
+                        Um painel no menu, com
+                        <b>Geral, Trajetos e Mapa</b>, que abre já no separador
+                        da página onde estás.
+                      </li>
+                      <li>
+                        <b>Horário inteligente</b>: dizes uma vez as tuas
+                        viagens de ida e volta e a app abre no sentido certo.
+                        Também marca sozinho a tua entrada e saída ao seguires
+                        um comboio.
+                      </li>
+                    </ul>
+                    <ul class="ls">
+                      <li>
+                        Escolhe a <b>página inicial</b>: Trajetos, Mapa ou
+                        Estações.
+                      </li>
+                      <li>
+                        <b>Modo leve</b>, tema e a sugestão de comboios menos
+                        cheios.
+                      </li>
+                      <li>
+                        Estatísticas anónimas que podes desligar: desligadas,
+                        <b>nem chegam a carregar</b>.
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </details>
+              <details class="ac">
+                <summary>
+                  <h3>Horários</h3>
+                  <span>A tabela, mesmo sem rede</span>
+                </summary>
+                <div class="ac-b">
                   <ul class="ls">
                     <li>
-                      Abre em
-                      <b>pequeno</b>
-                      e puxa-se para cima para ver o percurso todo.
+                      Cabeçalho e destino
+                      <b>sempre à vista</b>
+                      ao deslizar a tabela.
                     </li>
                     <li>
-                      A
-                      <b>próxima paragem</b>
-                      em destaque; as anteriores escondidas até as pedires.
+                      Toca num comboio e vês o
+                      <b>percurso completo</b>
+                      no mesmo painel do mapa.
                     </li>
                     <li>
-                      Se o comboio
-                      <b>não passar numa estação</b>
-                      , aparece riscada e com aviso.
-                    </li>
-                    <li>
-                      <b>Carruagens, lotação</b>
-                      e estado do comboio, com botões para partilhar e ver no
-                      mapa.
-                    </li>
-                    <li>
-                      Fica
-                      <b>sempre atualizado</b>
-                      enquanto está aberto.
+                      A tabela abre no
+                      <b>próximo comboio</b>, destacado.
                     </li>
                   </ul>
                 </div>
-                <div class="it" style="margin-top: 48px">
-                  <span class="it-k">No mapa</span>
-                  <h3 class="it-t">Segue o teu comboio</h3>
-                  <p class="it-p">
-                    No mapa, a câmara acompanha o comboio e mostra o percurso
-                    inteiro até ao destino.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 04 · COMBOIOS NA LINHA ===================== -->
-      <section class="sec t" data-estacao="No mapa">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">No mapa</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">Carruagens que seguem a via</h2>
-            <div class="cols c3">
-              <div class="it">
-                <span class="it-k">Carruagens</span>
-                <h3 class="it-t">Seguem a via</h3>
-                <p class="it-p">
-                  Com zoom, cada carruagem acompanha a linha, mesmo nas curvas
-                  mais apertadas.
-                </p>
-              </div>
-              <div class="it">
-                <span class="it-k">Via dupla</span>
-                <h3 class="it-t">Cada sentido no seu lado</h3>
-                <p class="it-p">
-                  Os comboios que se cruzam deixam de ficar uns por cima dos
-                  outros.
-                </p>
-              </div>
-              <div class="it">
-                <span class="it-k">Modo seguir</span>
-                <h3 class="it-t">Câmara suave</h3>
-                <p class="it-p">
-                  Ao seguir um comboio, o mapa roda com a linha, sem os saltos
-                  do GPS.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 05 · BASEMAP ===================== -->
-      <section class="sec" data-estacao="Visual">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">Visual</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">Mapas claro e escuro desenhados de raiz</h2>
-            <div class="cols c2">
-              <div class="it">
-                <span class="it-k">Um mapa desenhado para transportes</span>
-                <h3 class="it-t">LiveTagus claro e escuro</h3>
-                <p class="it-p">
-                  Dois mapas desenhados de raiz para a LiveTagus. As estradas
-                  ficam discretas para
-                  <b>as linhas sobressaírem</b>
-                  , a ferrovia aparece tracejada, os barcos do Tejo também lá
-                  estão, e os nomes estão todos em português.
-                </p>
-                <div class="v2-swatches" aria-hidden="true">
-                  <div class="v2-map" style="background: #f3f2ee">
-                    <svg viewBox="0 0 200 120" preserveAspectRatio="none">
-                      <path
-                        d="M0 78 C40 70 70 96 110 88 S170 64 200 72 V120 H0Z"
-                        fill="#cfe3f3"
-                      />
-                      <path
-                        d="M8 18 H70 M30 0 V60 M130 10 L190 48"
-                        stroke="#e4e2dc"
-                        stroke-width="5"
-                      />
-                      <path
-                        d="M20 108 C60 80 90 50 140 30 S190 12 200 8"
-                        stroke="#9a9a9a"
-                        stroke-width="2"
-                        stroke-dasharray="4 4"
-                        fill="none"
-                      />
-                      <path
-                        d="M20 108 C60 80 90 50 140 30"
-                        stroke="#2563eb"
-                        stroke-width="3.5"
-                        fill="none"
-                        stroke-linecap="round"
-                      />
-                      <circle
-                        cx="140"
-                        cy="30"
-                        r="4.5"
-                        fill="#fff"
-                        stroke="#2563eb"
-                        stroke-width="2.5"
-                      />
-                    </svg>
-                    <span style="color: #52525b">Claro</span>
-                  </div>
-                  <div class="v2-map" style="background: #0e0e11">
-                    <svg viewBox="0 0 200 120" preserveAspectRatio="none">
-                      <path
-                        d="M0 78 C40 70 70 96 110 88 S170 64 200 72 V120 H0Z"
-                        fill="#14202c"
-                      />
-                      <path
-                        d="M8 18 H70 M30 0 V60 M130 10 L190 48"
-                        stroke="#1b1b20"
-                        stroke-width="5"
-                      />
-                      <path
-                        d="M20 108 C60 80 90 50 140 30 S190 12 200 8"
-                        stroke="#4a4a52"
-                        stroke-width="2"
-                        stroke-dasharray="4 4"
-                        fill="none"
-                      />
-                      <path
-                        d="M20 108 C60 80 90 50 140 30"
-                        stroke="#ffffff"
-                        stroke-width="3.5"
-                        fill="none"
-                        stroke-linecap="round"
-                      />
-                      <circle
-                        cx="140"
-                        cy="30"
-                        r="4.5"
-                        fill="#0e0e11"
-                        stroke="#ffffff"
-                        stroke-width="2.5"
-                      />
-                    </svg>
-                    <span style="color: #a1a1aa">Escuro</span>
+              </details>
+              <details class="ac">
+                <summary>
+                  <h3>Visual e telemóvel</h3>
+                  <span>Vidro, contraste, botões sempre à mão</span>
+                </summary>
+                <div class="ac-b">
+                  <div class="cols c2">
+                    <ul class="ls">
+                      <li>
+                        Os painéis de partidas deixam ver o mapa por trás,
+                        <b>sem perder a leitura</b>.
+                      </li>
+                      <li>
+                        As cores das linhas escolhem sozinhas
+                        <b>texto preto ou branco</b>.
+                      </li>
+                      <li>
+                        Se preferires menos transparência no sistema, os painéis
+                        ficam sólidos.
+                      </li>
+                    </ul>
+                    <ul class="ls">
+                      <li>
+                        Os botões do fundo
+                        <b>ficam sempre no ecrã</b>, também com a app instalada.
+                      </li>
+                      <li>Legenda, avisos e zoom acima da barra de gestos.</li>
+                      <li>
+                        A legenda e os créditos do mapa passam para um
+                        <b>botão "i"</b>
+                        discreto.
+                      </li>
+                      <li>
+                        Avisos e informações com o
+                        <b>número dos que estão ativos</b>.
+                      </li>
+                    </ul>
                   </div>
                 </div>
-              </div>
-              <div>
-                <div class="it">
-                  <span class="it-k">Leitura</span>
-                  <h3 class="it-t">Fácil de ler</h3>
-                  <p class="it-p">
-                    Textos com bom contraste, no tema claro e no escuro.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="cols c2">
-              <div class="it">
-                <span class="it-k">Vês o mapa por trás</span>
-                <h3 class="it-t">Painéis em vidro</h3>
-                <ul class="ls">
-                  <li>
-                    Os painéis de partidas deixam ver o mapa por trás,
-                    <b>sem perder a leitura</b>
-                    .
-                  </li>
-                  <li>
-                    As cores das linhas escolhem sozinhas
-                    <b>texto preto ou branco</b>
-                    .
-                  </li>
-                  <li>
-                    Se preferires menos transparência no sistema, os painéis
-                    ficam sólidos.
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k">iPhone e Android</span>
-                <h3 class="it-t">Feito para o telemóvel</h3>
-                <ul class="ls">
-                  <li>
-                    Os botões do fundo
-                    <b>ficam sempre no ecrã</b>
-                    , também com a app instalada.
-                  </li>
-                  <li>Legenda, avisos e zoom acima da barra de gestos.</li>
-                  <li>
-                    A legenda e os créditos do mapa passam para um
-                    <b>botão "i"</b>
-                    discreto.
-                  </li>
-                  <li>
-                    Avisos e informações com o
-                    <b>número dos que estão ativos</b>
-                    .
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 06 · APP E ESTAÇÕES ===================== -->
-      <section class="sec" data-estacao="App e estações">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">App e estações</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">Partidas e horários até 90 dias</h2>
-            <div class="cols c2">
-              <div class="it">
-                <span class="it-k">Partir ou chegar</span>
-                <h3 class="it-t">Escolhe a hora e o dia</h3>
-                <ul class="ls">
-                  <li>
-                    Vê os comboios de qualquer dia
-                    <b>até 90 dias</b>
-                    , a partir de uma hora ou para chegar a tempo.
-                  </li>
-                  <li>
-                    <b>Partilha uma pesquisa</b>
-                    com um link: quem o abre vê a mesma coisa.
-                  </li>
-                  <li>
-                    Uma
-                    <b>auréola</b>
-                    à volta do botão de atualizar mostra se estás em tempo real.
-                  </li>
-                  <li>
-                    Tempo real atualizado a cada
-                    <b>15 segundos</b>
-                    .
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k">Estação e mapa</span>
-                <h3 class="it-t">Partidas</h3>
-                <ul class="ls">
-                  <li>
-                    Escolhe o destino:
-                    <b>Lisboa, Coina ou Setúbal</b>
-                    .
-                  </li>
-                  <li>
-                    <b>Contagem decrescente</b>
-                    na próxima hora; depois disso, a hora da partida.
-                  </li>
-                  <li>
-                    Estimativa de
-                    <b>lotação em todos os dias úteis</b>
-                    , não só na hora de ponta.
-                  </li>
-                  <li>
-                    Cartões mais arrumados, com o número do comboio junto ao
-                    destino.
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 07 · À TUA MANEIRA ===================== -->
-      <section class="sec" data-estacao="Definições">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">Também novo</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">Definições, mapa e horários</h2>
-            <div class="cols c2">
-              <div class="it">
-                <span class="it-k">Tudo num só sítio</span>
-                <h3 class="it-t">Definições</h3>
-                <ul class="ls">
-                  <li>
-                    Um painel no menu, com
-                    <b>Geral, Trajetos e Mapa</b>
-                    , que abre já no separador da página onde estás.
-                  </li>
-                  <li>
-                    Escolhe a
-                    <b>página inicial</b>
-                    : Trajetos, Mapa ou Estações.
-                  </li>
-                  <li>
-                    <b>Modo leve</b>
-                    , tema e a sugestão de comboios menos cheios.
-                  </li>
-                  <li>
-                    Estatísticas anónimas que podes desligar: desligadas,
-                    <b>nem chegam a carregar</b>
-                    .
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k">Perto de mim e estações</span>
-                <h3 class="it-t">Mapa</h3>
-                <ul class="ls">
-                  <li>
-                    Junto a uma estação, o mapa pode
-                    <b>abrir logo nela</b>
-                    em vez da lista.
-                  </li>
-                  <li>
-                    No painel da estação, as
-                    <b>ligações a Metro, MTS, CP e Carris</b>
-                    numa só fila.
-                  </li>
-                  <li>
-                    Abres um comboio a partir da estação e, ao fechar,
-                    <b>voltas à estação</b>
-                    sem o mapa sair do sítio.
-                  </li>
-                  <li>
-                    A cor do comboio diz o atraso:
-                    <b>verde, amarelo e vermelho</b>
-                    a partir de 10 min.
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k">Mesmo sem rede</span>
-                <h3 class="it-t">Horários</h3>
-                <ul class="ls">
-                  <li>
-                    Cabeçalho e destino
-                    <b>sempre à vista</b>
-                    ao deslizar a tabela.
-                  </li>
-                  <li>
-                    Toca num comboio e vês o
-                    <b>percurso completo</b>
-                    no mesmo painel do mapa.
-                  </li>
-                  <li>
-                    A tabela abre no
-                    <b>próximo comboio</b>
-                    , destacado.
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k">Android, iPhone e computador</span>
-                <h3 class="it-t">Instalar a app</h3>
-                <ul class="ls">
-                  <li>
-                    Botão
-                    <b>Instalar</b>
-                    na página inicial e no menu.
-                  </li>
-                  <li>
-                    No iPhone, os
-                    <b>passos do sistema</b>
-                    num ecrã só.
-                  </li>
-                  <li>Ícone novo: LIVETAGUS em branco sobre azul.</li>
-                </ul>
-              </div>
+              </details>
             </div>
           </div>
         </div>
@@ -1098,8 +2209,8 @@
           <div class="sec-b">
             <h2 class="try-t">Já está tudo no ar</h2>
             <p class="it-p">
-              Abre o mapa, toca num comboio e segue as ligações. Ou volta à app
-              de sempre, agora com o mesmo painel.
+              Escolhe o teu comboio na app, toca em Seguir viagem e marca onde
+              sais. O resto aparece na barra.
             </p>
             <div class="hero-cta">
               <a class="btn" href="/mapa">
@@ -1132,309 +2243,348 @@
         </div>
       </section>
 
-      <!-- ===================== 08 · CARREGAMENTO ===================== -->
-      <section class="sec" data-estacao="Carregamento">
+      <section class="sec larga" data-estacao="Como foi feito">
         <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">Carregamento</span>
-          </div>
+          <div class="sec-h"><span class="sec-k">Como foi feito</span></div>
           <div class="sec-b">
-            <h2 class="sec-t">O que se carrega e quando</h2>
-            <div class="rows">
-              <div class="row">
-                <span class="row-k">Geometria</span>
-                <p class="row-v a">
-                  2,4
-                  <small>KB</small>
-                </p>
-                <p class="row-p">
-                  <span class="c">turf-lite</span>
-                  feito à medida em vez do turf completo (139 KB). Iguais ao bit
-                  em 13 000 chamadas. Com um índice da linha, pôr um comboio na
-                  linha ficou 17× mais rápido.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Linhas</span>
-                <p class="row-v a">
-                  −55
-                  <small>%</small>
-                </p>
-                <p class="row-p">
-                  Pontos nos traçados do Metro, MTS e CP: saem os que estão a
-                  meio de troços retos, com desvio máximo de 0,5 m.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Origens</span>
-                <h3 class="row-t">Tudo do próprio site</h3>
-                <p class="row-p">
-                  MapLibre em
-                  <span class="c">/vendor</span>
-                  com cache imutável e fontes próprias. Sem unpkg nem Google
-                  Fonts: menos ligações a abrir.
-                </p>
-              </div>
-            </div>
-            <div class="cols c2" style="margin-top: 64px">
-              <div class="it">
-                <span class="it-k">Fertagus primeiro</span>
-                <h3 class="it-t">Arranque</h3>
-                <ul class="ls">
-                  <li>
-                    Tudo pedido
-                    <b>ao mesmo tempo</b>
-                    : linha, estações, horários, avisos e posições, e os dados
-                    pré-carregados com a página. Antes iam em fila, cada um à
-                    espera do anterior.
-                  </li>
-                  <li>
-                    A Fertagus desenha-se mal o estilo do mapa chega,
-                    <b>sem esperar pelos tiles</b>
-                    do fundo: eram ~1,6 s parados antes de pedir a linha.
-                  </li>
-                  <li>
-                    O mapa da Fertagus fica
-                    <b>guardado no telemóvel</b>
-                    (service worker): ao voltar, só vão à rede ~4 kB.
-                  </li>
-                  <li>
-                    Um portão de arranque: Metro, MTS, CP e Carris
-                    <b>só começam depois</b>
-                    de a Fertagus estar desenhada. Antes, cinco pedidos
-                    competiam com ela.
-                  </li>
-                  <li>
-                    Operadores escondidos
-                    <b>não carregam</b>
-                    . O Metro deixou de fazer 720 pedidos por hora a dados que
-                    ninguém via.
-                  </li>
-                  <li>
-                    Comboios novos nascem parados:
-                    <b>1800 reposicionamentos inúteis</b>
-                    a menos em 1,5 s.
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k">Mediana de 5 visitas, sem cache</span>
-                <h3 class="it-t">Peso da visita</h3>
-                <ul class="ls">
-                  <li>
-                    Visita completa ao mapa:
-                    <b class="n">1199 → 1103 kB</b>
-                    , com quatro operadores, pesquisa e painéis novos.
-                  </li>
-                  <li>
-                    O basemap passou de tiles PNG (570 kB) para
-                    <b>vetoriais</b>
-                    (562 kB), que se reaproveitam ao fazer zoom em vez de serem
-                    descarregados de novo: a explorar o mapa,
-                    <b class="n">1476 → 85 kB</b>
-                    num minuto.
-                  </li>
-                  <li>
-                    Nomes do mapa numa só família de glifos (Noto Sans Bold):
-                    <b class="n">89 → 46 kB</b>
-                    .
-                  </li>
-                  <li>
-                    A pesquisa só é descarregada quando é usada, e as ligações
-                    entre transportes são pedidas uma vez para todo o mapa.
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 09 · DESENHO ===================== -->
-      <section class="sec t" data-estacao="Desenho e animação">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">Desenho e animação</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">Só desenha o que muda</h2>
-            <div class="rows">
-              <div class="row">
-                <span class="row-k">Em repouso</span>
-                <p class="row-v a">
-                  240 → 2
-                  <small>/s</small>
-                </p>
-                <p class="row-p">
-                  Pedidos de desenho com o mapa parado e comboios a circular. Um
-                  comboio só é redesenhado quando andou meio píxel; o ciclo
-                  dorme até lá (na vista geral, ~1 vez por segundo).
-                  Processador:
-                  <b class="n">40,5% → 9,6%</b>
-                  .
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Fora do ecrã</span>
-                <p class="row-v a">
-                  1200 → 68
-                  <small>/s</small>
-                </p>
-                <p class="row-p">
-                  Reposicionamentos por segundo com 20 comboios e um visível: os
-                  que estão fora do ecrã não são redesenhados a meio do deslize.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Basemap</span>
-                <p class="row-v">
-                  −15
-                  <small>%</small>
-                </p>
-                <p class="row-p">
-                  Menos custo por frame no estilo próprio (46 camadas, sem 3D,
-                  POIs nem sprite) do que no estilo de base cortado.
-                </p>
-              </div>
-            </div>
-            <div class="cols c2" style="margin-top: 64px">
-              <div class="it">
-                <span class="it-k">0,000 m de desvio</span>
-                <h3 class="it-t">Carruagens na linha</h3>
-                <ul class="ls">
-                  <li>
-                    Cada carruagem é uma
-                    <b>fatia da geometria da linha</b>
-                    numa camada da GPU, em vez de uma coluna de divs rodada em
-                    bloco.
-                  </li>
-                  <li>
-                    A posição do GPS é a frente do comboio; as carruagens vão
-                    para trás dela. Desvio máximo na curva mais fechada:
-                    <b class="n">0,000 m</b>
-                    .
-                  </li>
-                  <li>
-                    Motor de geometria próprio: projeção ponto→linha em 6 µs, 64
-                    fatias em 0,11 ms.
-                  </li>
-                </ul>
-              </div>
-              <div class="it">
-                <span class="it-k c">detalhes-comboio.js</span>
-                <h3 class="it-t">Um módulo de detalhes</h3>
-                <ul class="ls">
-                  <li>
-                    Os três painéis de detalhes (mapa, estações e app) passam a
-                    <b>um só módulo</b>
-                    , com ganchos para o que cada página tem.
-                  </li>
-                  <li>
-                    No mapa, o HTML do painel ficou
-                    <b>igual ao byte</b>
-                    ao anterior.
-                  </li>
-                  <li>
-                    Menos ~690 linhas no
-                    <span class="c">partidas.js</span>
-                    com a vista de percurso antiga.
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 10 · POR BAIXO DO CAPÔ ===================== -->
-      <section class="sec" data-estacao="Bastidores">
-        <div class="sw g">
-          <div class="sec-h">
-            <span class="sec-k">Bastidores</span>
-          </div>
-          <div class="sec-b">
-            <h2 class="sec-t">Build, segurança e dados</h2>
-            <div class="rows">
-              <div class="row">
-                <span class="row-k">Build</span>
-                <h3 class="row-t c">bootup.js</h3>
-                <p class="row-p">
-                  Gera os bundles da CP, MTS e Metro, um a um, e avisa se algum
-                  não cobrir o dia de hoje. Minify com terser.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Segurança</span>
-                <h3 class="row-t">Credenciais no cofre</h3>
-                <p class="row-p">
-                  Segredos no Azure Key Vault, SRI nas bibliotecas e CSP sem
-                  scripts inline.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Basemap</span>
-                <h3 class="row-t">OpenFreeMap</h3>
-                <p class="row-p">
-                  Tiles vetoriais com estrutura inspirada na TML GO e valores
-                  próprios. Troca de tema por
-                  <span class="c">setStyle</span>
-                  , sem perder as camadas.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Dados</span>
-                <h3 class="row-t">MTS até 2027 e Carris por estação</h3>
-                <p class="row-p">
-                  O calendário do MTS foi estendido até 31/12/2027 e corrigido
-                  dia a dia; as paragens da Carris vêm de um ficheiro de
-                  estações, sem heurísticas por nome. Traçados da OSM só com as
-                  propriedades usadas, sob ODbL.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Offline e acessibilidade</span>
-                <h3 class="row-t">Cache fiável, Lighthouse limpo</h3>
-                <p class="row-p">
-                  Todos os módulos da app pré-cacheados para funcionar offline;
-                  comboios como botões com nome, zoom permitido e atribuição
-                  estática (era o LCP e quase todo o CLS).
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">API v2</span>
-                <h3 class="row-t n">29,1 → 4,1 KB por pedido</h3>
-                <p class="row-p">
-                  A app pede só o sentido que mostra, com hora programada,
-                  estimada e atraso em cada paragem. O mapa deixa de descarregar
-                  o feed: pede as posições (0,26 KB com brotli) e cada comboio
-                  só quando lhe tocas. A v1 continua igual.
-                </p>
-              </div>
-              <div class="row">
-                <span class="row-k">Definições</span>
-                <h3 class="row-t">Carregadas só quando são precisas</h3>
-                <p class="row-p">
-                  O painel de definições só é descarregado quando se abre. As
-                  escolhas ficam num só sítio (
-                  <span class="c">window.LTDef</span>
-                  ) e sincronizam-se entre separadores do browser.
-                </p>
-              </div>
+            <ul class="nums">
+              <li>
+                <b>240 → 2<small>/s</small></b
+                ><span>redesenhos com o mapa parado</span>
+              </li>
+              <li>
+                <b>29,1 → 4,1<small>KB</small></b
+                ><span>por pedido à API</span>
+              </li>
+              <li>
+                <b>139 → 2,4<small>KB</small></b
+                ><span>de geometria</span>
+              </li>
+              <li>
+                <b>−55<small>%</small></b
+                ><span>de pontos nos traçados</span>
+              </li>
+            </ul>
+            <div class="acs">
+              <details class="ac">
+                <summary>
+                  <h3>Carregamento</h3>
+                  <span>O que se carrega e quando</span>
+                </summary>
+                <div class="ac-b">
+                  <div class="rows">
+                    <div class="row">
+                      <span class="row-k">Geometria</span>
+                      <p class="row-v a">
+                        2,4
+                        <small>KB</small>
+                      </p>
+                      <p class="row-p">
+                        <span class="c">turf-lite</span>
+                        feito à medida em vez do turf completo (139 KB). Iguais
+                        ao bit em 13 000 chamadas. Com um índice da linha, pôr
+                        um comboio na linha ficou 17× mais rápido.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Linhas</span>
+                      <p class="row-v a">
+                        −55
+                        <small>%</small>
+                      </p>
+                      <p class="row-p">
+                        Pontos nos traçados do Metro, MTS e CP: saem os que
+                        estão a meio de troços retos, com desvio máximo de 0,5
+                        m.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Origens</span>
+                      <h3 class="row-t">Tudo do próprio site</h3>
+                      <p class="row-p">
+                        MapLibre em
+                        <span class="c">/vendor</span>
+                        com cache imutável e fontes próprias. Sem unpkg nem
+                        Google Fonts: menos ligações a abrir.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="cols c2" style="margin-top: 64px">
+                    <div class="it">
+                      <span class="it-k">Fertagus primeiro</span>
+                      <h3 class="it-t">Arranque</h3>
+                      <ul class="ls">
+                        <li>
+                          Tudo pedido
+                          <b>ao mesmo tempo</b>: linha, estações, horários,
+                          avisos e posições, e os dados pré-carregados com a
+                          página. Antes iam em fila, cada um à espera do
+                          anterior.
+                        </li>
+                        <li>
+                          A Fertagus desenha-se mal o estilo do mapa chega,
+                          <b>sem esperar pelos tiles</b>
+                          do fundo: eram ~1,6 s parados antes de pedir a linha.
+                        </li>
+                        <li>
+                          O mapa da Fertagus fica
+                          <b>guardado no telemóvel</b>
+                          (service worker): ao voltar, só vão à rede ~4 kB.
+                        </li>
+                        <li>
+                          Um portão de arranque: Metro, MTS, CP e Carris
+                          <b>só começam depois</b>
+                          de a Fertagus estar desenhada. Antes, cinco pedidos
+                          competiam com ela.
+                        </li>
+                        <li>
+                          Operadores escondidos
+                          <b>não carregam</b>. O Metro deixou de fazer 720
+                          pedidos por hora a dados que ninguém via.
+                        </li>
+                        <li>
+                          Comboios novos nascem parados:
+                          <b>1800 reposicionamentos inúteis</b>
+                          a menos em 1,5 s.
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="it">
+                      <span class="it-k">Mediana de 5 visitas, sem cache</span>
+                      <h3 class="it-t">Peso da visita</h3>
+                      <ul class="ls">
+                        <li>
+                          Visita completa ao mapa:
+                          <b class="n">1199 → 1103 kB</b>, com quatro
+                          operadores, pesquisa e painéis novos.
+                        </li>
+                        <li>
+                          O basemap passou de tiles PNG (570 kB) para
+                          <b>vetoriais</b>
+                          (562 kB), que se reaproveitam ao fazer zoom em vez de
+                          serem descarregados de novo: a explorar o mapa,
+                          <b class="n">1476 → 85 kB</b>
+                          num minuto.
+                        </li>
+                        <li>
+                          Nomes do mapa numa só família de glifos (Noto Sans
+                          Bold):
+                          <b class="n">89 → 46 kB</b>.
+                        </li>
+                        <li>
+                          A pesquisa só é descarregada quando é usada, e as
+                          ligações entre transportes são pedidas uma vez para
+                          todo o mapa.
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </details>
+              <details class="ac">
+                <summary>
+                  <h3>Desenho e animação</h3>
+                  <span>Só desenha o que muda</span>
+                </summary>
+                <div class="ac-b">
+                  <div class="rows">
+                    <div class="row">
+                      <span class="row-k">Em repouso</span>
+                      <p class="row-v a">
+                        240 → 2
+                        <small>/s</small>
+                      </p>
+                      <p class="row-p">
+                        Pedidos de desenho com o mapa parado e comboios a
+                        circular. Um comboio só é redesenhado quando andou meio
+                        píxel; o ciclo dorme até lá (na vista geral, ~1 vez por
+                        segundo). Processador:
+                        <b class="n">40,5% → 9,6%</b>.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Fora do ecrã</span>
+                      <p class="row-v a">
+                        1200 → 68
+                        <small>/s</small>
+                      </p>
+                      <p class="row-p">
+                        Reposicionamentos por segundo com 20 comboios e um
+                        visível: os que estão fora do ecrã não são redesenhados
+                        a meio do deslize.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Basemap</span>
+                      <p class="row-v">
+                        −15
+                        <small>%</small>
+                      </p>
+                      <p class="row-p">
+                        Menos custo por frame no estilo próprio (46 camadas, sem
+                        3D, POIs nem sprite) do que no estilo de base cortado.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="cols c2" style="margin-top: 64px">
+                    <div class="it">
+                      <span class="it-k">0,000 m de desvio</span>
+                      <h3 class="it-t">Carruagens na linha</h3>
+                      <ul class="ls">
+                        <li>
+                          Cada carruagem é uma
+                          <b>fatia da geometria da linha</b>
+                          numa camada da GPU, em vez de uma coluna de divs
+                          rodada em bloco.
+                        </li>
+                        <li>
+                          A posição do GPS é a frente do comboio; as carruagens
+                          vão para trás dela. Desvio máximo na curva mais
+                          fechada:
+                          <b class="n">0,000 m</b>.
+                        </li>
+                        <li>
+                          Motor de geometria próprio: projeção ponto→linha em 6
+                          µs, 64 fatias em 0,11 ms.
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="it">
+                      <span class="it-k c">detalhes-comboio.js</span>
+                      <h3 class="it-t">Um módulo de detalhes</h3>
+                      <ul class="ls">
+                        <li>
+                          Os três painéis de detalhes (mapa, estações e app)
+                          passam a
+                          <b>um só módulo</b>, com ganchos para o que cada
+                          página tem.
+                        </li>
+                        <li>
+                          No mapa, o HTML do painel ficou
+                          <b>igual ao byte</b>
+                          ao anterior.
+                        </li>
+                        <li>
+                          Menos ~690 linhas no
+                          <span class="c">partidas.js</span>
+                          com a vista de percurso antiga.
+                        </li>
+                        <li>
+                          As ligações abrem <b>no mesmo painel</b> fora do mapa:
+                          os módulos do mapa só se descarregam ao primeiro
+                          toque.
+                        </li>
+                        <li>
+                          <span class="c">viagem.js</span>: a barra da viagem só
+                          é pedida a quem tem uma viagem guardada, e só mexe na
+                          página quando algo muda.
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </details>
+              <details class="ac">
+                <summary>
+                  <h3>Bastidores</h3>
+                  <span>Build, segurança e dados</span>
+                </summary>
+                <div class="ac-b">
+                  <div class="rows">
+                    <div class="row">
+                      <span class="row-k">Build</span>
+                      <h3 class="row-t c">bootup.js</h3>
+                      <p class="row-p">
+                        Gera os horários da CP, MTS e Metro à parte, confere
+                        estações, partidas e calendário, e só depois troca.
+                        Repõe os nomes e as cores das linhas da CP a partir das
+                        estações por onde cada rota passa. Minify com terser.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Segurança</span>
+                      <h3 class="row-t">Credenciais no cofre</h3>
+                      <p class="row-p">
+                        Segredos no Azure Key Vault, SRI nas bibliotecas e CSP
+                        sem scripts inline.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Basemap</span>
+                      <h3 class="row-t">OpenFreeMap</h3>
+                      <p class="row-p">
+                        Tiles vetoriais com estrutura inspirada na TML GO e
+                        valores próprios. Troca de tema por
+                        <span class="c">setStyle</span>, sem perder as camadas.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Dados</span>
+                      <h3 class="row-t">MTS até 2027 e Carris por estação</h3>
+                      <p class="row-p">
+                        O calendário do MTS foi estendido até 31/12/2027 e
+                        corrigido dia a dia; as paragens da Carris vêm de um
+                        ficheiro de estações, sem heurísticas por nome. Traçados
+                        da OSM só com as propriedades usadas, sob ODbL.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Procurar pelo destino</span>
+                      <h3 class="row-t c">sequencias.json</h3>
+                      <p class="row-p">
+                        Um ficheiro por operador só com as paragens e os tempos
+                        de cada percurso, em vez de todas as viagens do dia.
+                        Pedido só ao tocar na lupa.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Offline e acessibilidade</span>
+                      <h3 class="row-t">Cache fiável, Lighthouse limpo</h3>
+                      <p class="row-p">
+                        Todos os módulos da app pré-cacheados para funcionar
+                        offline; comboios como botões com nome, zoom permitido e
+                        atribuição estática (era o LCP e quase todo o CLS).
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">API v2</span>
+                      <h3 class="row-t n">29,1 → 4,1 KB por pedido</h3>
+                      <p class="row-p">
+                        A app pede só o sentido que mostra, com hora programada,
+                        estimada e atraso em cada paragem. O mapa deixa de
+                        descarregar o feed: pede as posições (0,26 KB com
+                        brotli) e cada comboio só quando lhe tocas. A v1
+                        continua igual.
+                      </p>
+                    </div>
+                    <div class="row">
+                      <span class="row-k">Definições</span>
+                      <h3 class="row-t">Carregadas só quando são precisas</h3>
+                      <p class="row-p">
+                        O painel de definições só é descarregado quando se abre.
+                        As escolhas ficam num só sítio (
+                        <span class="c">window.LTDef</span>
+                        ) e sincronizam-se entre separadores do browser.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ===================== 11 · LINHA DO TEMPO ===================== -->
-      <section class="sec" data-estacao="Linha do tempo">
+      <section class="sec larga" data-estacao="Linha do tempo">
         <div class="sw g">
           <div class="sec-h">
             <span class="sec-k">Ago → Dez 2026</span>
           </div>
           <div class="sec-b">
             <h2 class="sec-t">Como chegámos aqui</h2>
-            <ol class="rows">
-              <li class="row">
+            <ol class="tempo" tabindex="0" aria-label="Linha do tempo">
+              <li>
                 <time class="row-k d">16 ago</time>
                 <h3 class="row-t">Início do redesign</h3>
                 <p class="row-p">
@@ -1442,7 +2592,7 @@
                   CP e Carris no mapa.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">2 set</time>
                 <h3 class="row-t">CP na pesquisa e percurso no mesmo painel</h3>
                 <p class="row-p">
@@ -1450,7 +2600,7 @@
                   destino.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">5–6 set</time>
                 <h3 class="row-t">Tema escuro e filtro de hora</h3>
                 <p class="row-p">
@@ -1458,7 +2608,7 @@
                   está visível.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">13 set</time>
                 <h3 class="row-t">Tempo real de volta</h3>
                 <p class="row-p">
@@ -1466,7 +2616,7 @@
                   preparados no build.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">27–28 set</time>
                 <h3 class="row-t">Carruagens nos carris</h3>
                 <p class="row-p">
@@ -1474,7 +2624,7 @@
                   próprio site.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">23 out</time>
                 <h3 class="row-t">
                   Painéis em vidro e lotação em todos os dias úteis
@@ -1483,21 +2633,20 @@
                   Mapa ajustado ao telemóvel e créditos num botão.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">31 out</time>
                 <h3 class="row-t">Mapa com estilo próprio</h3>
                 <p class="row-p">LiveTagus claro e escuro.</p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">nov</time>
                 <h3 class="row-t">Um painel de detalhes para tudo</h3>
                 <p class="row-p">
                   O painel do mapa passa a servir as estações e a app. Comboios
                   só redesenhados quando se nota: menos 76% de processador.
-                  Hosting verde na Cloudflare.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">dez</time>
                 <h3 class="row-t">Definições, instalação e API v2</h3>
                 <p class="row-p">
@@ -1506,7 +2655,7 @@
                   leve, e as estações voltam a ter tempo real.
                 </p>
               </li>
-              <li class="row">
+              <li>
                 <time class="row-k d">15 dez</time>
                 <h3 class="row-t">Redesign em Swiss design</h3>
                 <p class="row-p">
@@ -1515,6 +2664,22 @@
                   da Ponte 25 de Abril, secções como estações na barra de
                   scroll, horários prontos a imprimir e uma página 404 nova:
                   "Comboio suprimido".
+                </p>
+              </li>
+              <li>
+                <time class="row-k d">19 dez</time>
+                <h3 class="row-t">Tour do mapa e avisos da linha</h3>
+                <p class="row-p">
+                  Um tour na primeira visita, avisos com o mesmo aspeto em todo
+                  o lado e a linha vista da cabina, em 3D.
+                </p>
+              </li>
+              <li>
+                <time class="row-k d">26 dez</time>
+                <h3 class="row-t">Seguir viagem</h3>
+                <p class="row-p">
+                  Barra da viagem em todas as páginas, procura por destino e
+                  ligações no mesmo painel.
                 </p>
               </li>
             </ol>

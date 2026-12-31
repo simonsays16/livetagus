@@ -130,17 +130,18 @@ function _cardInnerHTML(t) {
 
   return `
     <div class="flex justify-between items-start mb-2">
-      <div class="flex flex-col">
-        <div class="flex items-center gap-2 mb-1">
+      <div class="flex flex-col min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-1">
           <span data-field="op" class="text-[9px] font-bold px-2 py-0.5 rounded-full border border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 text-zinc-500 dark:text-zinc-400 tracking-wider uppercase ${_opLabel(t) ? "" : "hidden"}">${_opLabel(t)}</span>
           <span class="text-[9px] font-mono text-zinc-400 dark:text-zinc-500">#${t.num}</span>
+          <span data-field="linha" class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 dark:text-blue-400 tracking-wider uppercase whitespace-nowrap ${_linhaTxt(t) ? "" : "hidden"}">${_linhaTxt(t)}</span>
         </div>
         <div class="flex items-baseline gap-2">
           <span data-field="time" class="font-mono text-4xl font-medium tracking-tighter leading-none ${timeCls} text-zinc-900 dark:text-zinc-100">${t.time}</span>
           <span data-field="sectime" class="text-[0.55em] line-through opacity-60 font-medium ml-2 text-zinc-500 align-baseline font-mono text-sm ${t.secTime ? "" : "hidden"}">${t.secTime || ""}</span>
         </div>
       </div>
-      <div class="flex flex-col items-end">
+      <div class="flex flex-col items-end shrink-0">
         <h3 data-field="dest" class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide text-right truncate max-w-[100px]">${t.dest}</h3>
         <div data-field="arr-wrap" class="flex items-baseline mt-1 ${arrHideCls}">
           <span class="text-[10px] text-zinc-600 dark:text-zinc-500 mr-1">Chegada</span>
@@ -202,6 +203,15 @@ function _opLabel(t) {
   return "";
 }
 
+/**
+ * Linha (plataforma) onde apanhar o comboio, na estação de origem escolhida.
+ * Só enquanto serve para alguma coisa: não em suprimidos nem depois de passar.
+ */
+function _linhaTxt(t) {
+  if (!t.linha || t.isSuppressed || t.isPassed || t.isOffline) return "";
+  return "Linha " + String(t.linha).replace(/[^\w.-]/g, "");
+}
+
 /** Cria um elemento DOM completo de cartão de comboio. */
 function _makeCard(t, isPassed) {
   const opCls = isPassed ? "opacity-60 grayscale-[0.5]" : "opacity-100";
@@ -235,6 +245,13 @@ function _patchCard(el, t, isPassed) {
     const ramal = _opLabel(t);
     opEl.textContent = ramal;
     opEl.classList.toggle("hidden", !ramal);
+  }
+
+  const linhaEl = el.querySelector("[data-field='linha']");
+  if (linhaEl) {
+    const txt = _linhaTxt(t);
+    linhaEl.textContent = txt;
+    linhaEl.classList.toggle("hidden", !txt);
   }
 
   const destEl = el.querySelector("[data-field='dest']");
@@ -937,6 +954,7 @@ function _nosDoComboio(t) {
       HoraPrevista: hora + ":00",
       EstacaoID: st.id,
       NomeEstacao: st.name,
+      Linha: (t.linhas && t.linhas[String(st.id)]) || null,
     });
   });
   return out;
@@ -969,7 +987,15 @@ function _comboioParaPainel(t) {
     isPerturbacao: !!t.perturbacao,
     isOffline: !!t.isOffline,
     semMapa: true,
+    foraDeHoje: _foraDeHoje(t),
   };
+}
+
+// Comboio de outro dia (filtro de horas)? O dia de serviço começa às 4:00.
+function _foraDeHoje(t) {
+  if (!(t.effectiveDate instanceof Date)) return false;
+  const dia = (d) => new Date(d.getTime() - 4 * 3600000).toDateString();
+  return dia(t.effectiveDate) !== dia(new Date());
 }
 
 let _painelDetalhes = null;
@@ -999,23 +1025,19 @@ function _getPainel() {
       _comboioParaPainel(
         (currentTrainList || []).find((tr) => String(tr.id) === String(id)),
       ),
-    // As ligações aparecem como no mapa; aqui ainda não abrem nada.
-    ligacoes: {
-      unavailable: true,
-      load: () => DC.carregarLigacoes(),
-      list: (nome) => DC.ligacoesDaEstacao(nome),
-    },
+    ligacoes: DC.ligacoesPadrao(),
   });
   return _painelDetalhes;
 }
 
 function openDetails(trainId) {
-  sa_event("open_details_train");
   const t = currentTrainList.find((tr) => tr.id == trainId);
   if (!t) return;
   const painel = _getPainel();
   if (!painel) return;
-  painel.open(_comboioParaPainel(t));
+  window.LTEvento?.("comboio_abrir", { origem: "toque" });
+  // A partida escolhida em cima é a entrada proposta no "Seguir Viagem".
+  painel.open(_comboioParaPainel(t), { entrada: fertagusOrigin });
 }
 
 function closeDetails() {

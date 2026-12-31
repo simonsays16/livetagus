@@ -172,7 +172,12 @@
           fromTime: currentFrom != null ? currentFrom : undefined,
         });
         close({ silent: true });
-        setTimeout(() => L.open(destino), 140);
+        window.LTEvento?.("ligacao_abrir", { operador: alvo.op });
+        setTimeout(() => {
+          if (window.LTEvento)
+            window.LTEvento.de("ligacao", () => L.open(destino));
+          else L.open(destino);
+        }, 140);
       });
     });
     // Sem onerror inline (CSP): sem logótipo, o botão sairia vazio.
@@ -275,7 +280,11 @@
     const from = currentFrom;
     return function () {
       if (isOpen()) return; // entretanto abriu-se outra estação
-      open(estacao, from != null ? { fromTime: from } : undefined);
+      const abrir = () =>
+        open(estacao, from != null ? { fromTime: from } : undefined);
+      // Voltar atrás não conta como estação aberta.
+      if (window.LTEvento) window.LTEvento.de(null, abrir);
+      else abrir();
     };
   }
 
@@ -284,8 +293,11 @@
   // altura mais perto da da estação.
   function abrirComboioAqui(train) {
     const voltar = voltarAEstacao();
+    const entrada = currentStation && currentStation.key;
     close({ silent: true });
+    window.LTEvento?.("comboio_abrir", { origem: "toque" });
     window.MapaDetails.open(train, {
+      entrada,
       semFoco: true,
       state: "expanded",
       voltar,
@@ -478,6 +490,8 @@
     injectLigStyles();
     ensureElements();
     if (!panel || !backdrop || !station) return;
+    const origem = window.LTEvento && window.LTEvento.origem("mapa");
+    if (origem) window.LTEvento("estacao_abrir", { origem });
 
     if (window.MapaDetails && window.MapaDetails.isOpen())
       window.MapaDetails.close();

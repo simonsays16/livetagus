@@ -125,6 +125,8 @@ async function fetchFertagusNewAPI() {
     const abnormalRoutes = data.abnormalRoutes || {};
 
     const futureTrains = data.futureTrains || {};
+    // Linha (plataforma) dos programados, por estação.
+    const linhasProg = data.linhas || {};
     const apiTrains = Object.values(data).filter((v) => v && v["id-comboio"]);
     const orgInfo = FERTAGUS_STATIONS.find((s) => s.key === fertagusOrigin);
     const dstInfo = FERTAGUS_STATIONS.find((s) => s.key === fertagusDest);
@@ -391,6 +393,11 @@ async function fetchFertagusNewAPI() {
               dotStatus = "green";
               pulse = true;
             }
+          } else if (!isForceSuppr) {
+            // A API respondeu e não tem nada a dizer dele: está programado e
+            // confirmado pela IP. Por confirmar vem "Sem Informação" (cinzento).
+            dotStatus = "green";
+            pulse = true;
           }
         }
 
@@ -468,6 +475,12 @@ async function fetchFertagusNewAPI() {
         }
         // --------------------------------------------------------
 
+        const linhas = linhasProg[lookupId] || null;
+        const linha =
+          (originNode && originNode.Linha) ||
+          (linhas && linhas[String(orgInfo.id)]) ||
+          null;
+
         return {
           id: dbTrain.id,
           num: dbTrain.id,
@@ -493,6 +506,8 @@ async function fetchFertagusNewAPI() {
           isEffectiveFuture: !hasPassedOrigin && !isSuppressed,
           rawTime: scheduledDate,
           effectiveDate: effectiveDate,
+          linha: linha, // na estação de origem escolhida
+          linhas: linhas, // de todas, quando ainda está programado
           fullSchedule: apiTrain ? apiTrain.NodesPassagemComboio : null,
           skippedStations: skippedHere,
           isOffline: false,
@@ -743,6 +758,7 @@ async function fetchFertagusNewAPI() {
         isEffectiveFuture: !hasPassedOrigin && !isSuppressed,
         rawTime: window.parseTimeStr(scheduledTimeStr),
         effectiveDate: effectiveDate,
+        linha: orgNode.Linha || null,
         fullSchedule: nodes,
         // [TRAJETO ANORMAL]
         skippedStations: extra._isAbnormalRoute

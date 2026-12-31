@@ -285,10 +285,9 @@
         state.activeTab = tab;
 
         const urlTabValue = tab === "fertagus" ? "partidas" : "ligacoes";
-        // evento para o Simple Analytics
-        if (typeof window.sa_event === "function") {
-          window.sa_event(`click_tab_${urlTabValue}`);
-        }
+        window.LTEvento?.("estacao_separador_abrir", {
+          separador: urlTabValue,
+        });
         // Atualizar endereço
         const url = new URL(window.location);
         url.searchParams.set("tab", urlTabValue);
@@ -352,9 +351,6 @@
   }
 
   // ═══ PAINEL DE DETALHES (módulo partilhado com o mapa) ═════════════════
-  // As ligações aparecem como no mapa, mas aqui ainda não abrem nada: ao
-  // tocar, um aviso diz que só estão disponíveis no mapa.
-  const LIG_OP = { metro: "ml", mts: "mts", cp: "cp", cm: "cm" };
   let painelDetalhes = null;
   let pedidoDetalhes = 0;
 
@@ -378,14 +374,7 @@
         t.live
           ? `${window.location.origin}/mapa#${encodeURIComponent(t.id)}`
           : window.location.href,
-      ligacoes: {
-        unavailable: true,
-        load: () => P.loadLigacoes(),
-        list: (nome) =>
-          P.ligacoesDe(nome)
-            .filter((t) => LIG_OP[t])
-            .map((t) => ({ op: LIG_OP[t], name: nome })),
-      },
+      ligacoes: window.DetalhesComboio.ligacoesPadrao(),
     });
     return painelDetalhes;
   }
@@ -401,7 +390,8 @@
     const pedido = ++pedidoDetalhes;
     const train = await window.Partidas.loadTrain(dep);
     if (pedido !== pedidoDetalhes) return; // entretanto abriu-se outro
-    painel.open(train);
+    window.LTEvento?.("comboio_abrir", { origem: "toque" });
+    painel.open(train, { entrada: state.station.key });
   }
 
   // ═══ RENDER: LIGAÇÕES TAB ═════════════════════════════════════════════
@@ -431,6 +421,7 @@
           <div class="mb-4">
             <span class="op-pill">${logoImg}${escapeHtml(op.label)}</span>
           </div>
+          ${renderPartidasBtn(op.key)}
           ${op.interactive ? renderCMStops(items) : renderInfoLines(items, op.label, op.key, state.station.apiId)}
         </section>`;
     }
@@ -448,6 +439,53 @@
 
     container.innerHTML = html;
     attachCMListeners(container);
+    container.querySelectorAll("[data-lig-op]").forEach((b) => {
+      b.addEventListener("click", () => abrirPartidasDe(b));
+    });
+  }
+
+  // As próximas partidas de cada operador, no mesmo painel dos comboios e do
+  // mapa. Um botão por estação: Roma-Areeiro tem duas de metro.
+  const LIG_TIPO = { metro: "ml", mts: "mts", cp: "cp", cm: "cm" };
+  function renderPartidasBtn(opKey) {
+    const DC = window.DetalhesComboio;
+    if (!DC || !LIG_TIPO[opKey]) return "";
+    const alvos = DC.ligacoesDaEstacao(state.station.name).filter(
+      (a) => a.op === LIG_TIPO[opKey],
+    );
+    return alvos
+      .map(
+        (a) => `
+        <button type="button" class="lig-btn" data-lig-op="${a.op}" data-lig-nome="${escapeHtml(a.name)}" data-lig-stop="${escapeHtml(a.stopId || "")}">
+          <span>${alvos.length > 1 ? `Próximas partidas em ${escapeHtml(a.name)}` : "Próximas partidas"}</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>`,
+      )
+      .join("");
+  }
+
+  async function abrirPartidasDe(b) {
+    const painel = getPainelDetalhes();
+    if (!painel || b.disabled) return;
+    const alvo = {
+      op: b.dataset.ligOp,
+      name: b.dataset.ligNome,
+      stopId: b.dataset.ligStop,
+    };
+    const L = window.DetalhesComboio.ligacoesPadrao();
+    b.disabled = true;
+    try {
+      await L.preparar(alvo);
+      painel.montar();
+      await (window.LTEvento
+        ? window.LTEvento.de("ligacao", () => L.open(alvo))
+        : L.open(alvo));
+      window.LTEvento?.("ligacao_abrir", { operador: alvo.op });
+    } catch (_) {
+      b.firstElementChild.textContent = "Sem ligação à internet";
+    } finally {
+      b.disabled = false;
+    }
   }
 
   function renderInfoLines(items, opLabel, opKey, stationApiId) {
@@ -822,7 +860,10 @@
     renderTabs();
 
     // Ligações primeiro; só depois render (1 mount do Partidas).
-    await loadLigacoes();
+    await Promise.all([
+      loadLigacoes(),
+      window.DetalhesComboio && window.DetalhesComboio.carregarLigacoes(),
+    ]);
     renderContent();
 
     attachNetworkListeners();

@@ -107,6 +107,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // O comboio que está agora na lista do mapa (a barra do viagem.js abre-o).
+  window.MapaComboios = {
+    porId: (id) =>
+      (latestResult.trainsForList || []).find(
+        (t) => String(t.id) === String(id),
+      ) || null,
+  };
+
   // ─── LOOP DE API ─────────────────────────────────────────────────────
   // De 15 em 15 s: contexto do dia e a viagem (trip/:id) do comboio aberto
   // no painel. Os comboios no mapa vêm das posições (liveTick).
@@ -405,6 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Ao abrir, ele vai puxar o startRouteFocus que já vai ler o filtro acima!
     if (window.MapaDetails) {
+      window.LTEvento?.("comboio_abrir", { origem: "link" });
       window.MapaDetails.open(train);
     }
 
@@ -427,6 +436,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (originKey && destKey && window.MapaRender) {
       window.MapaRender.setUserRouteFilter(originKey, destKey);
     }
+    window.LTEvento?.("comboio_abrir", { origem: "link" });
     window.MapaDetails.open(train);
   }
 
@@ -491,6 +501,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Click num comboio → details (em estado mini, com route focus)
       window.MapaRender.setClickHandler((train) => {
+        window.LTEvento?.("comboio_abrir", { origem: "toque" });
         window.MapaDetails.open(train);
       });
 

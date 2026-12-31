@@ -240,8 +240,7 @@
     modo = "raster";
     aplicado = temaAlvo();
     trocarEstilo(estiloRaster());
-    if (typeof window.sa_event === "function")
-      window.sa_event("mapa_basemap_raster");
+    window.LTEvento?.("erro_mapa_base");
   }
 
   function vigiarFalhas() {

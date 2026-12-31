@@ -512,6 +512,43 @@
         border-radius: 3px;
       }
 
+      .lig-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        min-height: 48px;
+        margin-bottom: 10px;
+        padding: 0 14px;
+        border: 1px solid #333;
+        border-radius: 2px;
+        background: transparent;
+        color: rgb(24, 24, 27);
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: -0.005em;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
+      }
+      html.dark .lig-btn {
+        border-color: #ccc;
+        color: #fafafa;
+      }
+      .lig-btn:hover {
+        background: rgb(24, 24, 27);
+        color: #fff;
+      }
+      html.dark .lig-btn:hover {
+        background: rgb(244, 244, 245);
+        color: rgb(9, 9, 11);
+      }
+      .lig-btn:disabled {
+        opacity: 0.5;
+      }
       .info-line {
         padding: 0.75rem 1.25rem;
         border-top: 1px solid rgb(244, 244, 245);

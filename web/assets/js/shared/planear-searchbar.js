@@ -652,8 +652,7 @@ html.dark .lt-sb-cta:hover{background:rgb(212,212,216)}
     }
 
     $("submit").addEventListener("click", () => {
-      if (typeof window.sa_event === "function")
-        window.sa_event("planear_search_submit");
+      window.LTEvento?.("trajeto_pesquisar");
       emit(true);
     });
 

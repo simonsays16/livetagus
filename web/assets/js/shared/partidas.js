@@ -238,7 +238,7 @@
     d.setHours(h, m, s, 0);
     const nowH = ref.getHours();
     if (nowH < 5 && h >= 18) d.setDate(d.getDate() - 1);
-    else if (nowH >= 20 && h < 5) d.setDate(d.getDate() + 1);
+    else if (nowH >= 5 && h < 5) d.setDate(d.getDate() + 1);
     else if (nowH >= 18 && h < 16) d.setDate(d.getDate() + 1);
     return d;
   }
@@ -274,6 +274,21 @@
     const m = String(d.getMonth() + 1).padStart(2, "0");
     const dd = String(d.getDate()).padStart(2, "0");
     return `${y}-${m}-${dd}`;
+  }
+  // Dia de serviço (05:00 → 04:59) a seguir a este.
+  function diaSeguinteIso(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const x = new Date(y, m - 1, d + 1);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  }
+  // "HH:MM" de um dia de serviço → ms. 00:00–04:59 é já o dia civil seguinte.
+  function horaNoDia(iso, hhmm) {
+    const p = String(hhmm || "").split(":");
+    const h = parseInt(p[0], 10);
+    const min = parseInt(p[1], 10);
+    if (isNaN(h) || isNaN(min)) return null;
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d + (h < 5 ? 1 : 0), h, min).getTime();
   }
   function isOperationalSpecialDay(ts, holidays) {
     const d = new Date(ts);
@@ -320,8 +335,8 @@
     staticCache.loaded = true;
     return staticCache;
   }
-  function getActiveChange() {
-    const today = getOperationalDateIso();
+  function getActiveChange(diaIso) {
+    const today = diaIso || getOperationalDateIso();
     const list = (staticCache.changes && staticCache.changes.changes) || [];
     return (
       list.find((c) => {
@@ -342,11 +357,21 @@
 
   // Constrói partidas PROGRAMADAS (futuras) que servem ESTA estação, a partir
   // dos JSON. Usado como timetable e como fallback offline total.
+  // A partir das 18:00, e até às 05:00, vão também as do dia de serviço
+  // seguinte (amanha: true), até 24 h. O número do comboio é o mesmo todos os
+  // dias: nada do que a API diz sobre o de hoje se aplica ao de amanhã.
   function buildOfflineForStation(station) {
+    const hoje = getOperationalDateIso();
+    const h = new Date().getHours();
+    const out = partidasDoDia(station, hoje, false);
+    if (h < 18 && h >= 5) return out;
+    return out.concat(partidasDoDia(station, diaSeguinteIso(hoje), true));
+  }
+
+  function partidasDoDia(station, diaIso, amanha) {
     const out = [];
-    const now = new Date();
-    const nowTs = now.getTime();
-    const activeChange = getActiveChange();
+    const nowTs = Date.now();
+    const activeChange = getActiveChange(diaIso);
     const forceSup = new Set(
       activeChange ? (activeChange.suppressed || []).map(String) : [],
     );
@@ -372,9 +397,9 @@
           if (!t) continue;
           const st = BY_KEY[key];
           if (!st) continue;
-          const d = parseTimeHHMMSS(t + ":00", now);
-          if (!d) continue;
-          stops.push({ st, key, timeStr: t + ":00", ts: d.getTime() });
+          const ts = horaNoDia(diaIso, t);
+          if (ts == null) continue;
+          stops.push({ st, key, timeStr: t + ":00", ts });
         }
         if (stops.length < 2) continue;
 
@@ -389,6 +414,7 @@
         const sNode = stops.find((s) => s.key === station.key);
         if (!sNode) continue;
         if (nowTs >= sNode.ts) continue; // só futuros (passou nesta estação)
+        if (sNode.ts - nowTs >= 24 * 3600000) continue;
 
         const id = String(trip.id);
         const suppressed = forceSup.has(id);
@@ -398,6 +424,8 @@
           origem: stops[0].st.name,
           destino: stops[stops.length - 1].st.name,
           direction: src.direction,
+          dia: diaIso,
+          amanha,
           live: false,
           extra: false,
           offline: true,
@@ -533,6 +561,7 @@
       timeStr: node ? nodeTimeStr(node) || "--:--" : "--:--",
       ts: node ? nodeTs(node) : Infinity,
       node,
+      linha: (node && node.Linha) || null,
       raw: t,
       abnormal: !!t._isAbnormalRoute,
       shortened: false,
@@ -550,6 +579,7 @@
       items: [],
       futureTrains: {},
       abnormalRoutes: {},
+      linhas: {},
       ok: false,
       ipDown: false,
       offline: !navigator.onLine,
@@ -581,6 +611,7 @@
           model.offline = false;
           model.futureTrains = data.futureTrains || {};
           model.abnormalRoutes = data.abnormalRoutes || {};
+          model.linhas = data.linhas || {};
           const lis = Array.isArray(data.lisboa) ? data.lisboa : [];
           const mar = Array.isArray(data.margem) ? data.margem : [];
           live = [...lis, ...mar].map(depFromEndpoint);
@@ -603,15 +634,26 @@
 
     // Base = horário programado (timetable). Live sobrepõe-se por id.
     const base = new Map();
+    // Um comboio que já passou hoje não tira da lista o de amanhã; e o de
+    // amanhã nunca substitui o de hoje (24 h menos uma, na mudança da hora).
     for (const o of buildOfflineForStation(station))
-      if (!terminados.has(o.id)) base.set(o.id, o);
+      if (o.amanha ? !base.has(o.id) : !terminados.has(o.id)) base.set(o.id, o);
     for (const d of live) base.set(d.id, d); // live ganha
+
+    // Linha (plataforma) dos que ainda estão programados.
+    for (const dep of base.values())
+      if (!dep.linha && !dep.amanha)
+        dep.linha = model.linhas[dep.id] || null;
 
     // futureTrains (estado) para os que NÃO são live.
     for (const dep of base.values()) {
-      if (dep.live) continue;
+      if (dep.live || dep.amanha) continue;
       const status = model.futureTrains[dep.id];
-      if (!status) continue;
+      if (!status) {
+        // A API respondeu e não tem nada a dizer dele: programado e confirmado.
+        if (endpointOk && !dep.suppressed) dep.dotStatus = "green";
+        continue;
+      }
       const up = String(status).toUpperCase();
       if (up.includes("SUPRIMIDO")) {
         dep.suppressed = true;
@@ -640,7 +682,7 @@
     // aviso apareça mesmo fora da janela ao vivo, tal como na app.
     for (const [id, info] of Object.entries(model.abnormalRoutes || {})) {
       const dep = base.get(String(id));
-      if (!dep) continue;
+      if (!dep || dep.amanha) continue;
       const skipped = Array.isArray(info && info.skipped) ? info.skipped : [];
       dep.abnormal = true;
       dep.skipped = skipped;
@@ -736,7 +778,7 @@ html.dark .ltp-wrap{--ltp-ink:var(--lt-ink,#fafafa);--ltp-ink-2:var(--lt-ink-2,#
 @keyframes ltp-fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 
 /* Filtro de sentido */
-.ltp-filter{display:flex;gap:.5rem;margin-bottom:1.5rem}
+.ltp-filter{display:flex;gap:.5rem;margin-bottom:1.5rem;scroll-margin-top:130px}
 .ltp-dir{flex:1;padding:.7rem .5rem;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;border:1px solid #333;background:transparent;color:var(--ltp-ink-2);cursor:pointer;transition:all .2s ease;border-radius:2px}
 html.dark .ltp-dir{border-color:#ccc;color:var(--ltp-ink-2)}
 .ltp-dir[aria-pressed="true"]{background:rgb(24,24,27);border-color:rgb(24,24,27);color:#fff}
@@ -749,6 +791,35 @@ html.dark .ltp-dir-strict{box-shadow:0 0 0 2px rgba(244,244,245,.3)}
    partir a linha em ecrãs estreitos. */
 .ltp-dir{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:360px){.ltp-dir{letter-spacing:.12em;padding-left:.25rem;padding-right:.25rem}}
+
+/* Lupa: no fim dos filtros, com o contorno deles. Aberta, a linha dos filtros
+   passa a ser o campo, no mesmo sítio e com a mesma altura. */
+.ltp-procura{container-type:inline-size}
+.ltp-dir{min-height:40px}
+.ltp-lupa{position:relative;flex:none;width:44px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:0;border:1px solid #333;border-radius:2px;background:transparent;color:var(--ltp-ink-2);cursor:pointer;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;transition:background-color .2s ease,color .2s ease}
+html.dark .ltp-lupa{border-color:#ccc}
+.ltp-lupa::after{content:"";position:absolute;inset:-3px 0}
+.ltp-lupa span{display:none}
+@container (min-width:520px){.ltp-lupa{width:auto;padding:0 1rem}.ltp-lupa span{display:inline}}
+.ltp-campo{flex:1;min-width:0;display:flex;align-items:center;gap:.7rem;height:40px;padding-left:.8rem;border:1px solid #333;border-radius:2px;color:var(--ltp-ink)}
+html.dark .ltp-campo{border-color:#ccc}
+.ltp-campo:focus-within{border-color:#3b82f6;box-shadow:inset 0 0 0 1px #3b82f6}
+.ltp-campo svg{flex:none}
+.ltp-campo input{flex:1;min-width:0;height:38px;padding:0;border:0;border-radius:0;background:none;outline:0;box-shadow:none;color:inherit;font:500 16px/1.2 "Inter",sans-serif}
+.ltp-campo input::placeholder{color:var(--ltp-ink-3);opacity:1}
+.ltp-campo b{flex:1;min-width:0;font-size:15px;font-weight:600;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ltp-campo button{position:relative;flex:none;width:44px;height:38px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:var(--ltp-ink-3);cursor:pointer}
+.ltp-campo button::after{content:"";position:absolute;inset:-4px 0}
+.ltp-campo button:hover{color:var(--ltp-ink)}
+.ltp-destino{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;min-height:48px;padding:0 .15rem;background:none;border:0;border-bottom:1px solid var(--ltp-line);font:inherit;text-align:left;cursor:pointer;color:var(--ltp-ink)}
+.ltp-destino b{min-width:0;font-size:15px;font-weight:500;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ltp-destino span{flex:none;font-size:12.5px;color:var(--ltp-ink-3);font-variant-numeric:tabular-nums}
+.ltp-destino:hover{background:var(--ltp-soft)}
+.ltp-lupa:focus-visible,.ltp-campo button:focus-visible,.ltp-destino:focus-visible{outline:2px solid #3b82f6;outline-offset:-2px}
+.ltp-chega{font-size:13px;font-weight:600;letter-spacing:-.005em;text-transform:none;color:#1d4ed8;font-variant-numeric:tabular-nums;white-space:nowrap}
+html.dark .ltp-chega{color:#60a5fa}
+.ltp-via.tem-chega{flex-wrap:wrap;margin-top:.4rem}
+.ltp-card.vou{border-color:#3b82f6}
 
 /* Cabeçalho de grupo por sentido */
 .ltp-group{margin-bottom:2rem}
@@ -808,6 +879,10 @@ html.dark .ltp-dest-name{color:rgb(244,244,245)}
 /* #num sobe um bocadinho e encosta ao topo da linha do destino */
 .ltp-num{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;flex-shrink:0;align-self:flex-start;color:var(--ltp-ink-3);font-size:11px}
 
+/* Linha (plataforma) nesta estação */
+.ltp-linha{flex-shrink:0;align-self:center;padding:.28rem .5rem;border-radius:999px;background:rgba(59,130,246,.1);color:rgb(37,99,235);font-size:9px;font-weight:800;letter-spacing:.12em;line-height:1;text-transform:uppercase;white-space:nowrap}
+html.dark .ltp-linha{color:rgb(96,165,250)}
+
 /* Ocupação / carruagens */
 .ltp-cars{padding-left:.55rem;margin-top:.75rem}
 .ltp-cars-bar{display:flex;gap:2px;width:100%}
@@ -859,6 +934,7 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
   }
 
   // ═══ RENDER ════════════════════════════════════════════════════════════════
+  const SVG_LUPA = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.4-4.4"/></svg>`;
   const SVG_ALERT = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
   const SVG_WIFI = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12" y2="20"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
   const SVG_SERVER = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>`;
@@ -941,7 +1017,45 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
   const dirLabel = (d) => (d === "margem" ? "Margem" : "Lisboa");
 
   // innerHTML de um cartão (sem o elemento raiz — o reconciliador gere a raiz).
-  function cardInner(dep, noNet) {
+  // Vai neste comboio (viagem.js)?
+  function vaiNeste(dep) {
+    const V = window.LTViagem;
+    return !!V && V.id() === String(dep.id);
+  }
+
+  // ─── DESTINO (a lupa) ─────────────────────────────────────────────────────
+  // A que horas chega este comboio a outra estação, saindo desta? null = não
+  // vai lá. "" = vai, mas não se sabe a hora (comboios extra, fora do horário).
+  function chegadaA(dep, station, key) {
+    const aqui = ORDER_KEYS.indexOf(station.key);
+    const la = ORDER_KEYS.indexOf(key);
+    const norte = dep.direction !== "margem";
+    if (la === aqui || (la > aqui) !== norte) return null;
+    if (dep.suppressed || dep.shortened) return null;
+    if ((dep.skipped || []).some((s) => s && s.key === key)) return null;
+    // Um percurso encurtado acaba antes do destino do horário.
+    const fim = resolveStationByName(dep.destino);
+    const iFim = fim ? ORDER_KEYS.indexOf(fim.key) : -1;
+    if (iFim >= 0 && (norte ? la > iFim : la < iFim)) return null;
+    const trip = dep.extra ? null : findTripById(dep.id);
+    if (!trip) return iFim >= 0 ? "" : null;
+    if (!trip[key]) return null;
+    const m = minDeServico(trip[key]);
+    const base = minDeServico(trip[station.key]);
+    if (m == null || base == null || !dep.ts) return "";
+    // Da hora a que passa aqui mais o tempo do horário. O atraso já vem na
+    // hora dos que andam; nos programados é um número à parte.
+    const n = dep.node;
+    const atraso =
+      n && n.HoraPrevista !== n.HoraProgramada
+        ? 0
+        : Math.max(0, Number(dep.delayMin) || 0);
+    const viagem = (((m - base) % 1440) + 1440) % 1440;
+    return fmtHM(dep.ts + (viagem + atraso) * 60000);
+  }
+
+  function cardInner(dep, noNet, chega) {
+    const vai = vaiNeste(dep);
     const { bars, n, occ, isCode, label, labelColor } = carBars(dep, noNet);
     const status = dep.dotStatus || "gray";
     const timeCls = dep.suppressed || dep.shortened ? " sup" : "";
@@ -970,9 +1084,14 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       <div class="ltp-dest">
         <span class="ltp-dest-arrow">→</span>
         <span class="ltp-dest-name">${esc(dep.destino || "—")}</span>
+        ${dep.linha && !dep.suppressed && !dep.shortened ? `<span class="ltp-linha">Linha ${esc(dep.linha)}</span>` : ""}
       </div>
-      <div class="ltp-via">
-        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">de ${esc(dep.origem || "—")}</span>
+      <div class="ltp-via${vai || chega ? " tem-chega" : ""}">
+        ${
+          vai || chega
+            ? `<span class="ltp-chega">${vai ? "Vais neste comboio" : esc(chega)}</span>`
+            : `<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">de ${esc(dep.origem || "—")}</span>`
+        }
         <span class="ltp-cars-txt">${n} carr${
           occ == null
             ? " · Apenas dias úteis"
@@ -988,8 +1107,10 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
   }
 
   // Assinatura dos campos visíveis → o reconciliador só re-renderiza se mudar.
-  function depSig(dep, noNet) {
+  function depSig(dep, noNet, chega) {
     return [
+      chega || "",
+      vaiNeste(dep) ? 1 : 0,
       dep.timeStr,
       dep.dotStatus,
       dep.statusText,
@@ -1005,34 +1126,40 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       (dep.skipped || []).length,
       dep.extra ? 1 : 0,
       dep.direction,
+      dep.linha || "",
       noNet ? 1 : 0,
     ].join("|");
   }
   function rootClass(dep) {
-    return "ltp-card" + (dep.suppressed || dep.shortened ? " sup" : "");
+    return (
+      "ltp-card" +
+      (dep.suppressed || dep.shortened ? " sup" : "") +
+      (vaiNeste(dep) ? " vou" : "")
+    );
   }
 
   // ─── Cartão: criar / patch (in-place) ───────────────────────────────────────
-  function makeCard(dep, noNet) {
+  function makeCard(dep, noNet, chega) {
     const el = document.createElement("a");
     el.href = "#";
     el.dataset.key = "ltp-" + dep.id;
     el.dataset.ltpTrain = dep.id;
     el.className = rootClass(dep) + " ltp-fade";
-    el.innerHTML = cardInner(dep, noNet);
-    el._sig = depSig(dep, noNet);
+    el.innerHTML = cardInner(dep, noNet, chega);
+    el._sig = depSig(dep, noNet, chega);
     return el;
   }
-  function patchCard(el, dep, noNet) {
-    const sig = depSig(dep, noNet);
+  function patchCard(el, dep, noNet, chega) {
+    const sig = depSig(dep, noNet, chega);
     if (el._sig === sig) return; // nada mudou → não toca no DOM
     el.className = rootClass(dep); // sem ltp-fade no patch (sem flicker)
-    el.innerHTML = cardInner(dep, noNet);
+    el.innerHTML = cardInner(dep, noNet, chega);
     el._sig = sig;
   }
 
   // ─── Reconciliador da lista (deps já filtrados e ordenados por hora) ─────────
-  function reconcileList(listEl, deps, noNet) {
+  // chegaDe(dep): "Entrecampos às 18:54", com um destino procurado; senão "".
+  function reconcileList(listEl, deps, noNet, chegaDe) {
     listEl.querySelectorAll(".ltp-skelrow").forEach((e) => e.remove());
 
     if (deps.length === 0) {
@@ -1071,13 +1198,13 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       const key = "ltp-" + dep.id;
       let el = existing.get(key);
       if (el) {
-        patchCard(el, dep, noNet);
+        patchCard(el, dep, noNet, chegaDe(dep));
         const correct = anchor
           ? el.nextElementSibling === anchor
           : el === listEl.lastElementChild;
         if (!correct) listEl.insertBefore(el, anchor);
       } else {
-        el = makeCard(dep, noNet);
+        el = makeCard(dep, noNet, chegaDe(dep));
         listEl.insertBefore(el, anchor);
       }
       anchor = el;
@@ -1092,20 +1219,34 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       await ensureStatic(); // horários JSON (já em cache se a lista montou)
     } catch (_) {}
     let nodes = null;
-    if (dep.live || dep.extra) {
-      try {
-        const A = api();
-        const r = A ? await A.get(A.PATHS.trip(dep.id)) : null;
-        if (r && r.ok) {
-          const raw = await r.json();
-          // Só um comboio ao vivo ou extra traz percurso (st).
-          if (raw && Array.isArray(raw.st) && raw.st.length) {
-            const found = A.tripToV1(raw, { findTrip: findTripById });
-            nodes = found.NodesPassagemComboio;
-          }
+    let linhas = {}; // { EstacaoID: linha } de um programado
+    const aoVivo = dep.live || dep.extra;
+    try {
+      const A = api();
+      // Um programado só lá vai buscar as linhas: o painel não fica à espera.
+      const corta = !aoVivo && window.AbortController ? new AbortController() : null;
+      const t = corta && setTimeout(() => corta.abort(), 1500);
+      // O de amanhã não se pergunta: a API responderia com o de hoje.
+      const r = A && !dep.amanha
+        ? await A.get(A.PATHS.trip(dep.id), corta ? { signal: corta.signal } : undefined)
+        : null;
+      if (r && r.ok) {
+        const raw = await r.json();
+        const found = raw ? A.tripToV1(raw, { findTrip: findTripById }) : null;
+        // Só um comboio ao vivo ou extra traz percurso (st).
+        if (found && aoVivo && Array.isArray(raw.st) && raw.st.length)
+          nodes = found.NodesPassagemComboio;
+        else if (found && !aoVivo) {
+          linhas = found.linhas || {};
+          (found.NodesPassagemComboio || []).forEach((n) => {
+            if (n.Linha) linhas[String(n.EstacaoID)] = n.Linha;
+          });
         }
-      } catch (_) {}
-    }
+      }
+      if (t) clearTimeout(t);
+    } catch (_) {}
+    if (dep.linha && dep.node && !linhas[String(dep.node.EstacaoID)])
+      linhas[String(dep.node.EstacaoID)] = dep.linha;
     if (!nodes) {
       // Normal (ou extra sem resposta): construir a partir do JSON.
       const trip = findTripById(dep.id);
@@ -1113,22 +1254,23 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
         const dir = dep.direction;
         const order =
           dir === "margem" ? ORDER_KEYS.slice().reverse() : ORDER_KEYS.slice();
-        const now = new Date();
+        const dia = dep.dia || getOperationalDateIso();
         nodes = [];
         for (const key of order) {
           const t = trip[key];
           if (!t) continue;
           const st = BY_KEY[key];
           if (!st) continue;
-          const ts = parseTimeHHMMSS(t + ":00", now);
+          const ts = horaNoDia(dia, t);
           nodes.push({
-            ComboioPassou: ts ? Date.now() >= ts.getTime() : false,
+            ComboioPassou: ts != null && Date.now() >= ts,
             HoraProgramada: t + ":00",
             HoraReal: "HH:MM:SS",
             AtrasoReal: 0,
             HoraPrevista: t + ":00",
             EstacaoID: st.apiId,
             NomeEstacao: st.apiName,
+            Linha: linhas[String(st.apiId)] || null,
           });
         }
       }
@@ -1163,6 +1305,7 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       // atraso conhecido sem percurso ao vivo (estado dos comboios futuros)
       delayMin: dep.live ? 0 : dep.delayMin || 0,
       isOffline: false,
+      foraDeHoje: !!dep.amanha,
       semMapa: true,
     };
   }
@@ -1217,6 +1360,9 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       dest: null, // ajustado logo abaixo, quando os botões já são conhecidos
       destStrict: false,
       btns: destBtnsFor(station),
+      // A lupa: null = fechada · texto = a escolher (o que se escreveu).
+      procura: null,
+      para: null, // chave da estação escolhida
       // Filtro "a partir de": epoch em ms, ou null. Vem de quem abriu o painel
       // — por exemplo, ao tocar na ligação à Fertagus a meio de uma viagem da
       // CP, para mostrar só o que se apanha à chegada.
@@ -1248,6 +1394,7 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
     //   Coina²   → termina mesmo em Coina
     //   Setúbal  → termina em Setúbal ou para lá dele
     function matchesDest(d) {
+      if (ctrl.para) return chegadaA(d, station, ctrl.para) != null;
       if (!ctrl.dest) return true;
       const g = destGroup(d);
       if (ctrl.dest === "lisboa") return g === "lisboa";
@@ -1266,21 +1413,107 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       return out.slice(0, MAX_LIST);
     }
 
-    function buildShell() {
-      container.innerHTML = `
-        <div class="ltp-wrap">
-          <div data-ltp-from></div>
-          <div data-ltp-state></div>
-          <div class="ltp-filter" role="group" aria-label="Filtrar por destino">
-            ${ctrl.btns
-              .map(
-                (b) =>
-                  `<button class="ltp-dir" data-ltp-dir-btn="${b.id}" aria-pressed="false">
+    function chegaDe(d) {
+      if (!ctrl.para) return "";
+      const h = chegadaA(d, station, ctrl.para);
+      if (h == null) return "";
+      const nome = BY_KEY[ctrl.para].name;
+      if (!h) return `Para em ${nome}`;
+      return d.destino === nome ? `Chega às ${h}` : `${nome} às ${h}`;
+    }
+
+    // ── A linha dos filtros, ou o campo da lupa no lugar dela ─────────────
+    function filtrosHtml() {
+      if (ctrl.para || ctrl.procura != null)
+        return `<div class="ltp-campo">${SVG_LUPA}${
+          ctrl.para
+            ? `<b>${esc(BY_KEY[ctrl.para].name)}</b>`
+            : `<input type="text" data-ltp-q placeholder="Para onde vais?" aria-label="Para onde vais?" value="${esc(ctrl.procura)}"
+                 autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">`
+        }<button type="button" data-ltp-lupa-x="1" aria-label="${ctrl.para ? "Tirar o destino" : "Fechar a procura"}">${SVG_X_SMALL}</button></div>`;
+      return `${ctrl.btns
+        .map(
+          (b) =>
+            `<button class="ltp-dir" data-ltp-dir-btn="${b.id}" aria-pressed="false">
                    <span data-ltp-dir-label>${esc(b.label)}</span>
                  </button>`,
-              )
-              .join("")}
-          </div>
+        )
+        .join(
+          "",
+        )}<button type="button" class="ltp-lupa" data-ltp-lupa="1" aria-label="Procurar por destino">${SVG_LUPA}<span>Destino</span></button>`;
+    }
+    function desenharFiltros() {
+      const el = container.querySelector(".ltp-filter");
+      if (el) el.innerHTML = filtrosHtml();
+    }
+
+    // As estações da linha, pela ordem dela a partir daqui, com o próximo
+    // comboio que lá para.
+    function desenharProcura() {
+      const listEl = container.querySelector("[data-ltp-list]");
+      if (!listEl) return;
+      const chave = (v) =>
+        String(v)
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .trim();
+      const q = chave(ctrl.procura);
+      const items = (ctrl.model ? ctrl.model.items : []).filter(
+        (d) => !ctrl.fromTs || d.ts >= ctrl.fromTs,
+      );
+      const html = STATIONS.filter(
+        (s) => s.key !== station.key && chave(s.name).includes(q),
+      )
+        .map((s) => {
+          const d = items.find((x) => chegadaA(x, station, s.key) != null);
+          return `<button type="button" class="ltp-destino" data-ltp-para="${s.key}"><b>${esc(s.name)}</b><span>${
+            d ? `próximo às ${esc(d.timeStr)}` : ctrl.model ? "sem mais hoje" : ""
+          }</span></button>`;
+        })
+        .join("");
+      listEl.innerHTML =
+        html ||
+        `<div class="ltp-empty"><p class="ltp-empty-t">A Fertagus não para aí</p>
+           <p class="ltp-empty-s">Só aparecem as estações da linha da Fertagus.</p></div>`;
+    }
+
+    function abrirProcura() {
+      ctrl.procura = "";
+      ctrl.para = null;
+      paint(true);
+      // Num ecrã tátil o teclado tapava metade das estações, e são só 13:
+      // escolhe-se com o dedo. Quem quiser escrever toca no campo.
+      if (window.matchMedia && matchMedia("(pointer:fine)").matches) {
+        const i = container.querySelector("[data-ltp-q]");
+        if (i) i.focus({ preventScroll: true });
+      }
+      window.LTEvento?.("partidas_procura_abrir");
+    }
+    function irPara(key) {
+      window.LTEvento?.("partidas_destino_escolher");
+      ctrl.para = key;
+      ctrl.procura = null;
+      // O destino diz mais do que o sentido.
+      ctrl.dest = null;
+      ctrl.destStrict = false;
+      paint(true);
+    }
+    function fecharProcura() {
+      ctrl.para = null;
+      ctrl.procura = null;
+      paint(true);
+      const b = container.querySelector("[data-ltp-lupa]");
+      if (b) b.focus({ preventScroll: true });
+    }
+
+    function buildShell() {
+      container.innerHTML = `
+        <div class="ltp-wrap ltp-procura">
+          <div data-ltp-from></div>
+          <div data-ltp-state></div>
+          <div class="ltp-filter" role="group" aria-label="Filtrar por destino">${filtrosHtml()}</div>
           <div class="ltp-list" data-ltp-list></div>
           <div class="ltp-foot" data-ltp-foot></div>
         </div>`;
@@ -1293,30 +1526,51 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
         paint();
       });
 
-      // Filtro — toggle + reconciliar (sem rebuild).
-      container.querySelectorAll("[data-ltp-dir-btn]").forEach((b) => {
-        b.addEventListener("click", () => {
-          const d = b.dataset.ltpDirBtn;
-          if (ctrl.dest !== d) {
-            // Carregar num destino selecciona-o, não acumula com o anterior.
-            ctrl.dest = d;
-            ctrl.destStrict = false;
-          } else if (d === "coina" && !ctrl.destStrict) {
-            // Segundo toque seguido em Coina: só os que terminam lá.
-            ctrl.destStrict = true;
-          } else {
-            // Terceiro toque (ou segundo nos outros): volta a mostrar tudo, para
-            // haver sempre saída pelo mesmo botão.
-            ctrl.dest = null;
-            ctrl.destStrict = false;
-          }
-          paint();
-        });
+      // Filtro — toggle + reconciliar (sem rebuild). Delegado: a linha troca
+      // com o campo da lupa.
+      const filtro = container.querySelector(".ltp-filter");
+      filtro.addEventListener("click", (e) => {
+        if (e.target.closest("[data-ltp-lupa]")) return abrirProcura();
+        if (e.target.closest("[data-ltp-lupa-x]")) return fecharProcura();
+        const b = e.target.closest("[data-ltp-dir-btn]");
+        if (!b) return;
+        const d = b.dataset.ltpDirBtn;
+        if (ctrl.dest !== d) {
+          // Carregar num destino selecciona-o, não acumula com o anterior.
+          ctrl.dest = d;
+          ctrl.destStrict = false;
+        } else if (d === "coina" && !ctrl.destStrict) {
+          // Segundo toque seguido em Coina: só os que terminam lá.
+          ctrl.destStrict = true;
+        } else {
+          // Terceiro toque (ou segundo nos outros): volta a mostrar tudo, para
+          // haver sempre saída pelo mesmo botão.
+          ctrl.dest = null;
+          ctrl.destStrict = false;
+        }
+        paint();
+      });
+      filtro.addEventListener("input", (e) => {
+        if (!e.target.matches("[data-ltp-q]")) return;
+        ctrl.procura = e.target.value;
+        desenharProcura();
+      });
+      filtro.addEventListener("keydown", (e) => {
+        if (!e.target.matches("[data-ltp-q]")) return;
+        if (e.key === "Escape") {
+          e.stopPropagation(); // no mapa, o Escape fechava o painel
+          fecharProcura();
+        } else if (e.key === "Enter" && ctrl.procura.trim()) {
+          const b = container.querySelector("[data-ltp-para]");
+          if (b) irPara(b.dataset.ltpPara);
+        }
       });
 
       // Clique nos cartões — delegação (1 listener, sobrevive ao reconcile).
       const listEl = container.querySelector("[data-ltp-list]");
       listEl.addEventListener("click", (e) => {
+        const p = e.target.closest("[data-ltp-para]");
+        if (p) return irPara(p.dataset.ltpPara);
         const card = e.target.closest("[data-ltp-train]");
         if (!card) return;
         e.preventDefault();
@@ -1422,7 +1676,9 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       ctrl._maintBuilt = true;
     }
 
-    function paint() {
+    // trocou: a lupa abriu, fechou ou escolheu — a linha dos filtros é outra e
+    // a lista começa de novo.
+    function paint(trocou) {
       if (ctrl._destroyed) return;
       if (ctrl.maintenanceMode) {
         if (!ctrl._maintBuilt) paintMaintenance();
@@ -1433,12 +1689,28 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
 
       updateFromBar();
       updateState();
+      const lista = container.querySelector("[data-ltp-list]");
+      if (trocou === true) {
+        desenharFiltros();
+        if (lista) lista.innerHTML = "";
+        // A lista encolhe ou cresce: o campo tem de ficar à vista.
+        container
+          .querySelector(".ltp-filter")
+          .scrollIntoView({ block: "nearest" });
+      }
       updateFilterPressed();
+
+      if (ctrl.procura != null) {
+        desenharProcura();
+        const pe = container.querySelector("[data-ltp-foot]");
+        if (pe) pe.textContent = "";
+        return;
+      }
 
       const noNet = !!(ctrl.model && (ctrl.model.offline || ctrl.model.ipDown));
       const deps = desiredDeps();
       const listEl = container.querySelector("[data-ltp-list]");
-      if (listEl) reconcileList(listEl, deps, noNet);
+      if (listEl) reconcileList(listEl, deps, noNet, chegaDe);
 
       const footEl = container.querySelector("[data-ltp-foot]");
       if (footEl) {
@@ -1450,7 +1722,11 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
 
       // Lista vazia por causa do filtro é diferente de não haver serviço: a
       // pessoa tem de perceber que o botão para ver tudo está ali em cima.
-      if (!deps.length && ctrl.fromTs && listEl) {
+      if (!deps.length && ctrl.para && listEl) {
+        listEl.innerHTML = `<div class="ltp-empty">
+          <p class="ltp-empty-t">Sem mais comboios para ${esc(BY_KEY[ctrl.para].name)}</p>
+          <p class="ltp-empty-s">${ctrl.fromTs ? "A partir da hora escolhida. " : ""}Fecha a procura para ver as outras partidas.</p></div>`;
+      } else if (!deps.length && ctrl.fromTs && listEl) {
         const total = (ctrl.model ? ctrl.model.items : []).filter(
           matchesDest,
         ).length;
@@ -1483,7 +1759,14 @@ html.dark .ltp-skel{background:linear-gradient(90deg,rgb(24,24,27) 0%,rgb(39,39,
       paint();
     }
 
+    // O cartão do comboio em que se vai muda logo, sem esperar pelo refresh.
+    const aoMudarViagem = () => {
+      if (ctrl._built && ctrl.model) paint();
+    };
+    window.addEventListener("lt:viagem", aoMudarViagem);
+
     function destroy() {
+      window.removeEventListener("lt:viagem", aoMudarViagem);
       ctrl._destroyed = true;
       if (ctrl._timer) clearInterval(ctrl._timer);
       ctrl._timer = null;

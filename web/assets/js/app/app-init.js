@@ -87,6 +87,8 @@ async function init() {
   if (typeof _isSmartConfigured === "function" && _isSmartConfigured()) {
     const detected = _detectSmartTab();
     targetTab = detected || localStorage.getItem("ft_tab") || "lisboa";
+    // Só que foi aplicado: nem estações, nem horas, nem o sentido.
+    if (detected) window.LTEvento?.("inteligente_usar");
   } else {
     const savedTab = localStorage.getItem("ft_tab");
     if (savedTab) targetTab = savedTab;
@@ -195,22 +197,13 @@ document.body.addEventListener("click", function (e) {
       dismissIpDownPopup();
       break;
     case "open-map":
-      sa_event("open_map_train_card");
+      window.LTEvento?.("comboio_ver_mapa");
       break;
     case "open-sudoku-btm":
-      sa_event("sudoku_started_btm");
-      break;
-    case " topbtnapp_sudoku":
-      sa_event("sudoku_started_topbtnapp");
-      break;
-    case " topbtnapp_paragem":
-      sa_event("paragem_clicked_topbtnapp");
+      window.LTEvento?.("sudoku_abrir", { origem: "lista" });
       break;
     case "go-offline":
-      sa_event("offline_schedules_forced");
-      break;
-    case "sudoku-offline":
-      sa_event("sudoku-offline-play");
+      window.LTEvento?.("offline_horarios_abrir");
       break;
     default:
       break;

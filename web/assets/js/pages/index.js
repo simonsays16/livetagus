@@ -89,7 +89,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // O browser-btn está comentado no index.html: sem esta guarda, a linha
   // rebentava e o resto do gestor (botão de instalar incluído) nunca corria.
   if (browserBtn)
-    browserBtn.addEventListener("click", () => sa_event("app_on_browser"));
+    browserBtn.addEventListener("click", () =>
+      window.LTEvento?.("app_browser_continuar"),
+    );
 
   const LT = window.LTInstall;
   const isStandalone = LT

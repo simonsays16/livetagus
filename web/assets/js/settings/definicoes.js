@@ -39,10 +39,8 @@
       else localStorage.setItem(k, String(v));
     } catch (_) {}
   }
-  function evento(nome) {
-    try {
-      if (typeof window.sa_event === "function") window.sa_event(nome);
-    } catch (_) {}
+  function evento(nome, dados) {
+    window.LTEvento?.(nome, dados);
   }
 
   function esc(s) {
@@ -336,6 +334,10 @@ html.dark .ltd-sel{color-scheme:dark}
 .ltd-grid{display:grid;grid-template-columns:1fr 1fr;gap:.9rem .6rem}
 .ltd-field{display:flex;flex-direction:column;gap:.35rem;min-width:0}
 .ltd-label{font-size:14px;font-weight:600;color:var(--ltm-mute)}
+.ltd-usos{margin:0;border-top:1px solid var(--ltm-ink)}
+.ltd-usos > div{padding:.75rem 0;border-bottom:1px solid var(--ltm-line)}
+.ltd-usos dt{font-size:14px;font-weight:600;color:var(--ltm-ink)}
+.ltd-usos dd{margin:.2rem 0 0;font-size:14px;line-height:1.5;color:var(--ltm-mute)}
 .ltd-card{padding:.8rem 0 1rem;border-top:1px solid var(--ltm-ink)}
 .ltd-card + .ltd-card{margin-top:.6rem}
 .ltd-card-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.35rem}
@@ -638,7 +640,7 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
         if (btn) btn.disabled = false;
         return;
       }
-      evento("definicoes_atualizou");
+      evento("definicoes_app_atualizar");
       saida("versao", "Há uma versão nova. A atualizar…");
       // O sw.js faz skipWaiting + clients.claim: a página passa a ser
       // controlada pela versão nova e recarrega-se.
@@ -672,11 +674,11 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
         CAMADAS.forEach((c) => window.MapaView.set(c.g, true));
       } catch (_) {}
     }
-    evento("definicoes_repostas");
+    evento("definicoes_repor");
   }
 
   async function apagarTudo() {
-    evento("definicoes_apagou_tudo");
+    evento("definicoes_dados_apagar");
     try {
       localStorage.clear();
     } catch (_) {}
@@ -707,7 +709,7 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
     }
     // O último evento sai antes de desligar; o sa_event fica mudo pouco
     // depois, para dar tempo ao pedido.
-    evento("estatisticas_desativadas");
+    evento("estatisticas_desligar");
     set("lt_stats_off", "1");
     setTimeout(() => {
       window.sa_event = function () {};
@@ -731,6 +733,38 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
       </div>`;
   }
 
+  // Onde o horário inteligente conta. Só o que a app faz mesmo: Trajetos
+  // (app-init.js), Seguir viagem (viagem.js), pesquisas (planear-searchbar.js)
+  // e a abertura na estação (arranque.js).
+  function ondeSeUsa() {
+    const usos = [
+      [
+        "Trajetos",
+        "Abrem no sentido certo para a hora, já com a tua partida e o teu destino.",
+      ],
+      [
+        "Seguir viagem",
+        "Ao seguires um comboio nesse sentido, a entrada e a saída ficam logo marcadas. A estação de onde abriste o comboio conta primeiro, e podes trocar.",
+      ],
+      [
+        "Pesquisa de viagens",
+        "As tuas estações aparecem no topo da lista, na app, nos Horários e no Início.",
+      ],
+      [
+        "Abrir a app numa estação",
+        `Em <button type="button" class="ltd-a" data-ltd="ir-geral">Geral</button>, com as estações como página de abertura, "Da tua viagem" abre a tua partida dessa hora.`,
+      ],
+    ];
+    return `
+      <div class="ltd-row is-col">
+        <p class="ltd-name">Onde é usado</p>
+        <dl class="ltd-usos">${usos
+          .map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`)
+          .join("")}</dl>
+        <p class="ltd-hint">Fora das tuas horas, os Trajetos abrem no último sentido que usaste. Fica tudo só neste dispositivo.</p>
+      </div>`;
+  }
+
   function painelTrajetos() {
     let html = `<p class="ltd-group">Horário inteligente</p>`;
     if (form) {
@@ -741,8 +775,8 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
       html += `
       <div class="ltd-row is-col">
         <div class="ltd-txt">
-          <p class="ltd-name">A app abre na viagem certa para a hora do dia <span class="ltd-state${ligado ? " is-on" : ""}" style="margin-left:.4rem">${ligado ? "Ligado" : "Desligado"}</span></p>
-          <p class="ltd-desc">De manhã num sentido, à tarde no outro, sem teres de trocar as estações.</p>
+          <p class="ltd-name">As tuas viagens de ida e de volta <span class="ltd-state${ligado ? " is-on" : ""}" style="margin-left:.4rem">${ligado ? "Ligado" : "Desligado"}</span></p>
+          <p class="ltd-desc">A partir das horas que escolheste, a app abre sozinha no sentido Lisboa ou no sentido Margem.</p>
         </div>
         <div>
           ${cartaoSentido("lisboa", "Sentido Lisboa", agora === "lisboa")}
@@ -762,12 +796,13 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
       html += `
       <div class="ltd-row is-col">
         <div class="ltd-txt">
-          <p class="ltd-name">A app abre na viagem certa para a hora do dia</p>
-          <p class="ltd-desc">Escolhe as tuas estações e horas habituais (ex.: de manhã para Lisboa, à tarde para casa) e os Trajetos mudam de sentido sozinhos. Fica só neste dispositivo.</p>
+          <p class="ltd-name">As tuas viagens de ida e de volta</p>
+          <p class="ltd-desc">Dizes uma vez as tuas estações e as horas a que costumas ir e voltar. A partir daí a app já sabe para onde vais: de manhã, por exemplo, Corroios → Entrecampos; à tarde, o contrário.</p>
         </div>
         <div class="ltd-btns"><button type="button" class="ltd-btn is-solid" data-ltd="hi-configurar">Configurar</button></div>
       </div>`;
     }
+    if (!form) html += ondeSeUsa();
 
     html += `<p class="ltd-group">Lista de comboios</p>
       ${linhaSwitch({
@@ -913,6 +948,8 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
   function guardarHorario() {
     const f = form;
     validarFormulario(f);
+    // Para as estatísticas: se é a primeira configuração, nunca o que tem.
+    const primeira = !get("smart_lisboa_org");
     set("smart_same_stations", f.same ? "true" : "false");
     set("smart_lisboa_org", f.lOrg);
     set("smart_lisboa_dest", f.lDest);
@@ -924,7 +961,7 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
     set("smart_margem_to", f.mTo || "");
     // Por último: é a mudança que os Trajetos usam para voltar a aplicar.
     set("smart_enabled", "true");
-    evento("ativou_smart_tab");
+    evento("inteligente_configurar", { primeira });
     form = null;
   }
 
@@ -1146,7 +1183,7 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
 
     switch (acao) {
       case "ver-estatisticas":
-        evento("definicoes_ver_estatisticas");
+        evento("estatisticas_abrir");
         return; // segue o link
       case "leve":
         set("lt_leve", ligado ? "0" : "1");
@@ -1167,6 +1204,15 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
           `[data-ltd="abertura-est"][data-v="${v}"]`,
         );
       }
+      case "ir-geral":
+        tab = "geral";
+        return desenhar();
+      case "estatisticas":
+        mudarEstatisticas(!ligado);
+        return redesenharMantendoFoco('[data-ltd="estatisticas"]');
+      case "atualizar":
+        procurarAtualizacao(el);
+        return;
       case "ir-trajetos":
         tab = "trajetos";
         return desenhar();
@@ -1211,9 +1257,11 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
       case "hi-desligar":
         // Só desliga: as estações e horas ficam para quando voltar a ligar.
         set("smart_enabled", "false");
+        evento("inteligente_mudar", { ligado: false });
         return redesenharMantendoFoco('[data-ltd="hi-ligar"]');
       case "hi-ligar":
         set("smart_enabled", "true");
+        evento("inteligente_mudar", { ligado: true });
         return redesenharMantendoFoco('[data-ltd="hi-desligar"]');
       case "hi-mesmas":
         form.same = !ligado;
@@ -1259,7 +1307,7 @@ html.lt-leve .ltd-sw,html.lt-leve .ltd-sw::after,html.lt-leve .ltd-seg button,ht
         return redesenharMantendoFoco(`[data-ltd="cm-raio"][data-v="${v}"]`);
       }
       case "tour":
-        evento("definicoes_tour");
+        evento("definicoes_tour_abrir");
         // Já no mapa: fecha o menu e começa aqui, sem recarregar a página.
         if (window.MapaTour && window.MapaTour.iniciar) {
           e.preventDefault();

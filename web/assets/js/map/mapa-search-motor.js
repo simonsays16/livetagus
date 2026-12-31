@@ -171,43 +171,42 @@
     .lt-search-btn svg { width: 1.15rem; height: 1.15rem; }
     .lt-search-btn png { width: 1.15rem; height: 1.15rem; }
 
-    /* Swiss, como as Definições e as páginas novas: fundo liso, cantos
-       retos, régua de 2 px, texto em 14/16/20 em caixa normal e o azul só
-       para estados (escolhido, foco, hover). Sem vidro nem sombras. */
+    /* O desenho do painel das estações e dos comboios (#details-panel): o
+       vidro e as cores vêm da classe .lt-vidro (mapa.html). Só o fundo é que
+       escurece aos poucos: com opacidade no pai, o desfoque da folha só
+       aparecia no fim da animação. */
     .lt-search-overlay {
       position: fixed; inset: 0; z-index: 60;
-      background: rgba(0,0,0,.4);
-      opacity: 0; pointer-events: none;
-      transition: opacity .22s ease;
+      background: rgba(0,0,0,0); visibility: hidden; pointer-events: none;
+      transition: background .22s ease, visibility 0s linear .28s;
     }
-    .lt-search-overlay.lt-open { opacity: 1; pointer-events: auto; }
+    .lt-search-overlay.lt-open {
+      background: rgba(0,0,0,.4); visibility: visible; pointer-events: auto;
+      transition: background .22s ease, visibility 0s;
+    }
 
     .lt-search-sheet {
-      --sw-bg: #fff; --sw-ink: #09090b; --sw-soft: #3f3f46; --sw-mute: #71717a;
-      --sw-line: #e4e4e7; --sw-panel: #f4f4f5; --sw-accent: #2563eb;
       position: absolute; top: 0; left: 0; right: 0;
       display: flex; flex-direction: column;
       max-height: 88dvh; overflow: hidden;
-      background: var(--sw-bg); color: var(--sw-ink);
-      border-bottom: 2px solid var(--sw-ink);
+      border-bottom: 1px solid var(--lt-edge); border-radius: 0 0 20px 20px;
+      box-shadow: 0 12px 40px -14px rgba(0,0,0,.28);
       padding-top: env(safe-area-inset-top, 0px);
-      transform: translateY(-14px); opacity: 0;
-      transition: transform .28s cubic-bezier(.16,1,.3,1), opacity .22s ease;
+      transform: translateY(-105%);
+      transition: transform .28s cubic-bezier(.22,.61,.36,1);
     }
-    html.dark .lt-search-sheet {
-      --sw-bg: #09090b; --sw-ink: #fafafa; --sw-soft: #d4d4d8; --sw-mute: #a1a1aa;
-      --sw-line: rgba(255,255,255,.12); --sw-panel: #131316; --sw-accent: #3b82f6;
-    }
-    .lt-search-overlay.lt-open .lt-search-sheet { transform: translateY(0); opacity: 1; }
+    .lt-search-overlay.lt-open .lt-search-sheet { transform: translateY(0); }
 
     @media (min-width: 768px) {
       .lt-search-sheet {
-        left: 50%; right: auto; transform: translate(-50%, -14px);
+        left: 50%; right: auto; transform: translate(-50%, -14px); opacity: 0;
         width: 560px; max-width: calc(100vw - 2rem);
         margin-top: 6vh; max-height: 78dvh;
-        border: 1px solid var(--sw-ink); border-top-width: 2px;
+        border: 1px solid var(--lt-edge); border-radius: 18px;
+        box-shadow: 0 24px 60px -24px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.06);
+        transition: transform .28s cubic-bezier(.22,.61,.36,1), opacity .22s ease;
       }
-      .lt-search-overlay.lt-open .lt-search-sheet { transform: translate(-50%, 0); }
+      .lt-search-overlay.lt-open .lt-search-sheet { transform: translate(-50%, 0); opacity: 1; }
     }
 
     /* Aviso curto (limite de paragens guardadas, por ex.) */
@@ -215,58 +214,60 @@
       position: absolute; left: 50%; bottom: 14px; z-index: 2;
       transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
       max-width: calc(100% - 2rem); text-align: left;
-      padding: 10px 14px; background: var(--sw-ink); color: var(--sw-bg);
-      font-size: 14px; font-weight: 600; line-height: 1.35;
+      padding: 10px 14px; border-radius: 10px; background: var(--lt-ink); color: var(--lt-botao);
+      font-size: 14px; font-weight: 500; line-height: 1.35;
       transition: opacity .2s ease, transform .2s ease;
     }
     .lt-search-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
-    /* Cabeçalho: campo + fechar */
+    /* Cabeçalho: o campo da lupa das partidas e o X. */
     .lt-search-head {
-      display: flex; align-items: center; gap: 12px;
+      display: flex; align-items: center; gap: 4px;
       /* 8px + os 4px de topo dos filtros */
-      padding: 12px 20px 8px;
+      padding: 16px 12px 8px 20px;
     }
     .lt-search-field {
-      flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0;
-      height: 52px; border-bottom: 2px solid var(--sw-line);
-      transition: border-color .15s ease;
+      flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0;
+      height: 44px; padding-left: 14px; box-sizing: border-box;
+      border: 1px solid #333; border-radius: 2px;
     }
-    .lt-search-field.is-focus { border-bottom-color: var(--sw-ink); }
-    .lt-search-field > svg { width: 20px; height: 20px; color: var(--sw-mute); flex-shrink: 0; }
+    html.dark .lt-search-field { border-color: #ccc; }
+    .lt-search-field.is-focus { border-color: #3b82f6; box-shadow: inset 0 0 0 1px #3b82f6; }
+    .lt-search-field > svg { width: 16px; height: 16px; color: var(--lt-ink); flex-shrink: 0; }
     .lt-search-input {
       flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 0;
-      font-family: inherit; font-size: 20px; font-weight: 600; letter-spacing: -.02em;
-      color: var(--sw-ink);
+      font-family: inherit; font-size: 16px; font-weight: 500; letter-spacing: -.01em;
+      color: var(--lt-ink);
     }
-    .lt-search-input::placeholder { color: var(--sw-mute); font-weight: 500; }
-    /* O foco já se vê na régua por baixo do campo. */
+    .lt-search-input::placeholder { color: var(--lt-ink-3); font-weight: 400; opacity: 1; }
+    /* O foco já se vê no contorno do campo. */
     .lt-search-sheet .lt-search-input:focus-visible { outline: 0; }
     .lt-search-clear {
       display: none; align-items: center; justify-content: center;
-      width: 36px; height: 36px; border: 0; padding: 0; cursor: pointer;
-      background: transparent; color: var(--sw-ink); flex-shrink: 0;
+      height: 42px; border: 0; padding: 0 14px; cursor: pointer;
+      background: transparent; color: var(--lt-ink-3); flex-shrink: 0;
+      font-family: inherit; font-size: 13px;
     }
-    .lt-search-clear:hover { color: var(--sw-accent); }
+    .lt-search-clear:hover { color: var(--lt-ink); }
     .lt-search-clear.is-on { display: inline-flex; }
-    .lt-search-clear svg { width: 16px; height: 16px; }
     .lt-search-cancel {
-      border: 0; background: transparent; cursor: pointer; padding: 0 2px; min-height: 44px;
-      font-family: inherit; font-size: 16px; font-weight: 600; color: var(--sw-ink);
-      white-space: nowrap; transition: color .15s ease;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+      width: 44px; height: 44px; border: 0; padding: 0; background: transparent; cursor: pointer;
+      color: var(--lt-ink-3); transition: color .15s ease;
     }
-    .lt-search-cancel:hover { color: var(--sw-accent); }
-    .lt-search-sheet :focus-visible { outline: 2px solid var(--sw-accent); outline-offset: 2px; }
+    .lt-search-cancel:hover { color: var(--lt-ink); }
+    .lt-search-cancel svg { width: 20px; height: 20px; }
+    .lt-search-sheet :focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
 
-    /* Filtros por operador: uma régua de botões quadrados */
+    /* Filtros por operador: os botões de sentido das partidas */
     .lt-search-filters {
-      display: flex; align-items: center;
+      display: flex; align-items: center; gap: 8px;
       /* Não encolhe quando a sheet chega ao max-height: a encolher, esmagava
          os filtros e cortava-os. */
       flex: 0 0 auto;
       /* O overflow-y: hidden abaixo recorta no limite da caixa: os 4px de
          cima são a folga do anel de foco. */
-      padding: 4px 20px 14px;
+      padding: 4px 20px 16px;
       /* Com overflow-x: auto, deixar o eixo Y em visible fá-lo computar para
          auto — e qualquer filho mais alto do que a linha punha uma barra
          vertical. Fica hidden, agora com folga. */
@@ -278,25 +279,25 @@
     .lt-chip {
       display: inline-flex; align-items: center; justify-content: center;
       box-sizing: border-box; align-self: center;
-      gap: 6px; flex: 0 0 auto;
+      gap: 8px; flex: 0 0 auto;
       height: 40px; min-height: 40px; max-height: 40px;
-      padding: 0 12px; cursor: pointer;
-      border: 1px solid var(--sw-ink); border-radius: 0;
-      background: transparent; color: var(--sw-ink);
-      font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap;
+      padding: 0 14px; cursor: pointer;
+      border: 1px solid #333; border-radius: 2px;
+      background: transparent; color: var(--lt-ink-2);
+      font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap;
       transition: background .15s ease, color .15s ease;
     }
-    .lt-chip + .lt-chip { margin-left: -1px; }
+    html.dark .lt-chip { border-color: #ccc; }
     /* Nada dentro do filtro pode crescer nem encolher. */
     .lt-chip > * { flex-shrink: 0; }
-    .lt-chip:hover { color: var(--sw-accent); }
+    .lt-chip:hover { background: var(--lt-hover); }
     .lt-chip .lt-chip-logo { width: 16px; height: 16px; object-fit: contain; display: block; }
     .lt-chip .lt-chip-star { width: 14px; height: 14px; display: inline-flex; color: #eab308; }
     .lt-chip .lt-chip-star svg { width: 100%; height: 100%; display: block; }
     /* Anel de foco por dentro: um outline por fora era recortado pelo
        overflow da linha. */
-    .lt-chip:focus-visible { outline: 2px solid var(--sw-accent); outline-offset: -4px; }
-    .lt-chip.is-on { background: var(--sw-ink); color: var(--sw-bg); }
+    .lt-chip:focus-visible { outline: 2px solid #3b82f6; outline-offset: -4px; }
+    .lt-chip.is-on, html.dark .lt-chip.is-on { background: var(--lt-ink); border-color: var(--lt-ink); color: var(--lt-botao); }
 
     /* Resultados */
     .lt-search-results {
@@ -305,27 +306,29 @@
          punha uma barra horizontal no fundo da lista. */
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      border-top: 1px solid var(--sw-ink);
+      border-top: 1px solid var(--lt-line);
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     .lt-sr-hidden {
       display: block; width: 100%; margin: 0; padding: 14px 20px;
-      border: 0; border-top: 1px solid var(--sw-line); background: none;
-      font: inherit; font-size: 14px; line-height: 1.45; color: var(--sw-soft);
+      border: 0; border-top: 1px solid var(--lt-line); background: none;
+      font: inherit; font-size: 13px; line-height: 1.45; color: var(--lt-ink-2);
       text-align: left; cursor: pointer;
     }
-    .lt-sr-hidden b { color: var(--sw-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-    .lt-sr-hidden:hover b { color: var(--sw-accent); }
+    .lt-sr-hidden b { color: var(--lt-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+    .lt-sr-hidden:hover { background: var(--lt-hover); }
 
-    .lt-search-hint { margin: 0; padding: 14px 20px 4px; font-size: 14px; font-weight: 600; color: var(--sw-mute); }
+    .lt-search-hint { margin: 0; padding: 18px 20px 4px;
+      font-size: 9px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--lt-ink-3);
+    }
 
     /* A linha é um contentor (não um botão): tem DOIS alvos independentes,
        abrir e guardar. Um <button> dentro de outro é HTML inválido. */
     .lt-sr-row {
       display: flex; align-items: stretch; width: 100%; min-width: 0;
-      border-bottom: 1px solid var(--sw-line);
+      border-bottom: 1px solid var(--lt-line);
     }
-    .lt-sr-row.is-active { background: var(--sw-panel); }
+    .lt-sr-row.is-active, .lt-sr-row:hover { background: var(--lt-hover); }
 
     .lt-sr-hit {
       flex: 1; min-width: 0;
@@ -340,27 +343,27 @@
     .lt-sr-fav {
       flex-shrink: 0; width: 48px; padding: 0; border: 0; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
-      background: transparent; color: var(--sw-mute);
+      background: transparent; color: var(--lt-ink-3);
       transition: color .15s ease;
     }
     .lt-sr-fav svg {
       width: 18px; height: 18px; display: block;
       fill: none; stroke: currentColor; stroke-width: 1.7;
     }
-    .lt-sr-fav:hover { color: var(--sw-ink); }
+    .lt-sr-fav:hover { color: var(--lt-ink); }
     .lt-sr-fav.is-on { color: #eab308; }
     .lt-sr-fav.is-on svg { fill: currentColor; stroke: currentColor; }
 
-    /* Logótipo num círculo branco com régua fina, como a lista de
-       operadores do início. */
+    /* O círculo das ligações, no cabeçalho da estação e nas paragens. */
     .lt-sr-ic {
-      position: relative; flex-shrink: 0;
+      position: relative; flex-shrink: 0; box-sizing: border-box;
       width: 30px; height: 30px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
-      border: 1px solid var(--sw-line); color: #3f3f46; background: #fff;
+      border: 1px solid rgba(24,24,27,.6); color: #3f3f46; background: #fff;
     }
+    html.dark .lt-sr-ic { border-color: rgba(255,255,255,.4); }
     .lt-sr-ic svg { width: 16px; height: 16px; }
-    .lt-sr-logo { width: 20px; height: 20px; object-fit: contain; display: block; }
+    .lt-sr-logo { width: 18px; height: 18px; object-fit: contain; display: block; }
     .lt-sr-ic .lt-sr-glyph { display: none; }
     .lt-sr-ic.is-fallback .lt-sr-logo { display: none; }
     .lt-sr-ic.is-fallback .lt-sr-glyph { display: inline-flex; }
@@ -376,7 +379,7 @@
       position: absolute; right: -4px; top: -4px;
       width: 14px; height: 14px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
-      background: #FFDD00; color: #09090b; border: 2px solid var(--sw-bg);
+      background: #FFDD00; color: #09090b; border: 1px solid var(--lt-ring);
     }
     .lt-sr-star svg { width: 8px; height: 8px; }
 
@@ -386,19 +389,18 @@
     .lt-sr-main { flex: 1; min-width: 0; display: block; overflow: hidden; }
     .lt-sr-name {
       display: block; max-width: 100%;
-      font-size: 16px; font-weight: 600; letter-spacing: -.01em;
-      color: var(--sw-ink); line-height: 1.3; transition: color .15s;
+      font-size: 15px; font-weight: 500; letter-spacing: -.01em;
+      color: var(--lt-ink); line-height: 1.3;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .lt-sr-hit:hover .lt-sr-name { color: var(--sw-accent); }
     .lt-sr-sub {
       display: flex; align-items: center; gap: 8px; margin-top: 4px;
       flex-wrap: nowrap; overflow: hidden; min-width: 0; max-width: 100%;
     }
-    .lt-sr-tag { font-size: 14px; color: var(--sw-mute); flex-shrink: 0; }
+    .lt-sr-tag { font-size: 13px; color: var(--lt-ink-3); flex-shrink: 0; }
     .lt-sr-ctx {
       display: block; flex: 1 1 auto;
-      font-size: 14px; color: var(--sw-mute);
+      font-size: 13px; color: var(--lt-ink-3);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
     }
     .lt-sr-pills { display: inline-flex; gap: 4px; flex-shrink: 0; }
@@ -409,8 +411,8 @@
     }
 
     .lt-sr-empty { padding: 20px 20px 28px; }
-    .lt-sr-empty p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sw-soft); }
-    .lt-sr-empty p.small { font-size: 14px; color: var(--sw-mute); margin-top: 6px; }
+    .lt-sr-empty p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--lt-ink-2); }
+    .lt-sr-empty p.small { font-size: 13px; color: var(--lt-ink-3); margin-top: 6px; }
 
     @media (prefers-reduced-motion: reduce) {
       .lt-search-overlay, .lt-search-sheet, .lt-search-toast,
@@ -1163,7 +1165,7 @@
       .join("");
 
     sheet = document.createElement("div");
-    sheet.className = "lt-search-sheet";
+    sheet.className = "lt-search-sheet lt-vidro";
     sheet.innerHTML = `
       <div class="lt-search-head">
         <div class="lt-search-field" data-search-field>
@@ -1171,9 +1173,9 @@
           <input class="lt-search-input" type="text" inputmode="search"
             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
             placeholder="Estação ou paragem" aria-label="Pesquisar estação ou paragem" />
-          <button type="button" class="lt-search-clear" aria-label="Limpar">${SVG_X}</button>
+          <button type="button" class="lt-search-clear">Limpar</button>
         </div>
-        <button type="button" class="lt-search-cancel" data-search-cancel>Fechar</button>
+        <button type="button" class="lt-search-cancel" data-search-cancel aria-label="Fechar">${SVG_X}</button>
       </div>
       <div class="lt-search-filters">${chips}</div>
       <div class="lt-search-results" role="listbox"></div>`;
@@ -1279,16 +1281,10 @@
       `${res.saved ? "Remover" : "Guardar"} ${item.name}`,
     );
     favCache = favSets();
-    if (typeof window.sa_event === "function") {
-      try {
-        window.sa_event(
-          res.saved ? "map_search_fav_add" : "map_search_fav_remove",
-          {
-            op: item.op,
-          },
-        );
-      } catch (_) {}
-    }
+    window.LTEvento?.(res.saved ? "favorito_guardar" : "favorito_remover", {
+      operador: operadorDe(item),
+      origem: "pesquisa",
+    });
   }
 
   function toast(message) {
@@ -1387,19 +1383,21 @@
     });
   }
 
+  // As guardadas são paragens da Carris Metropolitana.
+  function operadorDe(item) {
+    return item.op === "guardadas" ? "cm" : item.op;
+  }
+
   function choose(item) {
     if (!item) return;
-    if (typeof window.sa_event === "function") {
-      try {
-        window.sa_event("map_search_select", { op: item.op });
-      } catch (_) {}
-    }
+    window.LTEvento?.("mapa_pesquisa_escolher", { operador: operadorDe(item) });
     if (inputEl) inputEl.blur();
     close();
     // Deixa o overlay começar a fechar antes de abrir a sheet (partilham z alto).
     setTimeout(() => {
       try {
-        item.run();
+        if (window.LTEvento) window.LTEvento.de("pesquisa", item.run);
+        else item.run();
       } catch (e) {
         console.warn("[MapaSearch] abrir resultado falhou:", e && e.message);
       }
@@ -1421,11 +1419,7 @@
     else syncChips();
     isOpen = true;
     if (btnEl) btnEl.setAttribute("aria-expanded", "true");
-    if (typeof window.sa_event === "function") {
-      try {
-        window.sa_event("map_search_open");
-      } catch (_) {}
-    }
+    window.LTEvento?.("mapa_pesquisa_abrir");
 
     // Garante MTS e Metro de Lisboa carregados antes do primeiro render
     // (guardadas/Fertagus/Carris já são sincronos).

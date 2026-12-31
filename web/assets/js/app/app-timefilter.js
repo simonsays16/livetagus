@@ -392,12 +392,11 @@
     if (!state.time) state.time = nowHM();
     refreshButtonLabel();
     closePanel();
-    if (typeof window.sa_event === "function")
-      window.sa_event("app_time_filter_apply");
+    window.LTEvento?.("trajeto_filtrar", { acao: "aplicar" });
     rerender();
   }
 
-  function reset(evento = "app_time_filter_reset") {
+  function reset(acao = "limpar") {
     state.active = false;
     state.mode = "dep";
     state.time = nowHM();
@@ -405,8 +404,7 @@
     clearHash();
     refreshButtonLabel();
     closePanel();
-    if (evento && typeof window.sa_event === "function")
-      window.sa_event(evento);
+    window.LTEvento?.("trajeto_filtrar", { acao });
     rerender();
   }
 
@@ -466,7 +464,7 @@
       state.dateStr = v;
     }
     if (coincideComAgora(state.mode, state.time, state.dateStr)) {
-      reset("app_time_filter_agora");
+      reset("agora");
       return;
     }
     apply();

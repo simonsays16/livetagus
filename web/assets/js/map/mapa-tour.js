@@ -93,11 +93,7 @@
     } catch (_) {}
     return e;
   }
-  const evento = (n) => {
-    try {
-      if (window.sa_event) window.sa_event(n);
-    } catch (_) {}
-  };
+  const evento = (nome, dados) => window.LTEvento?.(nome, dados);
 
   // ─── UTILITÁRIOS ─────────────────────────────────────────────────────
   const esc = (v) =>
@@ -738,7 +734,10 @@
       feito: () => aberto("MapaStation"),
       seguinte() {
         if (estacaoEscolhida && window.MapaStation) {
-          window.MapaStation.open(estacaoEscolhida);
+          const abrir = () => window.MapaStation.open(estacaoEscolhida);
+          // Foi o tour que a abriu: não conta como estação aberta.
+          if (window.LTEvento) window.LTEvento.de(null, abrir);
+          else abrir();
           abertosPeloTour = true;
         }
       },
@@ -1090,7 +1089,10 @@
         console.warn("[MapaTour]", p.id, e);
       }
     }
-    evento(`tour_${p.id}_${guardar ? "guardar" : "ignorar"}`);
+    evento("tour_escolha_responder", {
+      passo: p.id,
+      resposta: guardar ? "guardar" : "ignorar",
+    });
     mostrar(i + 1);
   }
 
@@ -1121,7 +1123,7 @@
     void bub.offsetWidth;
     bub.classList.add("ltt-entra");
     gravar({ passo: i });
-    evento("tour_passo_" + (i + 1));
+    evento("tour_passo_ver", { passo: p.id });
     const prim = bub.querySelector(".is-p");
     if (prim) prim.focus({ preventScroll: true });
     // O gesto feito pela pessoa avança sozinho.
@@ -1169,7 +1171,7 @@
     ativo = true;
     abertosPeloTour = false;
     montar();
-    evento(opts && opts.rever ? "tour_rever" : "tour_inicio");
+    evento("tour_iniciar", { revisao: !!(opts && opts.rever) });
     mostrar(0);
     ciclo();
   }
@@ -1178,7 +1180,7 @@
     if (!ativo) return;
     ativo = false;
     gravar({ feito: como === "fim" ? "fim" : "saltado", passo: i });
-    evento(como === "fim" ? "tour_fim" : "tour_saltar");
+    evento(como === "fim" ? "tour_concluir" : "tour_saltar");
     desmontar();
     // O que o tour abriu fecha; o que a pessoa abriu também (fica o mapa
     // limpo, como no início).
@@ -1219,11 +1221,11 @@
       if (b.getAttribute("data-c") === "sim") iniciar();
       else {
         gravar({ feito: "recusado" });
-        evento("tour_recusado");
+        evento("tour_recusar");
         fecharConvite();
       }
     });
-    evento("tour_convite");
+    evento("tour_convidar");
   }
 
   // Quem já usa o mapa (escolheu camadas ou tem favoritos) não recebe o
@@ -1318,7 +1320,7 @@
     const e = ler();
     if (e.dicas.includes(id)) return false;
     gravar({ dicas: e.dicas.concat(id) });
-    evento("dica_" + id);
+    evento("dica_ver", { dica: id });
     estilos();
     const [t, p] = TEXTOS[id];
     dicaEl = document.createElement("div");

@@ -330,7 +330,10 @@
     <!-- Main Container -->
     <main
       class="fixed inset-x-0 bottom-0 z-10 w-full max-w-md mx-auto flex flex-col overflow-hidden"
-      style="top: calc(var(--nav-h, 70px) + var(--av-h, 0px))"
+      style="
+        top: calc(var(--nav-h, 70px) + var(--av-h, 0px));
+        bottom: var(--vg-h, 0px);
+      "
       role="main"
     >
       <!-- Compact Header Area -->

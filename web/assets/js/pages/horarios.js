@@ -71,6 +71,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let tituloAntes = null;
   window.addEventListener("beforeprint", () => {
     const pdf = window.LTHorariosPDF;
+    window.LTEvento?.("horarios_imprimir");
     if (!pdf || tituloAntes !== null) return;
     tituloAntes = document.title;
     document.title = pdf.titulo();
@@ -354,12 +355,7 @@ function getPainel() {
     // Horário programado: não há comboio no mapa.
     mapUrl: () => null,
     shareUrl: () => window.location.href,
-    // As ligações aparecem como na app; aqui ainda não abrem nada.
-    ligacoes: {
-      unavailable: true,
-      load: () => DC.carregarLigacoes(),
-      list: (nome) => DC.ligacoesDaEstacao(nome),
-    },
+    ligacoes: DC.ligacoesPadrao(),
   });
   return painelDetalhes;
 }
@@ -401,6 +397,7 @@ function comboioParaPainel(trip) {
     isPerturbacao: false,
     isOffline: true,
     semMapa: true,
+    foraDeHoje: !deHoje,
   };
 }
 
@@ -409,7 +406,6 @@ function openDetails(trainId) {
   if (!trip) return;
   const painel = getPainel();
   if (!painel) return;
-  if (typeof window.sa_event === "function")
-    window.sa_event("horarios_open_details");
+  window.LTEvento?.("comboio_abrir", { origem: "toque" });
   painel.open(comboioParaPainel(trip));
 }

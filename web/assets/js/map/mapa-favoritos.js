@@ -15,7 +15,7 @@
  *   - estações favoritas do Metro, MTS e CP: ponto na cor do operador com
  *     borda preta, em cima do ponto da estação (ver acertar()), e o nome a
  *     partir do zoom 12,5;
- *   - estações favoritas da Fertagus: o círculo do logótipo fica amarelo
+ *   - estações favoritas da Fertagus: uma auréola amarela à volta
  *     (mapa-render.js pergunta nomesFertagus());
  * *
  * Estrela: botaoHtml(ref) dá o botão que os painéis põem por baixo do X
@@ -396,8 +396,11 @@
           res.message ||
             (res.saved ? "Guardada nos favoritos" : "Tirada dos favoritos"),
         );
-        if (window.sa_event)
-          window.sa_event(res.saved ? "favorito_guardado" : "favorito_tirado");
+        if (!res.message)
+          window.LTEvento?.(
+            res.saved ? "favorito_guardar" : "favorito_remover",
+            { operador: r.op, origem: "painel" },
+          );
       }
     },
     true,
@@ -508,7 +511,10 @@
             const f = e.features && e.features[0];
             if (!f) return;
             try {
-              abrir(JSON.parse(f.properties.k));
+              const r = JSON.parse(f.properties.k);
+              if (!window.LTEvento) return abrir(r);
+              window.LTEvento("favorito_abrir", { operador: r.op });
+              window.LTEvento.de("favorito", () => abrir(r));
             } catch (_) {}
           });
           map.on("mouseenter", id, () => {

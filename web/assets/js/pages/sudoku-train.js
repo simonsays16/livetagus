@@ -234,8 +234,7 @@ function escolher(st, dir) {
   pararAtualizacoesSoTimers();
   uiUpdateInterval = setInterval(updateLiveCountdown, 1000);
   apiFetchInterval = setInterval(fetchNextTrainAndSetupBanner, 30000);
-  if (typeof window.sa_event === "function")
-    window.sa_event("sudoku_comboio_escolhido");
+  window.LTEvento?.("sudoku_comboio_escolher");
 }
 function pararAtualizacoesSoTimers() {
   if (uiUpdateInterval) clearInterval(uiUpdateInterval);
@@ -367,7 +366,25 @@ function initSudokuTrainBanner() {
   // As definições do Sudoku reabrem a pergunta.
   window.sudokuPerguntarComboio = mostrarPergunta;
 
+  // Quem já vai num comboio (viagem.js) tem a barra dele em baixo: esta, que
+  // pergunta por que comboio se espera, só volta quando essa viagem acabar.
+  const vaiNumComboio = () => {
+    try {
+      return !!localStorage.getItem("lt_viagem");
+    } catch (_) {
+      return false;
+    }
+  };
+  let escondida = vaiNumComboio();
+  window.addEventListener("lt:viagem", () => {
+    const vai = vaiNumComboio();
+    if (vai === escondida) return;
+    escondida = vai;
+    if (vai) esconderBarra();
+    else mostrarPergunta();
+  });
+
   // O horário fica pronto antes de a pessoa escolher.
   carregarHorario();
-  mostrarPergunta();
+  if (!escondida) mostrarPergunta();
 }

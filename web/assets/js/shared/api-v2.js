@@ -11,11 +11,14 @@
  * já sabe usar. Os pedidos passam a ser à v2; a lógica de cada página não muda.
  *
  * FORMATO V2 (resumo)
- *   comboio  { id, e, ex?, n, st:[{ s, hp, he, d }] }
+ *   comboio  { id, e, ex?, n, st:[{ s, hp, he, d, l? }] }
  *   e        0 programado · 1 em circulação · 2 possível perturbação
  *            3 suprimido  · 4 realizado     · 9 sem informação
  *   n        nós já passados (o próximo é st[n])
  *   st       s = EstacaoID · hp = hora programada · he = estimada/real · d = atraso (s)
+ *            l = linha (plataforma) em que o comboio para
+ *   l        linhas dos comboios fora da lista: no stop { id: linha }; no feed
+ *            e no trip um texto, uma por estação de Setúbal a Roma-Areeiro
  *   x        { id: [e, atraso?] } comboios fora da lista com estado especial
  *   ab       { id: [EstacaoID, …] } estações saltadas
  *   sentido  "norte" = sentido Lisboa · "sul" = sentido Margem
@@ -23,9 +26,10 @@
 
 (function () {
   "use strict";
-  if (window.LTApi) return; // idempotente
+  if (window.LTApi) return;
 
   const BASE = "https://api.livetagus.pt";
+  //const BASE = "http://localhost:3001";
   // A mesma chave pública que a app já usava na v1 (está no JavaScript da app).
   const KEY = "KoKi30rVWuwkF9lqKL6j4mb0VMg3dIXWs6QDHZ3de0G8lC5qvu";
 
@@ -166,7 +170,18 @@
       HoraPrevista: n.he,
       EstacaoID: n.s,
       NomeEstacao: st ? st.apiName : String(n.s),
+      Linha: n.l ? String(n.l) : null,
     };
+  }
+
+  // ",,,,,1,2,…" (Setúbal → Roma-Areeiro) → { EstacaoID: linha }
+  function linhasPorEstacao(txt) {
+    const out = {};
+    if (typeof txt !== "string") return out;
+    txt.split(",").forEach((l, i) => {
+      if (l && STATIONS[i]) out[String(STATIONS[i].apiId)] = l;
+    });
+    return out;
   }
 
   // Estações saltadas (ids) → [{ key, nome, hora }] como na v1. A hora vem do
@@ -215,7 +230,7 @@
 
   /**
    * Feed v2 de um sentido → objeto com a forma do /fertagus da v1:
-   *   { "<id>": comboio, …, futureTrains, extratrains, abnormalRoutes }
+   *   { "<id>": comboio, …, futureTrains, extratrains, abnormalRoutes, linhas }
    * Como na v1: os extras vão em `extratrains`; os que já circulam vão também
    * no topo.
    */
@@ -242,6 +257,11 @@
     for (const [id, ids] of Object.entries(ab)) {
       abnormalRoutes[id] = { skipped: skippedV1(ids, id, o.findTrip) };
     }
+    // Linhas dos programados: { id: { EstacaoID: linha } }.
+    const linhas = {};
+    for (const [id, txt] of Object.entries((feed && feed.l) || {}))
+      linhas[id] = linhasPorEstacao(txt);
+    out.linhas = linhas;
     out.futureTrains = futureTrains;
     out.extratrains = extratrains;
     out.abnormalRoutes = abnormalRoutes;
@@ -265,7 +285,8 @@
 
   /**
    * Estação v2 → payload com a forma do /estacao/{id} da v1:
-   *   { estacao, lisboa:[…], margem:[…], futureTrains, abnormalRoutes, meta }
+   *   { estacao, lisboa:[…], margem:[…], futureTrains, abnormalRoutes, linhas,
+   *     meta }   (linhas: { id: linha nesta estação })
    * findTrip(id) devolve a viagem do horário base (origem, destino, ocupação,
    * carruagens).
    */
@@ -297,6 +318,7 @@
         HoraPrevista: d.he,
         EstacaoID: station ? station.apiId : stop.stop,
         NomeEstacao: station ? station.apiName : "",
+        Linha: d.l ? String(d.l) : null,
       };
       const t = {
         "id-comboio": String(d.id),
@@ -338,6 +360,7 @@
       margem,
       futureTrains,
       abnormalRoutes,
+      linhas: (stop && stop.l) || {},
       meta: { ipDown: false },
     };
   }
@@ -345,7 +368,7 @@
   /**
    * trip/:id v2 → comboio v1. Com percurso (ao vivo ou extra): comboio
    * completo. Sem percurso (programado): só estado; nós vazios.
-   * Devolve também `scheduled: true` neste segundo caso.
+   * Devolve também `scheduled: true` e `linhas` neste segundo caso.
    */
   function tripToV1(trip, opts) {
     const o = opts || {};
@@ -358,6 +381,7 @@
       Live: false,
       NodesPassagemComboio: [],
       SituacaoComboio: situacao(trip.e, trip.a || 0),
+      linhas: linhasPorEstacao(trip.l),
       scheduled: true,
     };
     if (DIR_V1[trip.dir]) out.direction = DIR_V1[trip.dir];

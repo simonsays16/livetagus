@@ -562,8 +562,8 @@ function diferenca(s) {
     ? `${s} s`
     : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
-function sa(nome) {
-  if (typeof window.sa_event === "function") window.sa_event(nome);
+function sa(nome, dados) {
+  window.LTEvento?.(nome, dados);
 }
 
 // Link de desafio: /sudoku#d=AAAA-MM-DD&t=segundos. Fragmento (#): não vai
@@ -818,7 +818,13 @@ const game = {
       desafio: null,
       concluido: false,
       aguarda: false,
+      contado: false, // o sudoku_jogar deste jogo já foi contado
     });
+  },
+  // Para as estatísticas: livre, diario ou desafio (diário aberto por link).
+  modoJogo() {
+    if (this.state.mode !== "diario") return "livre";
+    return this.state.desafio ? "desafio" : "diario";
   },
 
   fecharModais() {
@@ -957,7 +963,7 @@ const game = {
     this.mesCal = base.slice(0, 7);
     this.renderDiario();
     this.mostrar("daily-modal", true);
-    sa("sudoku_diario_aberto");
+    sa("sudoku_diario_abrir");
   },
   fecharDiario(semRetomar) {
     this.mostrar("daily-modal", false);
@@ -1045,7 +1051,7 @@ const game = {
   // ─── LINK DE DESAFIO ──────────────────────────────────────────────────
   abrirLink(link) {
     const dias = diasDisponiveis();
-    sa("sudoku_desafio_aberto");
+    sa("sudoku_desafio_abrir");
     if (!link.d || !dias.includes(link.d)) {
       // Expirado ou estragado: abre o de hoje e explica.
       const hojeFeito = !!this.resultado(dias[0]);
@@ -1109,7 +1115,7 @@ const game = {
     this.mostrar("challenge-modal", false);
     if (this.state.aguarda) {
       this.state.aguarda = false;
-      sa("sudoku_desafio_aceite");
+      sa("sudoku_desafio_aceitar");
     }
   },
 
@@ -1133,7 +1139,7 @@ const game = {
     const t = res ? res.t : s.timer;
     const url = `${location.origin}/sudoku#d=${s.date}&t=${t}`;
     const texto = `Fiz o desafio diário de Sudoku da LiveTagus (${dataCurta(s.date)}) em ${mmss(t)}. Consegues fazer melhor?`;
-    sa("sudoku_diario_partilhado");
+    sa("sudoku_diario_partilhar");
     if (navigator.share) {
       try {
         await navigator.share({ title: "Sudoku LiveTagus", text: texto, url });
@@ -1292,6 +1298,10 @@ const game = {
     }
 
     if (currentVal === num) return;
+    if (!this.state.contado) {
+      this.state.contado = true;
+      sa("sudoku_jogar", { modo: this.modoJogo() });
+    }
     const correctVal = this.state.solution[r][c];
 
     if (num !== correctVal) {
@@ -1592,6 +1602,7 @@ const game = {
     // Acabou: o tabuleiro fica só para ver e o jogo deixa de ser guardado.
     s.concluido = true;
     s.selected = null;
+    sa("sudoku_concluir", { modo: this.modoJogo() });
 
     if (s.mode === "diario") {
       const r = SD.get(SD.RESULTADOS) || {};
@@ -1601,7 +1612,6 @@ const game = {
         SD.set(SD.RESULTADOS, r);
       }
       SD.set(SD.DIA + s.date, null);
-      sa("sudoku_diario_concluido");
       this.atualizarPontoDiario();
       this.renderBoard();
     } else {

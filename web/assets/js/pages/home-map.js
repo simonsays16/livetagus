@@ -41,8 +41,8 @@
     estilos: { light: "/data/map/claro.json", dark: "/data/map/escuro.json" },
     mlJS: "/vendor/maplibre-gl@4.7.1.min.js",
     mlCSS: "/vendor/maplibre-gl@4.7.1.css",
-    pollMs: 10000,
-    glideMs: 1200,
+    pollMs: 5000,
+    glideMs: 5500, // um pouco mais do que pollMs: o comboio não pára entre pedidos
     // enquadramento da linha (se o GeoJSON não carregar)
     bounds: [
       [-9.18, 38.5],
@@ -255,12 +255,10 @@
     cancelAnimationFrame(entry.raf);
     const from = { ...entry.cur };
     const t0 = performance.now();
-    const ease = (t) => 1 - Math.pow(1 - t, 3);
     const tick = (now) => {
       const k = Math.min(1, (now - t0) / CFG.glideMs);
-      const e = ease(k);
-      const lng = from.lng + (target.lng - from.lng) * e;
-      const lat = from.lat + (target.lat - from.lat) * e;
+      const lng = from.lng + (target.lng - from.lng) * k;
+      const lat = from.lat + (target.lat - from.lat) * k;
       entry.marker.setLngLat([lng, lat]);
       entry.cur = { lng, lat };
       if (k < 1) entry.raf = requestAnimationFrame(tick);

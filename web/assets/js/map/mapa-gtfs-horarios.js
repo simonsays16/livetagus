@@ -31,6 +31,12 @@
  *   window.GtfsHorarios.open(station, { operator })  station de geojson (ML/MTS)
  *   window.GtfsHorarios.openStop(op, stopId)         directo por stop_id
  *   window.GtfsHorarios.close() | isOpen() | refresh()
+ *   opts.voltar / opts.aoFechar   aberto a partir de um comboio da Fertagus:
+ *       o painel aparece logo (a carregar) e "Voltar ao comboio" chama voltar().
+ *       Também fora do mapa (detalhes-comboio.js): sem o MapaStation não há
+ *       botões para abrir a estação da Fertagus.
+ *   Lupa "Destino": só as partidas que param no sítio escolhido, com a hora de
+ *       chegada. Usa o patterns/sequencias.json, que o bootup.js escreve.
  *   window.GtfsHorarios.audit(op, geojsonUrl)        verifica nomes vs bundle
  *   window.MtsHorarios / window.MlHorarios           aliases retrocompatíveis
  */
@@ -436,6 +442,16 @@
     });
   }
 
+  // Paragens e tempos de cada percurso, sem as viagens: { "<pattern_id>":
+  // { s: [stop_id], t: [[segundos desde a 1.ª]], v?: { trip_id: índice em t } } }
+  function loadSequencias(bundle) {
+    if (bundle.sequencias) return Promise.resolve(bundle.sequencias);
+    return getJSON(`${bundle.base}/patterns/sequencias.json`).then((x) => {
+      bundle.sequencias = x || {};
+      return bundle.sequencias;
+    });
+  }
+
   function loadPattern(bundle, patternId) {
     return loadPatternsIndex(bundle).then((idx) => {
       const meta = idx[patternId];
@@ -589,7 +605,15 @@
   // zero partidas de uma linha que afinal tem muitas.
   // fromSec: segundos do dia de Lisboa a partir dos quais interessa (ou null).
   // O ETA continua a ser contado a partir de AGORA; só o corte muda.
-  function collectUpcoming(bundle, entries, limit, allowRoutes, fromSec) {
+  // aceita(dep): filtro extra, também antes do limite (o destino da lupa).
+  function collectUpcoming(
+    bundle,
+    entries,
+    limit,
+    allowRoutes,
+    fromSec,
+    aceita,
+  ) {
     const now = lisbonNow();
     const corte =
       typeof fromSec === "number" && isFinite(fromSec)
@@ -635,6 +659,7 @@
       const k = `${d.stopId}|${d.trip_id}|${d.at}`;
       if (seen.has(k)) continue;
       seen.add(k);
+      if (aceita && !aceita(d)) continue;
       list.push(d);
       if (list.length >= limit) break;
     }
@@ -659,6 +684,67 @@
       eta: at - nowSec,
       serviceYmd,
     };
+  }
+
+  // Nenhum serviço chega a hoje: o ficheiro acabou. Não é o mesmo que não
+  // haver partidas, e dizê-lo assim enganava.
+  function foraDePrazo(bundle) {
+    if (bundle.foraDePrazo != null) return bundle.foraDePrazo;
+    const hoje = lisbonNow().ymd;
+    const svcs = Object.values(bundle.calendar || {});
+    bundle.foraDePrazo =
+      svcs.length > 0 &&
+      !svcs.some(
+        (s) =>
+          (s.end_date && s.end_date >= hoje) ||
+          (s.added_dates || []).some((d) => d >= hoje),
+      );
+    return bundle.foraDePrazo;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  DESTINO (a lupa)
+  // ═══════════════════════════════════════════════════════════════════
+
+  // As paragens que faltam a esta partida, com a hora. [] se não se souber.
+  function paragensSeguintes(bundle, dep) {
+    const p = (bundle.sequencias || {})[dep.pattern_id];
+    if (!p) return [];
+    const i = p.s.indexOf(dep.stopId);
+    const t = p.t[(p.v && p.v[dep.trip_id]) || 0];
+    if (i < 0 || !t) return [];
+    const out = [];
+    for (let k = i + 1; k < p.s.length; k++) {
+      const e = bundle.byId.get(p.s[k]);
+      if (e) out.push({ nome: e.stop_name, at: dep.at + (t[k] - t[i]) });
+    }
+    return out;
+  }
+
+  // Todos os sítios a que se chega daqui sem mudar, com a próxima partida.
+  function destinosDe(view) {
+    if (view.destinos) return view.destinos;
+    const m = new Map();
+    for (const dep of collectUpcoming(
+      view.bundle,
+      view.entries,
+      600,
+      null,
+      view.fromSec,
+    ))
+      for (const p of paragensSeguintes(view.bundle, dep)) {
+        const k = norm(p.nome);
+        if (!m.has(k)) m.set(k, { k, nome: p.nome, at: dep.at });
+      }
+    view.destinos = Array.from(m.values());
+    return view.destinos;
+  }
+
+  function chegadaAo(view, dep) {
+    const p = paragensSeguintes(view.bundle, dep).find(
+      (x) => norm(x.nome) === view.destino.k,
+    );
+    return p ? p.at : null;
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -764,6 +850,33 @@
       font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
       color:var(--lt-ink-3);cursor:pointer;}
     .ltg-linereset:hover{color:rgb(9 9 11);}
+    /* Lupa: do tamanho dos filtros de linha, com 40px para o dedo. */
+    .ltg-lupa{position:relative;display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:3px 8px;
+      border-radius:4px;border:1px solid var(--lt-line-strong);background:none;font:inherit;font-size:10px;
+      font-weight:800;letter-spacing:.08em;line-height:1.2;text-transform:uppercase;color:var(--lt-ink);cursor:pointer;}
+    .ltg-lupa::after{content:"";position:absolute;inset:-11px -6px;}
+    .ltg-lupa:hover{border-color:var(--lt-ink);}
+    .ltg-lupa.is-busy{opacity:.5;}
+    .ltg-campo{display:flex;align-items:center;gap:10px;height:44px;margin-top:12px;padding-left:12px;
+      border:1px solid var(--lt-ink);border-radius:4px;}
+    .ltg-campo:focus-within{border-color:#3b82f6;box-shadow:inset 0 0 0 1px #3b82f6;}
+    .ltg-campo>svg{flex:none;width:16px;height:16px;}
+    .ltg-campo input{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;outline:0;color:var(--lt-ink);
+      font:500 16px/1.2 "Inter",sans-serif;border-radius:0;box-shadow:none;}
+    .ltg-campo input::placeholder{color:var(--lt-ink-3);opacity:1;}
+    .ltg-campo b{flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .ltg-campo button{flex:none;width:44px;height:42px;display:inline-flex;align-items:center;justify-content:center;
+      padding:0;border:0;background:none;color:var(--lt-ink-3);cursor:pointer;}
+    .ltg-campo button:hover{color:var(--lt-ink);}
+    .ltg-dest{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:0 4px;
+      background:none;border:0;border-bottom:1px solid var(--lt-line);font:inherit;text-align:left;cursor:pointer;color:var(--lt-ink);}
+    .ltg-dest:hover{background:var(--lt-hover);}
+    .ltg-dest:focus-visible,.ltg-lupa:focus-visible,.ltg-campo button:focus-visible{outline:2px solid #3b82f6;outline-offset:-2px;}
+    .ltg-dest b{min-width:0;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .ltg-dest span{flex:none;font-size:12.5px;color:var(--lt-ink-3);font-variant-numeric:tabular-nums;}
+    .ltg-chega span{color:var(--lt-ink-3);font-weight:500;}
+    .ltg-chega{margin-top:2px;font-size:12.5px;font-weight:600;color:#1d4ed8;font-variant-numeric:tabular-nums;}
+    html.dark .ltg-chega{color:#60a5fa;}
     .ltg-ext{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;
       border-radius:999px;border:1px solid rgba(0,0,0,.18);text-decoration:none;
       font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
@@ -786,6 +899,8 @@
       padding:0;margin:0 0 10px;font:inherit;cursor:pointer;color:var(--lt-ink-3);
       font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
       transition:color .15s ease;}
+    .ltg-back{position:relative;}
+    .ltg-back::after{content:"";position:absolute;inset:-14px -14px -12px;}
     .ltg-back:hover{color:rgb(9 9 11);}
     html.dark .ltg-back:hover{color:#fff;}
     .ltg-back svg{width:13px;height:13px;}
@@ -858,6 +973,7 @@
   let panel, backdrop;
   let stack = []; // pilha de vistas; o topo é o que está no ecrã
   let tick = null;
+  let volta = null; // { voltar, aoFechar }: quem abriu foi um comboio
   let dragActive = false,
     dragStartY = 0,
     dragLastY = 0,
@@ -889,6 +1005,8 @@
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   const ICON_EXT =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ltg-ext-ic"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+  const ICON_LUPA =
+    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.4-4.4"/></svg>';
   const ICON_MOON =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-8 h-8 mx-auto text-zinc-300 dark:text-zinc-700"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
 
@@ -996,7 +1114,21 @@
   // Uma linha só → pill estática, como antes. Duas ou mais → filtros.
   function lineFilterHtml(view) {
     const lines = (view && view.lines) || [];
-    if (lines.length < 2) return "";
+    if (view.destino || view.procura != null)
+      return `<div class="ltg-campo" data-no-drag="1">${ICON_LUPA}${
+        view.destino
+          ? `<b>${escapeHtml(view.destino.nome)}</b>`
+          : `<input type="text" data-ltg-q placeholder="Para onde vais?" aria-label="Para onde vais?"
+               value="${escapeHtml(view.procura)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">`
+      }<button type="button" data-ltg-lupa-x="1" aria-label="${view.destino ? "Tirar o destino" : "Fechar a procura"}">${ICON_X_SMALL}</button></div>`;
+    const lupa =
+      view.state === "ready" && !foraDePrazo(view.bundle)
+        ? `<button type="button" class="ltg-lupa" data-ltg-lupa="1" aria-label="Procurar por destino">${ICON_LUPA}Destino</button>`
+        : "";
+    if (lines.length < 2)
+      return lupa
+        ? `<div class="ltg-lines" data-no-drag="1">${lupa}</div>`
+        : "";
     const active = view.activeLine;
     const chips = lines
       .map((l) => {
@@ -1019,7 +1151,7 @@
       : "";
     // data-no-drag: sem isto, tocar num filtro no telemóvel começava a arrastar
     // a sheet, porque o cabeçalho inteiro é área de arrasto.
-    return `<div class="ltg-lines" data-no-drag="1">${chips}${reset}</div>`;
+    return `<div class="ltg-lines" data-no-drag="1">${chips}${reset}${lupa}</div>`;
   }
 
   function headerHtml(bundle, opts) {
@@ -1099,15 +1231,52 @@
   }
 
   // ─── Lista de partidas ───────────────────────────────────────────────
+  // A lista enquanto se escolhe o destino.
+  function destListHtml(view) {
+    const q = norm(view.procura);
+    const todos = destinosDe(view);
+    if (!q && todos.length > 40)
+      return `<p class="text-sm text-zinc-500 px-1 py-4">Escreve o nome da estação.</p>`;
+    const achados = todos
+      .filter((d) => d.k.includes(q))
+      .sort((a, b) => (q ? a.k.indexOf(q) - b.k.indexOf(q) : 0))
+      .slice(0, 40);
+    if (!achados.length)
+      return messageHtml(
+        "Daqui não há ligação direta para esse sítio.",
+        "Só aparecem as estações a que se chega sem mudar.",
+      );
+    return achados
+      .map(
+        (
+          d,
+        ) => `<button type="button" class="ltg-dest" data-ltg-dest="${escapeHtml(d.k)}">
+          <b>${escapeHtml(d.nome)}</b><span>próximo às ${secToClock(d.at)}</span></button>`,
+      )
+      .join("");
+  }
+
   function depListHtml(bundle, view) {
+    if (view.procura != null && !view.destino) return destListHtml(view);
+    if (foraDePrazo(bundle))
+      return messageHtml(
+        "Horário por atualizar.",
+        "O horário publicado por este operador já acabou. Estamos à espera do novo.",
+      );
     const active = activeLineOf(view);
     const deps = collectUpcoming(
       bundle,
       view.entries,
       SHOW,
-      active ? new Set(active.routeIds) : null,
+      active && !view.destino ? new Set(active.routeIds) : null,
       view.fromSec,
+      view.destino ? (d) => chegadaAo(view, d) != null : null,
     );
+    if (!deps.length && view.destino)
+      return messageHtml(
+        `Sem mais partidas para ${view.destino.nome}.`,
+        "Fecha a procura para ver as outras.",
+      );
     if (!deps.length) {
       if (view.fromSec != null) {
         return messageHtml(
@@ -1139,7 +1308,11 @@
           ${pillHtml(bundle, d.route_id, d.route_short_name)}
           <div class="flex-1 min-w-0">
             <p class="text-sm font-medium text-zinc-900 dark:text-white truncate">${escapeHtml(d.trip_headsign || routeStyle(bundle, d.route_id).label)}</p>
-            <p class="text-[11px] uppercase tracking-[0.15em] text-zinc-400 dark:text-zinc-500 mt-0.5">${escapeHtml(meta)}</p>
+            ${
+              view.destino
+                ? `<p class="ltg-chega"><span>${secToClock(d.at)}</span> · ${norm(d.trip_headsign) === view.destino.k ? "chega às" : escapeHtml(view.destino.nome)} ${secToClock(chegadaAo(view, d))}</p>`
+                : `<p class="text-[11px] uppercase tracking-[0.15em] text-zinc-400 dark:text-zinc-500 mt-0.5">${escapeHtml(meta)}</p>`
+            }
           </div>
           <div class="text-right shrink-0 ltg-eta">
             <span class="${eta.isClock ? "text-lg" : "text-xl"} font-light text-zinc-900 dark:text-white">${eta.big}</span>${eta.small ? `<span class="text-[10px] text-zinc-400 ml-0.5">${eta.small}</span>` : ""}
@@ -1190,7 +1363,9 @@
           // Botão redondo com o logótipo da Fertagus nas paragens que fazem
           // ligação. A linha é um <div>: um <button> dentro de outro é HTML
           // inválido e o clique deixava de funcionar.
-          const fert = fertagusLinkFor(bundle.op, s.stop_id, s.stop_name);
+          const fert = window.MapaStation
+            ? fertagusLinkFor(bundle.op, s.stop_id, s.stop_name)
+            : null;
           // A hora de chegada a ESTA paragem viaja com o botão: a sheet da
           // Fertagus abre a mostrar só o que se apanha a partir dela.
           const chegada = s.at == null ? "" : ` data-ltg-fertagus-at="${s.at}"`;
@@ -1245,6 +1420,7 @@
       // de operador sem fechar e voltar a abrir.
       const paraFertagus =
         view.primary &&
+        window.MapaStation &&
         fertagusLinkFor(bundle.op, view.primary.stop_id, view.name);
       header = headerHtml(bundle, {
         swap: paraFertagus
@@ -1261,7 +1437,7 @@
         pills,
         filters:
           fromBarHtml(view) + lineFilterHtml(view) + realtimeHtml(bundle, view),
-        back: hasBack ? "Voltar" : null,
+        back: hasBack ? "Voltar" : volta ? "Voltar ao comboio" : null,
       });
       body =
         view.state === "loading"
@@ -1364,7 +1540,8 @@
   function fromSecDe(fromTime) {
     if (typeof fromTime !== "number" || !isFinite(fromTime)) return null;
     if (fromTime <= Date.now() + 60000) return null;
-    return Math.round(lisbonNow().sec + (fromTime - Date.now()) / 1000);
+    // Para cima: o relógio vem sem milésimos, e 18:39 dava 18:38:59.
+    return Math.ceil(lisbonNow().sec + (fromTime - Date.now()) / 1000);
   }
 
   function pushStopView(bundle, station, opts) {
@@ -1491,8 +1668,23 @@
       });
   }
 
+  // O comboio volta a ocupar o painel no mesmo instante: não desce nem sobe.
+  function voltarAoComboio() {
+    const fn = volta.voltar;
+    volta = null;
+    close();
+    fn();
+  }
+
+  // Um passo atrás dentro do painel (o Voltar do telemóvel). false = já não há.
+  function recuar() {
+    if (stack.length <= 1) return false;
+    back();
+    return true;
+  }
+
   function back() {
-    if (stack.length <= 1) return close();
+    if (stack.length <= 1) return volta ? voltarAoComboio() : close();
     stack.pop();
     // Também ao voltar: trocar de vista devolve sempre ao topo. A posição
     // guardada continua a servir os redesenhos no mesmo sítio — filtro de linha
@@ -1512,6 +1704,17 @@
 
     // Filtros de linha primeiro: estão dentro do cabeçalho, que também tem o
     // botão de fechar.
+    if (view0 && e.target.closest("[data-ltg-lupa]"))
+      return abrirProcura(view0);
+    if (view0 && e.target.closest("[data-ltg-lupa-x]")) {
+      view0.procura = null;
+      view0.destino = null;
+      view0.scrollTop = 0;
+      return render();
+    }
+    const destBtn = view0 && e.target.closest("[data-ltg-dest]");
+    if (destBtn) return escolherDestino(view0, destBtn.dataset.ltgDest);
+
     const lineBtn = e.target.closest("[data-ltg-line]");
     if (lineBtn && panel.contains(lineBtn) && view0) {
       const key = lineBtn.getAttribute("data-ltg-line");
@@ -1530,6 +1733,7 @@
     // Cruz do aviso "a partir de": volta a mostrar tudo.
     if (e.target.closest("[data-ltg-from-clear]") && view0) {
       view0.fromSec = null;
+      view0.destinos = null;
       rememberScroll();
       render();
       return;
@@ -1582,6 +1786,41 @@
     }
   }
 
+  function abrirProcura(view) {
+    const b = panel.querySelector("[data-ltg-lupa]");
+    if (!b || b.classList.contains("is-busy")) return;
+    b.classList.add("is-busy");
+    loadSequencias(view.bundle)
+      .then(() => {
+        if (top() !== view) return;
+        view.procura = "";
+        view.scrollTop = 0;
+        render();
+        const i = panel.querySelector("[data-ltg-q]");
+        if (i) i.focus({ preventScroll: true });
+      })
+      .catch(() => {
+        b.classList.remove("is-busy");
+        b.lastChild.textContent = "Sem ligação";
+      });
+  }
+
+  function escolherDestino(view, k) {
+    const d = destinosDe(view).find((x) => x.k === k);
+    if (!d) return;
+    view.destino = d;
+    view.procura = null;
+    view.scrollTop = 0;
+    render();
+  }
+
+  function onInput(e) {
+    const view = top();
+    if (!view || !e.target.matches("[data-ltg-q]")) return;
+    view.procura = e.target.value;
+    renderList(); // só a lista: o campo não perde o cursor
+  }
+
   // O nome vem do ligacoes_atualizado.json e pode não bater ao carácter com o
   // do MAPA.STATIONS ("Roma Areeiro" vs "Roma-Areeiro"), por isso compara-se
   // normalizado.
@@ -1609,11 +1848,26 @@
     }
     close();
     setTimeout(() => {
-      if (window.MapaStation) window.MapaStation.open(station, { fromTime });
+      if (!window.MapaStation) return;
+      const abrir = () => window.MapaStation.open(station, { fromTime });
+      if (!window.LTEvento) return abrir();
+      window.LTEvento("ligacao_abrir", { operador: "fertagus" });
+      window.LTEvento.de("ligacao", abrir);
     }, 140);
   }
 
   function onKey(e) {
+    const view = top();
+    if (e.target && e.target.matches && e.target.matches("[data-ltg-q]")) {
+      if (e.key === "Escape") {
+        view.procura = null;
+        render();
+      } else if (e.key === "Enter" && norm(view.procura)) {
+        const b = panel.querySelector("[data-ltg-dest]");
+        if (b) escolherDestino(view, b.dataset.ltgDest);
+      }
+      return;
+    }
     if (e.key === "Escape") close();
     else if (e.key === "Backspace" && stack.length > 1) {
       e.preventDefault();
@@ -1672,6 +1926,7 @@
   function attachHandlers() {
     if (!panel) return;
     panel.addEventListener("click", onPanelClick);
+    panel.addEventListener("input", onInput);
     panel.addEventListener("touchstart", onDown, { passive: true });
     panel.addEventListener("touchmove", onMove, { passive: true });
     panel.addEventListener("touchend", onUp, { passive: true });
@@ -1686,6 +1941,7 @@
   function detachHandlers() {
     if (!panel) return;
     panel.removeEventListener("click", onPanelClick);
+    panel.removeEventListener("input", onInput);
     panel.removeEventListener("touchstart", onDown);
     panel.removeEventListener("touchmove", onMove);
     panel.removeEventListener("touchend", onUp);
@@ -1737,12 +1993,79 @@
     if (window.MapaCM && window.MapaCM.isOpen()) window.MapaCM.close();
   }
 
+  // Vista de uma estação sem bundle: a carregar, ou com o erro.
+  function vistaSemBundle(op, name, state, opts) {
+    const cfg = OPERATORS[op];
+    return {
+      kind: "stop",
+      bundle: {
+        op,
+        agencyName: cfg.label,
+        logo: `${LOGO_DIR}/${LOGO_ALIASES[cfg.slug] || cfg.slug + ".png"}`,
+        routes: new Map(),
+        calendar: {},
+        feedDate: "",
+      },
+      name: name || "Estação",
+      entries: [],
+      lines: [],
+      routeIds: [],
+      fromSec: fromSecDe(opts && opts.fromTime),
+      state,
+      error: "Não foi possível carregar o horário deste operador.",
+      scrollTop: 0,
+    };
+  }
+
+  // Aberto a partir de um comboio: o painel já é destas partidas antes de o
+  // horário chegar, em vez de fechar e abrir outro.
+  function abrirDoComboio(op, station, opts) {
+    injectStyles();
+    ensureElements();
+    if (!panel || !backdrop || !OPERATORS[op]) return false;
+    if (stack.length) close();
+    closeOtherSheets();
+    volta = { voltar: opts.voltar, aoFechar: opts.aoFechar };
+    const espera = vistaSemBundle(op, station.name, "loading", opts);
+    stack = [espera];
+    attachHandlers();
+    showSheet();
+    render();
+    loadBundle(op)
+      .then((bundle) => {
+        if (top() !== espera) return; // entretanto fechou ou voltou
+        const e = station.stopId && bundle.byId.get(String(station.stopId));
+        if (e) station.name = e.stop_name;
+        return pushStopView(bundle, station, {
+          replace: true,
+          recenter: !!opts.recenter,
+          fromTime: opts.fromTime,
+        });
+      })
+      .catch(() => {
+        if (top() !== espera) return;
+        espera.state = "error";
+        render();
+      });
+    return true;
+  }
+
+  // Com "voltar", veio de um comboio ou de uma estação: é uma ligação.
+  function contarParagem(operador, opts) {
+    const origem =
+      window.LTEvento &&
+      window.LTEvento.origem(opts && opts.voltar ? "ligacao" : "mapa");
+    if (origem) window.LTEvento("operador_paragem_abrir", { operador, origem });
+  }
+
   function open(rawStation, opts) {
     const station = normalizeStation(rawStation, opts && opts.operator);
     if (!station || !station.op) {
       console.warn("[GtfsHorarios] operador não identificado", rawStation);
       return;
     }
+    contarParagem(station.op, opts);
+    if (opts && opts.voltar) return abrirDoComboio(station.op, station, opts);
     injectStyles();
     ensureElements();
     if (!panel || !backdrop) return;
@@ -1765,25 +2088,7 @@
       .catch(() => {
         // Bundle em falta: a sheet abre com a mensagem em vez de falhar em silêncio.
         if (fresh) {
-          stack = [
-            {
-              kind: "stop",
-              bundle: {
-                op: station.op,
-                agencyName: OPERATORS[station.op].label,
-                logo: `${LOGO_DIR}/${OPERATORS[station.op].slug}.png`,
-                routes: new Map(),
-                calendar: {},
-                feedDate: "",
-              },
-              name: station.name || "Estação",
-              entries: [],
-              routeIds: [],
-              state: "error",
-              error: "Não foi possível carregar o horário deste operador.",
-              scrollTop: 0,
-            },
-          ];
+          stack = [vistaSemBundle(station.op, station.name, "error")];
           attachHandlers();
           showSheet();
           render();
@@ -1792,6 +2097,13 @@
   }
 
   function openStop(op, stopId, opts) {
+    contarParagem(op, opts);
+    if (opts && opts.voltar)
+      return abrirDoComboio(
+        op,
+        { op, stopId: String(stopId), name: opts.name },
+        opts,
+      );
     injectStyles();
     ensureElements();
     if (!panel || !backdrop) return;
@@ -1823,6 +2135,8 @@
       tick = null;
     }
     const had = stack.length > 0;
+    const v = volta;
+    volta = null;
     stack = [];
     if (window.MapaSelecao) window.MapaSelecao.clear();
     panel.classList.add("translate-y-full");
@@ -1832,9 +2146,11 @@
     backdrop.classList.remove("opacity-100");
     detachHandlers();
     setTimeout(() => {
-      backdrop.classList.add("hidden");
+      // Se o painel já é de outro (o comboio a que se voltou), o fundo é dele.
+      if (panel.dataset.state === "closed") backdrop.classList.add("hidden");
       if (had && panel.dataset.state === "closed") panel.innerHTML = "";
     }, 320);
+    if (v && v.aoFechar) v.aoFechar();
   }
 
   function isOpen() {
@@ -1928,6 +2244,7 @@
     isOpen,
     operator,
     refresh,
+    recuar,
     audit,
     // Expostos para testes e para inspecção na consola.
     _internals: {
@@ -1953,6 +2270,9 @@
       loadBundle,
       loadBoard,
       loadPattern,
+      loadSequencias,
+      paragensSeguintes,
+      foraDePrazo,
       OPERATORS,
     },
   };

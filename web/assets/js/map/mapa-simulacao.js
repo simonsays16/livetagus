@@ -38,10 +38,10 @@
   // ─── AJUSTES ─────────────────────────────────────────────────────────
   // Números a fingir (não há comboios da Fertagus com 99…).
   const COMBOIOS = [
-    { id: "99001", de: "campolide", para: "coina", direction: "margem" },
-    { id: "99002", de: "coina", para: "campolide", direction: "lisboa" },
+    { id: "99001", de: "entrecampos", para: "coina", direction: "margem" },
+    { id: "99002", de: "coina", para: "entrecampos", direction: "lisboa" },
   ];
-  const KM_H = 250;
+  const KM_H = 50;
   const V = KM_H / 3.6; // m/s
   const PAUSA_FIM_S = 20; // parado no fim antes de recomeçar
   // Onde se cruzam: o meio da Ponte 25 de Abril (entre os pilares).

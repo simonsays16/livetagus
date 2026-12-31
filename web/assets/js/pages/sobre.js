@@ -49,15 +49,13 @@ document.addEventListener("DOMContentLoaded", () => {
   initSegmentos();
   escolherSistema();
 
-  // Estatísticas: o mesmo evento que as Definições usam para o link.
-  const sa = (nome) => {
-    if (typeof window.sa_event === "function") window.sa_event(nome);
-  };
   const v2 = document.querySelector("[data-sb-v2]");
-  if (v2) v2.addEventListener("click", () => sa("sobre_ver_v2"));
+  if (v2) v2.addEventListener("click", () => window.LTEvento?.("sobre_v2_abrir"));
   const stats = document.querySelector("[data-sb-stats]");
   if (stats)
-    stats.addEventListener("click", () => sa("sobre_ver_estatisticas"));
+    stats.addEventListener("click", () =>
+      window.LTEvento?.("estatisticas_abrir"),
+    );
 
   aplicarEndereco();
   window.addEventListener("hashchange", aplicarEndereco);

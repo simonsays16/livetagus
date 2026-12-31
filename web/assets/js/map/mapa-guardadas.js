@@ -321,7 +321,10 @@
     const f = e.features && e.features[0];
     if (!f) return;
     const stop = resolved.find((s) => s.id === String(f.properties.id));
-    if (stop) openStop(stop);
+    if (!stop) return;
+    if (!window.LTEvento) return openStop(stop);
+    window.LTEvento("favorito_abrir", { operador: "cm" });
+    window.LTEvento.de("favorito", () => openStop(stop));
   }
 
   function openStop(stop) {

@@ -65,12 +65,12 @@
       if (alvo.op === "cm") {
         const CM = window.MapaCM;
         if (CM && typeof CM.openEstacao === "function") {
-          CM.openEstacao(alvo.name, { fromTime: alvo.fromTime });
+          return CM.openEstacao(alvo.name, alvo);
         }
-        return;
+        return false;
       }
       const G = window.GtfsHorarios;
-      if (!G) return;
+      if (!G) return false;
       // recenter: o mapa aproxima-se da estação do outro operador, com o
       // desvio do painel. Sem isto o painel abria sobre um mapa que ainda
       // mostrava o comboio, e não se via onde era a ligação.
@@ -78,10 +78,14 @@
         fromTime: alvo.fromTime,
         name: alvo.name,
         recenter: true,
+        voltar: alvo.voltar,
+        aoFechar: alvo.aoFechar,
       };
-      if (alvo.stopId) G.openStop(alvo.op, alvo.stopId, opts);
-      else
-        G.open({ name: alvo.name }, Object.assign({ operator: alvo.op }, opts));
+      if (alvo.stopId) return G.openStop(alvo.op, alvo.stopId, opts);
+      return G.open(
+        { name: alvo.name },
+        Object.assign({ operator: alvo.op }, opts),
+      );
     },
   };
 
@@ -116,7 +120,11 @@
     follow: {
       isActive: (id) =>
         !!(R() && R().isFollowModeActive && R().isFollowModeActive(id)),
-      toggle: (train) => (R() ? R().toggleFollowMode(train) : false),
+      toggle: (train) => {
+        const ligou = R() ? R().toggleFollowMode(train) : false;
+        if (ligou) window.LTEvento?.("comboio_seguir", { vista: "2d" });
+        return ligou;
+      },
     },
 
     // Vista 3D do condutor (mapa-3d.js): um botão ao lado do seguir, só
@@ -124,8 +132,11 @@
     vista3d: {
       disponivel: () => !!window.Mapa3D,
       isActive: (id) => !!(window.Mapa3D && window.Mapa3D.ligadoEm(id)),
-      toggle: (train) =>
-        window.Mapa3D ? window.Mapa3D.alternar(train.id) : false,
+      toggle: (train) => {
+        const ligou = window.Mapa3D ? window.Mapa3D.alternar(train.id) : false;
+        if (ligou) window.LTEvento?.("comboio_seguir", { vista: "3d" });
+        return ligou;
+      },
     },
 
     routeFocus: {

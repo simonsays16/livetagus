@@ -13,6 +13,50 @@ window.sa_event =
     window.sa_event.q ? window.sa_event.q.push(a) : (window.sa_event.q = [a]);
   };
 
+// ─── EVENTOS DAS ESTATÍSTICAS (window.LTEvento) ────────────────────────
+// Todos os eventos do Simple Analytics passam por aqui. O nome é sempre
+// area_objeto_acao, e a lista completa está na política de privacidade
+// (privacidade.html): um evento novo ou mudado muda-se nos dois sítios.
+//   LTEvento("estacao_abrir", { origem: "mapa" })
+// Junta a cada evento a página e se é a app instalada. Os campos vazios não
+// seguem. Nunca levar aqui estações, horas, textos escritos nem posições.
+//   LTEvento.de(origem, fn)   → corre fn; o que ela abrir fica com essa origem
+//   LTEvento.origem(padrao)   → a origem em curso, ou o padrão. null: abriu-se
+//                               sozinho (voltar atrás, tour) e não conta
+window.LTEvento = (function () {
+  const PAGINAS = ["app", "mapa", "estacao", "horarios", "sudoku", "sobre"];
+  let emCurso;
+  function pagina() {
+    const p = window.location.pathname.split("/")[1].replace(/\.html$/, "");
+    if (!p || p === "index") return "inicio";
+    return PAGINAS.includes(p) ? p : "outra";
+  }
+  function evento(nome, dados) {
+    if (!nome || typeof window.sa_event !== "function") return;
+    const campos = {
+      pagina: pagina(),
+      instalada:
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true,
+    };
+    for (const k in dados || {}) if (dados[k] != null) campos[k] = dados[k];
+    try {
+      window.sa_event(nome, campos);
+    } catch (_) {}
+  }
+  evento.de = function (origem, fn) {
+    const antes = emCurso;
+    emCurso = origem;
+    try {
+      return fn();
+    } finally {
+      emCurso = antes;
+    }
+  };
+  evento.origem = (padrao) => (emCurso === undefined ? padrao : emCurso);
+  return evento;
+})();
+
 // ─── PREFERÊNCIAS (window.LTDef) ───────────────────────────────────────
 // As preferências vivem no localStorage, com as chaves de sempre. O LTDef dá-
 // -lhes um sítio único para ler e escrever, e avisa quem estiver à escuta:
@@ -120,8 +164,8 @@ function injectLeveStyles() {
   // cima do mapa); o cabeçalho também. As animações que nunca param saem.
   const css = `
 html.lt-leve *,html.lt-leve *::before,html.lt-leve *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html.lt-leve body #details-panel,html.lt-leve body .lt-near-sheet{--lt-glass:rgba(250,250,251,.97)}
-html.dark.lt-leve body #details-panel,html.dark.lt-leve body .lt-near-sheet{--lt-glass:rgba(20,20,24,.97)}
+html.lt-leve body #details-panel,html.lt-leve body .lt-vidro{--lt-glass:rgba(250,250,251,.97)}
+html.dark.lt-leve body #details-panel,html.dark.lt-leve body .lt-vidro{--lt-glass:rgba(20,20,24,.97)}
 html.lt-leve #global-nav header.border-b{background-color:rgba(255,255,255,.96)}
 html.dark.lt-leve #global-nav header.border-b{background-color:rgba(9,9,11,.96)}
 html.lt-leve :is(.animate-pulse,.dot-ping,.train-ring,.train-wifi .wifi-arc,.train-wifi .wifi-dot,.train-view-cars.pulse .train-cars-wrapper,.lt-alert-btn.lt-state-aviso,.lt-title-dot,.dep-dot.pulse,.dep-ctx-dot,.pg-live,.ltp-live-dot.pulse,.ltts-ring){animation:none!important}`;
@@ -676,7 +720,7 @@ function initHeaderShare() {
     partilhar(
       loc.origin + loc.pathname + (loc.search || ""),
       "Olha a nova aplicação web para ver a Fertagus em tempo real!",
-      "nav_share_button",
+      "menu",
     );
   });
 }
@@ -689,12 +733,12 @@ function initShareButton() {
     partilhar(
       "https://livetagus.pt",
       "Olha a nova aplicação web para ver a fertagus em tempo real! Gratuita e sem anúncios!",
-      "native_share_button",
+      "rodape",
     ),
   );
 }
 
-async function partilhar(SHARE_URL, SHARE_TEXT, evento) {
+async function partilhar(SHARE_URL, SHARE_TEXT, origem) {
   let pill = document.getElementById("share-pill-notification");
   if (!pill) {
     pill = document.createElement("div");
@@ -740,7 +784,7 @@ async function partilhar(SHARE_URL, SHARE_TEXT, evento) {
   }
 
   {
-    sa_event(evento);
+    window.LTEvento("pagina_partilhar", { origem });
     const shareData = { title: "LiveTagus", text: SHARE_TEXT, url: SHARE_URL };
     if (
       navigator.share &&
@@ -876,7 +920,7 @@ function initMenuInteractions() {
       desenharEstacoes();
       nivel("estacoes");
       if (voltar) setTimeout(() => voltar.focus({ preventScroll: true }), 60);
-      if (typeof sa_event === "function") sa_event("menu_estacoes");
+      window.LTEvento("menu_estacoes_abrir");
     });
   }
   if (voltar) {
@@ -908,7 +952,7 @@ function initMenuInteractions() {
     }
     if (voltarDef)
       setTimeout(() => voltarDef.focus({ preventScroll: true }), 60);
-    if (typeof sa_event === "function") sa_event("definicoes_abertas");
+    window.LTEvento("definicoes_abrir");
     if (!window.LTDefinicoes)
       host.innerHTML = '<p class="ltm-def-msg">A carregar…</p>';
     carregarDefinicoes()
@@ -951,6 +995,32 @@ function separadorDaPagina() {
   if (p === "app") return "trajetos";
   return "geral";
 }
+
+// "Seguir Viagem" (viagem.js): só é pedido se houver uma viagem guardada,
+// ou quando se toca no botão do painel de um comboio.
+let ltViagemPromessa = null;
+window.LTCarregarViagem = function () {
+  if (window.LTViagem) return Promise.resolve(window.LTViagem);
+  if (!ltViagemPromessa) {
+    ltViagemPromessa = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "/assets/js/shared/viagem.js";
+      s.async = true;
+      s.onload = () => (window.LTViagem ? resolve(window.LTViagem) : reject());
+      s.onerror = () => {
+        ltViagemPromessa = null; // deixa tentar outra vez
+        s.remove();
+        reject();
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return ltViagemPromessa;
+};
+try {
+  if (localStorage.getItem("lt_viagem"))
+    window.LTCarregarViagem().catch(() => {});
+} catch (_) {}
 
 // O /definicoes.js só é pedido na primeira vez que se abrem as Definições.
 let ltDefPromessa = null;
@@ -1324,19 +1394,17 @@ async function checkApiStatus() {
     aInstalar = false;
     marcar(true);
     atualizar();
-    if (typeof window.sa_event === "function") window.sa_event("pwa_installed");
+    window.LTEvento("app_instalar_concluir");
   });
 
   async function install() {
     if (state === "ios") {
-      if (typeof window.sa_event === "function")
-        window.sa_event("pwa_install_ios_clicked");
+      window.LTEvento("app_instalar_tocar", { sistema: "ios" });
       abrirModalIOS();
       return "ios";
     }
     if (!prompt) return "indisponivel";
-    if (typeof window.sa_event === "function")
-      window.sa_event("pwa_install_clicked");
+    window.LTEvento("app_instalar_tocar", { sistema: "outro" });
     const p = prompt;
     prompt = null; // o prompt só se pode usar uma vez
     let outcome = "dismissed";
@@ -1346,8 +1414,7 @@ async function checkApiStatus() {
       outcome = (r && r.outcome) || "dismissed";
     } catch (_) {}
     if (outcome === "accepted") {
-      if (typeof window.sa_event === "function")
-        window.sa_event("pwa_install_accepted");
+      window.LTEvento("app_instalar_aceitar");
       aInstalar = true;
       // Rede de segurança: se o "appinstalled" não chegar, dá-se como
       // instalada ao fim de 30 s (era a regra antiga da página inicial).

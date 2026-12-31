@@ -670,6 +670,24 @@
           transform: translateX(0);
         }
       }
+
+      /* Com a barra "Seguir Viagem" em baixo (viagem.js), num ecrã baixo:
+         o tabuleiro mede-se pela altura para os números ficarem à vista. */
+      @media (max-height: 760px) and (max-width: 639.98px) {
+        html.lt-vg-on body > header {
+          padding-top: 4px;
+          padding-bottom: 2px;
+        }
+        html.lt-vg-on .sudoku-container {
+          max-width: max(256px, calc(100dvh - var(--vg-h) - 268px));
+        }
+        html.lt-vg-on .sudoku-container + div {
+          margin-top: 6px;
+        }
+        html.lt-vg-on .sudoku-container + div > button > span {
+          display: none;
+        }
+      }
     </style>
   </head>
 

@@ -25,6 +25,17 @@
  *    tira as camadas e volta à câmara de antes: a do seguir, se ainda se
  *    segue, e a inclinação e o zoom máximos de antes;
  *  - enquanto está ligada, uma nota discreta lembra que gasta mais bateria.
+ *
+ * Bateria (ver RITMO E QUALIDADE):
+ *  - 30 imagens por segundo com um só relógio (o deslize dos comboios do
+ *    mapa-render anda com este), 60 só a entrar e a olhar à volta, e 4 com
+ *    tudo parado;
+ *  - desenha-se a 1,5× e sem vidro desfocado por cima do mapa;
+ *  - prédios opacos (com transparência, o MapLibre desenha-os duas vezes), a
+ *    ponte só quando pode aparecer, e as camadas que ao nível da via não se
+ *    veem ficam desligadas;
+ *  - se o telemóvel não aguentar, ou em poupança (Modo leve, poupança de
+ *    dados, bateria a 20 %), baixa-se a resolução e a distância.
  * Os cartões 2D do percurso (.rsc-pill) ficam escondidos durante a vista,
  * para não aparecerem a dobrar; os outros comboios aparecem como o ícone
  * do mapa 2D, de pé; as estações e paragens dos outros operadores só
@@ -75,7 +86,29 @@
   // saltar quando a posição salta ou o modelo chega a meio.
   const SUAVE_ALTURA_S = 0.6;
   const TRANSICAO_MS = 1400;
-  const SUAVE_RUMO = 0.12; // 0–1 por frame: quanto o rumo segue a via
+  const SUAVE_RUMO_S = 0.13; // segundos: quanto o rumo demora a seguir a via
+
+  // ─── RITMO E QUALIDADE ───────────────────────────────────────────────
+  const FPS = 30;
+  const FPS_GESTO = 60;
+  const GESTO_MS = 300; // depois do último movimento do dedo
+  const PARADO_MS = 250; // de quanto em quanto se olha, com tudo parado
+  const PARADO_AO_FIM = 30; // frames seguidos sem nada a mudar
+  // px: píxeis por píxel de CSS · chao: ver CHAO_FALSO_M (menos = mais perto).
+  // A poupança começa no POUPANCA; só se desce, nunca se volta a subir: um
+  // telemóvel quente que recupera voltava logo a aquecer.
+  const NIVEIS = [
+    { px: 1.5, chao: CHAO_FALSO_M },
+    { px: 1.25, chao: CHAO_FALSO_M },
+    { px: 1.25, chao: 12 },
+    { px: 1, chao: 12 },
+  ];
+  const POUPANCA = 2;
+  const BATERIA_BAIXA = 0.2;
+  // Desce um nível se 1 em cada 4 frames demorar mais do que isto (o normal
+  // são 33 ms), em AMOSTRA frames seguidos.
+  const LENTO_MS = 45;
+  const AMOSTRA = 90;
   // Olhar à volta com o dedo (ou o rato): para os lados sem limite, para
   // cima e para baixo entre PITCH_MIN e PITCH. Dois toques repõem.
   const PITCH_MIN = 40;
@@ -135,6 +168,7 @@
   const COMBOIO_M = 16;
   const COMBOIO_BASE_M = 4;
   const COMBOIO_ATE_M = 25000;
+  const OUTROS_PERTO_M = 3000; // mais longe, a andar, não se nota
   const COMBOIO_PERTO_M = 60; // desvanece ao passar mesmo ao lado
   const COMBOIO_TEX = 128;
   const COMBOIO_FRENTE = "/assets/img/front_fertagus.webp";
@@ -151,7 +185,7 @@
     "cm-stops",
   ];
   const PARAGENS_ATE_M = 600;
-  const PARAGENS_PASSO_M = 80;
+  const PARAGENS_PASSO_M = 150;
 
   // Edifícios que faltam no OpenStreetMap (Margem Sul), tirados do Overture
   // Maps pelo scripts/overture-edificios.py: o índice que ele grava (release
@@ -174,6 +208,12 @@
     "fertagus-carriages-casing",
     "fertagus-carriages-fill",
   ];
+  // Do mapa base, o que ao nível da via não se vê ou está por baixo dos
+  // prédios 3D; e as estrelas das paragens guardadas. Cada camada é desenhada
+  // uma vez por tile (~28), a cada frame.
+  const BASE_SEM_USO =
+    /^(building|tunnel-.*|boundary-country|road-label-minor|aeroway-taxiway)$/;
+  const FONTES_SEM_USO = ["lt-saved", "lt-favs"];
 
   // ─── ESTADO ──────────────────────────────────────────────────────────
   let map = null;
@@ -282,6 +322,94 @@
 
   // Quanto se pode olhar para cima, em graus acima do PITCH: o centro da
   // perspetiva no fundo do ecrã (ver LENTE_MAX).
+  // ─── QUALIDADE ───────────────────────────────────────────────────────
+  let nivel = 0; // o que este telemóvel aguenta (fica até sair da página)
+  let poupanca = false;
+  let bateria = null;
+  let bateriaPedida = false;
+  let chao = CHAO_FALSO_M;
+  let pxAntes = null;
+  let tempos = [];
+  let medirDesde = 0;
+
+  function aplicarQualidade() {
+    if (!map || !seguido) return;
+    const q = NIVEIS[Math.max(nivel, poupanca ? POUPANCA : 0)];
+    if (pxAntes === null) pxAntes = map.getPixelRatio();
+    tempos = [];
+    medirDesde = performance.now() + 4000; // os tiles e o canvas a assentar
+    chao = q.chao;
+    const px = Math.min(q.px, pxAntes);
+    if (Math.abs(map.getPixelRatio() - px) > 0.01) map.setPixelRatio(px);
+    // O chao entra nas matrizes (o plano de fundo): refazem-se já.
+    if (typeof map.transform._calcMatrices === "function")
+      map.transform._calcMatrices();
+    map.triggerRepaint();
+  }
+
+  // Modo leve, poupança de dados, ou pouca bateria sem estar a carregar (só o
+  // Chrome a diz; no iPhone contam as outras duas).
+  function verPoupanca() {
+    if (!bateriaPedida && navigator.getBattery) {
+      bateriaPedida = true;
+      navigator
+        .getBattery()
+        .then((b) => (bateria = b))
+        .catch(() => {});
+    }
+    const p = poupar();
+    if (p === poupanca) return false;
+    poupanca = p;
+    return true;
+  }
+
+  function medirRitmo(ms) {
+    if (nivel >= NIVEIS.length - 1 || performance.now() < medirDesde) return;
+    if (ms > 500) return; // esteve em segundo plano
+    tempos.push(ms);
+    if (tempos.length < AMOSTRA) return;
+    tempos.sort((a, b) => a - b);
+    const p75 = tempos[Math.floor(AMOSTRA * 0.75)];
+    tempos = [];
+    if (p75 <= LENTO_MS) return;
+    nivel = Math.max(nivel, poupanca ? POUPANCA : 0) + 1;
+    nivel = Math.min(nivel, NIVEIS.length - 1);
+    aplicarQualidade();
+  }
+
+  // ─── RELÓGIO ─────────────────────────────────────────────────────────
+  let espera = 0; // setTimeout até perto do próximo frame
+  let ultimoT = 0;
+  let gestoAte = 0;
+  let quietos = 0;
+
+  // Dorme quase até lá e só depois pede o frame: num ecrã de 120 Hz, pedi-los
+  // todos para deitar fora 3 em cada 4 não deixava o processador descansar.
+  function agendar(ms) {
+    if (raf || espera) return;
+    if (ms <= 20) raf = requestAnimationFrame(frame);
+    else
+      espera = setTimeout(() => {
+        espera = 0;
+        raf = requestAnimationFrame(frame);
+      }, ms - 12);
+  }
+  function pararRelogio() {
+    if (raf) cancelAnimationFrame(raf);
+    if (espera) clearTimeout(espera);
+    raf = 0;
+    espera = 0;
+  }
+  // Mexeu-se: já, e a 60 por um bocado.
+  function acordar() {
+    gestoAte = performance.now() + GESTO_MS;
+    quietos = 0;
+    if (!seguido || raf) return;
+    if (espera) clearTimeout(espera);
+    espera = 0;
+    raf = requestAnimationFrame(frame);
+  }
+
   function subidaMax() {
     return (fovAtual / 2) * LENTE_MAX;
   }
@@ -305,7 +433,7 @@
     // enquanto durar a vista (o que ele escreve é ignorado).
     Object.defineProperty(t, "minElevationForCurrentTile", {
       configurable: true,
-      get: () => -CHAO_FALSO_M,
+      get: () => -chao,
       set: () => {},
     });
     // O MapLibre conta o horizonte a partir do meio do ecrã, sem a lente
@@ -370,6 +498,7 @@
     olharRumo = gesto.rumo - (x - gesto.x) * gesto.k;
     olharPitch = gesto.pitch + (y - gesto.y) * gesto.k;
     limitarOlhar();
+    acordar();
   }
 
   function limitarOlhar() {
@@ -380,12 +509,14 @@
     fovAtual = Math.min(FOV, Math.max(FOV_MIN, f));
     limitarOlhar();
     if (gesto) gesto.k = grausPorPx();
+    acordar();
   }
 
   function reporOlhar() {
     olharRumo = 0;
     olharPitch = PITCH;
     fovAtual = FOV;
+    acordar();
   }
 
   function distToques(e) {
@@ -483,9 +614,39 @@
     return m && seguido ? m.get(seguido) : null;
   }
 
-  function frame() {
+  // Os outros comboios à vista andaram desde a última vez? Com a câmara
+  // parada, são eles que obrigam a redesenhar.
+  function outrosMexeram() {
+    const R = window.MapaRender;
+    const marcas = R && R.getMarkers ? R.getMarkers() : null;
+    if (!marcas || !olho) return false;
+    let sim = false;
+    for (const [id, info] of comboios) {
+      const e = marcas.get(id);
+      const ll = e && e.marker && e.marker.getLngLat();
+      if (!ll || distM(olho, ll) > OUTROS_PERTO_M) continue;
+      if (!info.em || distM(info.em, ll) > 0.3) {
+        info.em = { lng: ll.lng, lat: ll.lat };
+        sim = true;
+      }
+    }
+    return sim;
+  }
+
+  function frame(t) {
     raf = 0;
     if (!seguido) return;
+    const rapido = !poupanca && (t < gestoAte || t - inicio < TRANSICAO_MS);
+    const passo = 1000 / (rapido ? FPS_GESTO : FPS);
+    const desde = t - ultimoT;
+    // Ainda não é altura (a folga é para o ecrã não cair no frame seguinte).
+    if (desde < passo - 5) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    ultimoT = t;
+    if (!rapido && !quietos) medirRitmo(desde);
+    let mexeu = false;
     // Deixou de seguir. Se foi por expandir o painel do comboio (o
     // detalhes-comboio desliga o seguir ao expandir), a vista fica; ao voltar
     // a mini, o seguir volta a ligar-se. Pelo botão ou ao fechar: sai já,
@@ -507,6 +668,8 @@
     } else {
       mantido = false;
     }
+    // Primeiro os comboios andam, depois a câmara: no mesmo frame.
+    if (R && R.passo3d) R.passo3d(t);
     const entry = entradaSeguida();
     if (entry && entry.marker) {
       let ll = null;
@@ -532,17 +695,18 @@
               : via.rumo;
           alvoRumo = r;
         }
-        rumo =
-          rumo === null
-            ? alvoRumo
-            : rumo + difAngulo(rumo, alvoRumo) * SUAVE_RUMO;
-
         // Via (ponte e acessos): altura e meio do tabuleiro, suavizados no
         // tempo. A câmara vai no meio do tabuleiro.
         const agora = performance.now();
         const alvo = via ? [via.h, via.dx, via.dy] : [0, 0, 0];
         const dt = Math.min(0.5, (agora - (tAltura || agora)) / 1000);
         tAltura = agora;
+        // Pelo tempo e não por frame: a curva é a mesma a 30 ou a 120.
+        rumo =
+          rumo === null
+            ? alvoRumo
+            : rumo +
+              difAngulo(rumo, alvoRumo) * (1 - Math.exp(-dt / SUAVE_RUMO_S));
         if (alturaSuave === null) {
           alturaSuave = alvo[0];
           desvioSuave = [alvo[1], alvo[2]];
@@ -561,9 +725,9 @@
         const tr = map.transform;
         if (Math.abs(tr.fov - fovAtual) > 1e-6) tr.fov = fovAtual;
         let cam = camaraCondutor(ll, rumo);
-        const t = Math.min(1, (agora - inicio) / TRANSICAO_MS);
-        if (t < 1 && partida) {
-          const k = suavizar(t);
+        const parte = Math.min(1, (agora - inicio) / TRANSICAO_MS);
+        if (parte < 1 && partida) {
+          const k = suavizar(parte);
           cam = {
             elev: cam.elev * k,
             center: {
@@ -602,6 +766,7 @@
           !pad.bottom &&
           !pad.left &&
           !pad.right;
+        mexeu = !igual;
         if (!igual) {
           const mudouElev = Math.abs(elevCentro - cam.elev) >= 0.005;
           elevCentro = cam.elev;
@@ -616,10 +781,40 @@
             tr._calcMatrices();
             map.triggerRepaint();
           }
+        } else if (outrosMexeram()) {
+          mexeu = true;
+          map.triggerRepaint();
         }
       }
     }
-    raf = requestAnimationFrame(frame);
+    quietos = mexeu ? 0 : quietos + 1;
+    agendar(quietos > PARADO_AO_FIM ? PARADO_MS : passo);
+  }
+
+  // ─── CAMADAS SEM USO ─────────────────────────────────────────────────
+  const escondidas = new Set();
+  function camadas() {
+    // O getStyle() copiava o estilo inteiro, com os dados das fontes.
+    return map
+      .getLayersOrder()
+      .map((id) => map.getLayer(id))
+      .filter(Boolean);
+  }
+  function esconderSemUso() {
+    for (const l of camadas()) {
+      const semUso =
+        FONTES_SEM_USO.includes(l.source) ||
+        (l.source === FONTE_BASE && BASE_SEM_USO.test(l.id));
+      if (!semUso || map.getLayoutProperty(l.id, "visibility") === "none")
+        continue;
+      escondidas.add(l.id);
+      map.setLayoutProperty(l.id, "visibility", "none");
+    }
+  }
+  function mostrarSemUso() {
+    for (const id of escondidas)
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+    escondidas.clear();
   }
 
   // ─── EDIFÍCIOS 3D ────────────────────────────────────────────────────
@@ -682,7 +877,7 @@
                 ["get", "render_min_height"],
                 0,
               ],
-              "fill-extrusion-opacity": 0.92,
+              "fill-extrusion-opacity": 1,
               "fill-extrusion-vertical-gradient": true,
             },
           },
@@ -702,6 +897,7 @@
           map.getLayoutProperty(id, "visibility") !== "none"
         )
           map.setLayoutProperty(id, "visibility", "none");
+      esconderSemUso();
       filtrarParagens(true);
       // Os painéis por cima de tudo.
       if (ponte && !map.getLayer(ID_PONTE))
@@ -745,6 +941,7 @@
       if (map.getSource(ID_EDIFICIOS_EXTRA))
         map.removeSource(ID_EDIFICIOS_EXTRA);
       repoeParagens();
+      mostrarSemUso();
       for (const id of CAMADAS_ESCONDIDAS)
         if (map.getLayer(id))
           map.setLayoutProperty(id, "visibility", "visible");
@@ -798,7 +995,7 @@
           paint: {
             "fill-extrusion-color": corEdificios(),
             "fill-extrusion-height": ["coalesce", ["get", "render_height"], 7],
-            "fill-extrusion-opacity": 0.92,
+            "fill-extrusion-opacity": 1,
             "fill-extrusion-vertical-gradient": true,
           },
         },
@@ -827,8 +1024,7 @@
       ["distance", { type: "Point", coordinates: [olho.lng, olho.lat] }],
       PARAGENS_ATE_M,
     ];
-    const layers = (map.getStyle() && map.getStyle().layers) || [];
-    for (const l of layers) {
+    for (const l of camadas()) {
       if (!FONTES_PARAGENS.includes(l.source)) continue;
       try {
         const atual = map.getFilter(l.id) || null;
@@ -924,6 +1120,7 @@
     const servidas = nos.filter((n) => !n.NaoPassa);
     const ultimo = servidas[servidas.length - 1];
     const vistos = new Set();
+    let mudou = false;
     const tema = escuro() ? "e" : "c";
     let proximaFeita = false;
 
@@ -970,6 +1167,7 @@
         }
         desenharPainel(p.canvas, info, alto);
         p.sujo = true;
+        mudou = true;
       }
     });
 
@@ -978,8 +1176,9 @@
       if (vistos.has(k)) continue;
       if (p.tex) texturasALargar.push(p.tex);
       paineis.delete(k);
+      mudou = true;
     }
-    if (map) map.triggerRepaint();
+    if (map && mudou) map.triggerRepaint();
   }
 
   // ─── PAINÉIS: DESENHO (Swiss) ────────────────────────────────────────
@@ -1435,8 +1634,10 @@
   function atualizarComboios() {
     const R = window.MapaRender;
     const marcas = R && R.getMarkers ? R.getMarkers() : null;
+    const antes = new Map(comboios);
     comboios.clear();
     if (!marcas) return;
+    let mudou = false;
     for (const [id, e] of marcas) {
       if (String(id) === String(seguido) || !e || !e.el) continue;
       const anel = e.el.querySelector(".train-ring");
@@ -1445,8 +1646,11 @@
         const c = getComputedStyle(anel).borderTopColor;
         if (c) cor = c;
       }
-      comboios.set(id, { cor });
+      const a = antes.get(id);
+      if ((a && a.cor) !== cor) mudou = true;
+      comboios.set(id, { cor, em: a && a.em });
     }
+    if (mudou || comboios.size !== antes.size) map.triggerRepaint();
   }
 
   // Textura do ícone, uma por cor de anel (e tema). A frente do comboio é a
@@ -1585,8 +1789,17 @@
     }));
     const xs = via.map((p) => p.x);
     const ys = via.map((p) => p.y);
+    // Os limites do modelo (metros a partir da origem), para saber se aparece.
+    const lim = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (const { pos } of partes)
+      for (let i = 0; i < pos.length; i++) {
+        const k = i % 3;
+        if (pos[i] < lim[k]) lim[k] = pos[i];
+        if (pos[i] > lim[k + 3]) lim[k + 3] = pos[i];
+      }
     return {
       partes,
+      lim,
       origem: lt.origem,
       via,
       caixa: via.length
@@ -1603,7 +1816,7 @@
   }
 
   // Poupança de dados do telemóvel (Save-Data): a ponte simples.
-  function poupar() {
+  function poupaDados() {
     try {
       const c = navigator.connection;
       return !!(c && c.saveData);
@@ -1611,7 +1824,16 @@
       return false;
     }
   }
+  function poupar() {
+    return (
+      document.documentElement.classList.contains("lt-leve") ||
+      (!!bateria && !bateria.charging && bateria.level <= BATERIA_BAIXA) ||
+      poupaDados()
+    );
+  }
 
+  // A simples só se descarrega mais depressa: tem mais triângulos do que a
+  // detalhada, por isso não serve para poupar bateria.
   function carregarPonte() {
     if (pontePedido) return pontePedido;
     const pedir = (qual) =>
@@ -1625,7 +1847,7 @@
           ponte.qual = qual;
           if (seguido) garantirCamadas();
         });
-    const primeira = poupar() ? "simples" : "detalhe";
+    const primeira = poupaDados() ? "simples" : "detalhe";
     pontePedido = pedir(primeira)
       .catch((e) => {
         if (primeira === "simples") throw e;
@@ -1674,6 +1896,35 @@
       }
     }
     return r;
+  }
+
+  // A ponte pode aparecer? Não, se estiver para lá do que o MapLibre desenha
+  // (~100× a altura da câmara) ou toda fora do ecrã (os 8 cantos dos limites
+  // do mesmo lado de fora). São 12 500 triângulos a menos fora do Tejo.
+  function ponteAVista(M) {
+    const L = ponte.lim;
+    if (olho) {
+      const x = (olho.lng - ponte.origem[0]) * ponte.mLng;
+      const y = (olho.lat - ponte.origem[1]) * ponte.mLat;
+      const dx = Math.max(L[0] - x, 0, x - L[3]);
+      const dy = Math.max(L[1] - y, 0, y - L[4]);
+      if (Math.hypot(dx, dy) > 120 * (OLHO_M + (alturaSuave || 0) + chao))
+        return false;
+    }
+    const fora = [0, 0, 0, 0];
+    for (let i = 0; i < 8; i++) {
+      const x = L[i & 1 ? 3 : 0];
+      const y = L[i & 2 ? 4 : 1];
+      const z = L[i & 4 ? 5 : 2];
+      const w = M[3] * x + M[7] * y + M[11] * z + M[15];
+      const cx = M[0] * x + M[4] * y + M[8] * z + M[12];
+      const cy = M[1] * x + M[5] * y + M[9] * z + M[13];
+      if (cx < -w) fora[0]++;
+      if (cx > w) fora[1]++;
+      if (cy < -w) fora[2]++;
+      if (cy > w) fora[3]++;
+    }
+    return !fora.includes(8);
   }
 
   function camadaPonte() {
@@ -1734,12 +1985,10 @@
         uSol = g.getUniformLocation(prog, "u_sol");
         // Os índices são uint32: em WebGL1 precisa da extensão (em WebGL2
         // é de base).
-        if (
-          !(
-            typeof WebGL2RenderingContext !== "undefined" &&
-            g instanceof WebGL2RenderingContext
-          )
-        )
+        if (!(
+          typeof WebGL2RenderingContext !== "undefined" &&
+          g instanceof WebGL2RenderingContext
+        ))
           g.getExtension("OES_element_index_uint");
         bufs = ponte.partes.map((p) => {
           const b = {
@@ -1788,6 +2037,7 @@
           M[8 + i] = P[8 + i] * s;
           M[12 + i] = P[i] * dx + P[4 + i] * dy + ti;
         }
+        if (!ponteAVista(M)) return;
         g.useProgram(prog);
         g.uniformMatrix4fv(uM, false, M);
         g.uniform3fv(uSol, SOL);
@@ -1824,6 +2074,9 @@
     mantido = false;
     alturaSuave = null;
     tAltura = 0;
+    verPoupanca();
+    // Antes de guardar a partida: mudar a resolução pára a câmara onde vai.
+    aplicarQualidade();
     partida = {
       center: map.getCenter(),
       zoom: map.getZoom(),
@@ -1835,6 +2088,8 @@
       ),
     };
     inicio = performance.now();
+    voltas = 0;
+    quietos = 0;
     document.documentElement.classList.add(CLASSE_HTML);
     medirMini();
 
@@ -1847,6 +2102,8 @@
     alargarVista();
     reporOlhar();
     ligarOlhar();
+    const R = window.MapaRender;
+    if (R && R.usarRelogio3d) R.usarRelogio3d(true);
 
     // O seguir do mapa-render continua a chamar jumpTo a cada frame: a
     // câmara agora é nossa, esses ficam sem efeito até sairmos.
@@ -1884,13 +2141,12 @@
         })
         .catch(() => {});
     }
-    if (!raf) raf = requestAnimationFrame(frame);
+    agendar(0);
   }
 
   function sair() {
     seguido = null;
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
+    pararRelogio();
     if (jumpOriginal) {
       map.jumpTo = jumpOriginal;
       jumpOriginal = null;
@@ -1900,6 +2156,10 @@
     mostrarNota(false);
     tirarCamadas();
     reporVista();
+    // Antes de a câmara do seguir voltar: isto pára as animações do mapa.
+    if (pxAntes !== null && Math.abs(map.getPixelRatio() - pxAntes) > 0.01)
+      map.setPixelRatio(pxAntes);
+    pxAntes = null;
     desligarOlhar();
     olho = null;
     comboios.clear();
@@ -1909,6 +2169,7 @@
     // Ainda a seguir (desligou-se só o 3D): volta a câmara do seguir.
     // Sem seguir, o mapa-render já está a enquadrar o percurso, a plano.
     const R = window.MapaRender;
+    if (R && R.usarRelogio3d) R.usarRelogio3d(false);
     if (R && R.retomarSeguir) R.retomarSeguir();
 
     // Os limites de antes, sem cortar essas animações: espera que acabem.
@@ -1955,13 +2216,13 @@
       nota = null;
       return;
     }
-    if (nota) return;
+    if (nota) nota.remove();
     nota = document.createElement("div");
     nota.className = "lt3d-nota";
     nota.setAttribute("role", "note");
     nota.innerHTML =
       '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 11v2"/></svg>' +
-      "<span>A vista 3D gasta mais bateria</span>";
+      `<span>${poupanca ? "3D em poupança de bateria" : "A vista 3D gasta mais bateria"}</span>`;
     document.body.appendChild(nota);
   }
 
@@ -1989,8 +2250,9 @@
     return null;
   }
 
+  let voltas = 0;
   function vigiar() {
-    if (!map) return;
+    if (!map || document.hidden) return;
     // Só entra se o utilizador a pediu para este comboio (botão 3D) e ele
     // continua a ser seguido (ex.: ao recolher o painel, ver "mantido").
     const id = idSeguido();
@@ -2001,9 +2263,16 @@
     // Sem seguir ativo a saída é decidida no frame (ver "mantido").
     if (seguido) {
       atualizarPaineis();
-      atualizarComboios();
       filtrarParagens(false);
-      medirMini();
+      // Estes leem estilos e medidas da página: de 2 em 2 segundos chega.
+      if (!(voltas++ % 4)) {
+        atualizarComboios();
+        medirMini();
+        if (verPoupanca()) {
+          aplicarQualidade();
+          mostrarNota(true);
+        }
+      }
     }
   }
 
@@ -2067,7 +2336,13 @@
   const css = document.createElement("style");
   css.textContent = `
     html.${CLASSE_HTML} .maplibregl-marker:has(> .rsc-pill) { display: none !important; }
-    html.${CLASSE_HTML} .train-marker { visibility: hidden !important; }
+    html.${CLASSE_HTML} .train-marker { display: none !important; }
+    /* O vidro desfocado por cima do mapa era refeito a cada imagem. */
+    html.${CLASSE_HTML} body *, html.${CLASSE_HTML} body *::before, html.${CLASSE_HTML} body *::after {
+      -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    }
+    html.${CLASSE_HTML} body #details-panel { --lt-glass: rgba(250,250,251,.97); }
+    html.dark.${CLASSE_HTML} body #details-panel { --lt-glass: rgba(20,20,24,.97); }
     .lt3d-nota {
       position: fixed; z-index: 20; left: 12px;
       top: calc(env(safe-area-inset-top, 0px) + 74px);
@@ -2105,6 +2380,8 @@
     ativo: () => !!seguido,
     ligadoEm: (id) => !!seguido && String(seguido) === String(id),
     alternar,
+    // Para ver na consola: nível, poupança e resolução em uso.
+    qualidade: () => ({ nivel, poupanca, px: map && map.getPixelRatio() }),
     sair: () => {
       pedido = null;
       if (seguido) sair();

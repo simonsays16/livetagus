@@ -233,73 +233,80 @@
         .lt-eye-btn:active { transform: scale(.94); }
         .lt-eye-btn svg { width: 1.05rem; height: 1.05rem; }
 
-        /* Swiss, como as Definições: fundo liso, cantos retos, régua de 2 px
-           no topo e em cada grupo, interruptores quadrados (azul = ligado),
-           texto em 14/16/20 em caixa normal. Sem vidro nem sombras. */
+        /* O desenho do painel das estações e dos comboios (#details-panel):
+           o vidro e as cores vêm da classe .lt-vidro (mapa.html). As --sw-*
+           são os nomes que as secções de outros módulos usam. */
         .lt-eye-menu {
-          --sw-bg: #fff; --sw-ink: #09090b; --sw-mute: #71717a;
-          --sw-line: #e4e4e7; --sw-accent: #2563eb;
+          --sw-bg: var(--lt-botao); --sw-ink: var(--lt-ink); --sw-soft: var(--lt-ink-2);
+          --sw-mute: var(--lt-ink-3); --sw-line: var(--lt-line); --sw-accent: #3b82f6;
           /* À esquerda da pilha de botões (42 px + 8 px), para não os tapar. */
-          position: fixed; right: calc(.75rem + 50px); z-index: 16; width: 20rem;
-          box-sizing: border-box; background: var(--sw-bg); color: var(--sw-ink);
-          border: 1px solid var(--sw-ink); border-top-width: 2px;
-          padding: 4px 16px 16px;
+          position: fixed; right: calc(.75rem + 50px); z-index: 16; width: 22rem;
+          box-sizing: border-box; border: 1px solid var(--lt-edge); border-radius: 18px;
+          box-shadow: 0 24px 60px -24px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.06);
+          padding: 0 24px 24px;
           /* Com as secções de outros módulos pode passar do ecrã. */
           max-height: calc(100dvh - 10rem); overflow-y: auto; overscroll-behavior: contain;
         }
-        html.dark .lt-eye-menu {
-          --sw-bg: #09090b; --sw-ink: #fafafa; --sw-mute: #a1a1aa;
-          --sw-line: rgba(255,255,255,.12); --sw-accent: #3b82f6;
-        }
-        .lt-eye-menu :focus-visible { outline: 2px solid var(--sw-accent); outline-offset: 2px; }
+        .lt-eye-menu :focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
         /* Sem o top do MapaPerto.layout(), o menu cai por baixo do botão. */
         .lt-eye-menu:not([style*="top"]) { top: calc(env(safe-area-inset-top, 0px) + 8.25rem); }
         .lt-eye-menu.lt-hidden { display: none; }
-        .lt-eye-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-right: -12px; }
-        .lt-eye-title { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.02em; color: var(--sw-ink); }
+        /* Cabeçalho da estação: nome grande e leve, X no canto. */
+        .lt-eye-head { position: relative; padding: 20px 44px 0 0; }
+        .lt-eye-title {
+          margin: 0; font-size: 30px; font-weight: 300; letter-spacing: -.05em;
+          line-height: 1.05; color: var(--lt-ink);
+        }
         .lt-eye-x {
-          display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+          position: absolute; right: -8px; top: 16px;
+          display: inline-flex; align-items: center; justify-content: center;
           width: 44px; height: 44px; border: 0; padding: 0; background: none; cursor: pointer;
-          color: var(--sw-ink);
+          color: var(--lt-ink-3); transition: color .15s;
         }
-        .lt-eye-x:hover { color: var(--sw-accent); }
+        .lt-eye-x:hover { color: var(--lt-ink); }
         .lt-eye-x svg { width: 20px; height: 20px; }
-        .lt-eye-intro { margin: 0 0 4px; font-size: 14px; line-height: 1.45; color: var(--sw-mute); }
-        .lt-eye-grupo {
-          margin: 16px 0 0; padding-top: 8px; border-top: 2px solid var(--sw-ink);
-          font-size: 16px; font-weight: 650; letter-spacing: -.01em; color: var(--sw-ink);
+        .lt-eye-intro {
+          margin: 10px -24px 0; padding: 0 24px 20px; border-bottom: 1px solid var(--lt-line);
+          font-size: 13px; line-height: 1.5; color: var(--lt-ink-3);
         }
+        /* O título de grupo das partidas. */
+        .lt-eye-grupo {
+          display: flex; align-items: center; gap: 12px; margin: 24px 0 4px;
+          font-size: 9px; font-weight: 800; letter-spacing: .3em; line-height: 1.5;
+          text-transform: uppercase; color: var(--lt-ink-3);
+        }
+        .lt-eye-grupo::after { content: ""; flex: 1; height: 1px; background: var(--lt-line); }
         .lt-eye-row {
-          display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
-          padding: 8px 0; border: 0; border-bottom: 1px solid var(--sw-line);
+          display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px;
+          padding: 8px 0; border: 0; border-bottom: 1px solid var(--lt-line);
           background: transparent; cursor: pointer; color: inherit; font: inherit; text-align: left;
         }
         .lt-eye-row.is-fixa { cursor: default; }
+        /* O círculo das ligações, no cabeçalho da estação e nas paragens. */
         .lt-eye-logo {
-          width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; background: #fff;
-          border: 1px solid var(--sw-line); display: inline-flex; align-items: center; justify-content: center;
+          width: 30px; height: 30px; flex-shrink: 0; box-sizing: border-box; border-radius: 50%; background: #fff;
+          border: 1px solid rgba(24,24,27,.6); display: inline-flex; align-items: center; justify-content: center;
         }
+        html.dark .lt-eye-logo { border-color: rgba(255,255,255,.4); }
         .lt-eye-logo img { width: 18px; height: 18px; object-fit: contain; display: block; }
         .lt-eye-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
         .lt-eye-label {
-          flex: 1; min-width: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em;
-          line-height: 1.3; color: var(--sw-ink); transition: color .15s;
+          flex: 1; min-width: 0; font-size: 15px; font-weight: 500; letter-spacing: -.01em;
+          line-height: 1.3; color: var(--lt-ink);
         }
-        .lt-eye-row:not(.is-fixa):hover .lt-eye-label { color: var(--sw-accent); }
-        .lt-eye-fixo { flex-shrink: 0; font-size: 14px; font-weight: 600; color: var(--sw-mute); }
-        /* Interruptor quadrado, o mesmo das Definições. */
+        .lt-eye-fixo { flex-shrink: 0; font-size: 13px; color: var(--lt-ink-3); }
         .lt-eye-sw {
-          position: relative; flex-shrink: 0; width: 46px; height: 26px; box-sizing: border-box;
-          border: 1.5px solid var(--sw-ink); background: transparent;
+          position: relative; flex-shrink: 0; width: 44px; height: 26px; box-sizing: border-box;
+          border: 1px solid var(--lt-ink-3); border-radius: 999px; background: transparent;
           transition: background .2s ease, border-color .2s ease;
         }
         .lt-eye-sw::after {
-          content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px;
-          background: var(--sw-ink); transition: transform .2s ease, background .2s ease;
+          content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%;
+          background: var(--lt-ink-3); transition: transform .2s ease, background .2s ease;
         }
-        .lt-eye-row.lt-on .lt-eye-sw { background: var(--sw-accent); border-color: var(--sw-accent); }
-        .lt-eye-row.lt-on .lt-eye-sw::after { transform: translateX(20px); background: #fff; }
-        .lt-eye-foot { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--sw-mute); }
+        .lt-eye-row.lt-on .lt-eye-sw { background: #2563eb; border-color: #2563eb; }
+        .lt-eye-row.lt-on .lt-eye-sw::after { transform: translateX(18px); background: #fff; }
+        .lt-eye-foot { margin: 12px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--lt-ink-3); }
         .lt-eye-grab, .lt-eye-bd { display: none; }
 
         /* Telemóvel: bottom sheet, com fundo escuro por trás, pega para
@@ -315,8 +322,9 @@
           .lt-eye-menu, .lt-eye-menu:not([style*="top"]) {
             top: auto !important; left: 0; right: 0; bottom: 0; width: auto; z-index: 36;
             max-height: min(85dvh, 680px);
-            border: 0; border-top: 2px solid var(--sw-ink);
-            padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+            border: 0; border-top: 1px solid var(--lt-edge); border-radius: 20px 20px 0 0;
+            box-shadow: var(--lt-shadow);
+            padding: 0 24px calc(env(safe-area-inset-bottom, 0px) + 16px);
             transform: translateY(0); visibility: visible;
             transition: transform .36s cubic-bezier(.22,.61,.36,1);
           }
@@ -325,8 +333,9 @@
             transition: transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s;
           }
           .lt-eye-menu.lt-drag { transition: none; }
-          .lt-eye-grab { display: block; width: 32px; height: 3px; background: var(--sw-line); margin: 9px auto 4px; }
-          .lt-eye-head { touch-action: none; }
+          .lt-eye-grab { display: block; width: 38px; height: 4px; border-radius: 999px; background: var(--lt-line-strong); margin: 9px auto; }
+          .lt-eye-head { touch-action: none; padding-top: 12px; }
+          .lt-eye-x { top: 8px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .lt-eye-menu, .lt-eye-menu.lt-hidden, .lt-eye-bd, .lt-eye-sw, .lt-eye-sw::after { transition: none; }
@@ -366,7 +375,7 @@
       btn.innerHTML = `<i data-lucide="eye"></i>`;
 
       menuEl = document.createElement("div");
-      menuEl.className = "lt-eye-menu lt-hidden";
+      menuEl.className = "lt-eye-menu lt-vidro lt-hidden";
       menuEl.id = "mapview-menu";
       menuEl.innerHTML = menuHtml();
       pendurarSecoes();
@@ -413,7 +422,12 @@
         const row = e.target.closest("[data-view-group]");
         if (row) {
           e.stopPropagation();
-          toggle(row.getAttribute("data-view-group"));
+          const g = row.getAttribute("data-view-group");
+          toggle(g);
+          window.LTEvento?.("mapa_camada_mudar", {
+            camada: g,
+            ligada: visible.has(g),
+          });
           return;
         }
         if (e.target.closest("[data-eye-fechar]")) {

@@ -84,6 +84,7 @@
   }
 
   async function share() {
+    window.LTEvento?.("pagina_partilhar", { origem: "mapa" });
     const cfg = (MAPA && MAPA.SHARE) || {};
     const url = currentUrl();
     const payload = {

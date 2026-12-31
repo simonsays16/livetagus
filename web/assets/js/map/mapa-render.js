@@ -322,6 +322,10 @@
     const map = mainMap;
     const L = window.MapaLinha;
     if (!map || futuroId == null || !L || !L.pronta()) return;
+    // Na vista do condutor o princípio do trajeto fica para trás da câmara: não
+    // é preciso refazê-lo a cada segundo.
+    if (relogio3d && Date.now() - ultimoFuturo < 10000) return;
+    ultimoFuturo = Date.now();
     const entry = markers.get(futuroId);
     const train = (entry && entry.train) || futuroComboio;
     if (!train) return;
@@ -370,10 +374,12 @@
     }
   }
 
+  let ultimoFuturo = 0;
   function mostrarTrajeto(train) {
     if (!train || !mainMap) return;
     futuroId = train.id;
     futuroComboio = train;
+    ultimoFuturo = 0;
     desenharTrajetoFuturo();
     clearInterval(futuroTimer);
     futuroTimer = setInterval(desenharTrajetoFuturo, 1000);
@@ -538,7 +544,7 @@
 
   // A margem tem de cobrir um comboio inteiro: a posição do GPS é a FRENTE,
   // e com a frente fora do ecrã a cauda pode estar dentro. Uma unidade dupla
-  // tem 400 m. Também absorve o que o mapa anda entre dois frames num gesto
+  // tem 213 m. Também absorve o que o mapa anda entre dois frames num gesto
   // rápido, para um comboio não aparecer já tarde ao entrar no ecrã.
   const MARGEM_VISTA_M = 600;
 
@@ -596,7 +602,33 @@
     return { x: m.x * escala, y: m.y * escala };
   }
 
+  // Na vista do condutor (mapa-3d.js) o relógio é o dela: chama passo() a cada
+  // frame seu, e aqui só se guarda quando vale a pena voltar. Com dois ciclos
+  // desencontrados, o mapa redesenhava-se por um e pelo outro.
+  let relogio3d = false;
+  let acordaEm = 0;
+  function usarRelogio3d(sim) {
+    if (relogio3d === !!sim) return;
+    if (esperaId) clearTimeout(esperaId);
+    esperaId = null;
+    if (animationFrameId > 0) cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+    relogio3d = !!sim;
+    // As carruagens e o trajeto ficaram por atualizar durante a vista.
+    ultimaAssinatura = "";
+    ultimoFuturo = 0;
+    acordarCiclo();
+  }
+  function passo3d(time) {
+    if (relogio3d && animationFrameId && time >= acordaEm) animateMarkers(time);
+  }
+
   function agendarCiclo(esperaMs) {
+    if (relogio3d) {
+      animationFrameId = -1;
+      acordaEm = esperaMs <= FRAME_MS ? 0 : performance.now() + esperaMs;
+      return;
+    }
     if (esperaMs <= FRAME_MS) {
       animationFrameId = requestAnimationFrame(animateMarkers);
       return;
@@ -611,6 +643,11 @@
   }
 
   function acordarCiclo() {
+    if (relogio3d) {
+      animationFrameId = -1;
+      acordaEm = 0;
+      return;
+    }
     if (esperaId) {
       clearTimeout(esperaId);
       esperaId = null;
@@ -758,7 +795,7 @@
       return;
     }
     if (!poupar || aCorrer) {
-      animationFrameId = requestAnimationFrame(animateMarkers);
+      agendarCiclo(0);
       return;
     }
     // Volta quando o comboio mais rápido à vista tiver andado LIMIAR_PX (ou
@@ -911,10 +948,9 @@
   //
   // Para voltar ao comportamento antigo: CARRUAGENS_NA_LINHA = false.
   const CARRUAGENS_NA_LINHA = true;
-  // Igual ao que o scaleCarriagesToRealWorld já usava, para o comboio manter
-  // o comprimento que tinha. Com fatias da geometria a curva vem dos vértices
-  // da linha, não do número de peças, por isso não é preciso subdividir.
-  const CARRUAGEM_M = 50;
+  // Comprimento real: 4 carruagens são 106,6 m e 8 são 213,2 m. Inclui o
+  // intervalo entre elas. O scaleCarriagesToRealWorld usa o mesmo.
+  const CARRUAGEM_M = 106.6 / 4;
   const CARRUAGEM_GAP_M = 1.6;
   // A posição da API pode vir desviada da via. Até aqui encaixa-se na linha;
   // para lá disto é um dado mau e fica o desenho antigo, sem inventar.
@@ -1278,8 +1314,16 @@
     }
   }
 
+  let ultimas3d = 0;
   function atualizarCarruagens() {
     if (!CARRUAGENS_NA_LINHA || !mainMap) return;
+    // Na vista do condutor as carruagens estão escondidas: daqui só interessa
+    // saber quem está encaixado na via, e isso não muda a cada frame.
+    if (relogio3d) {
+      const agora = performance.now();
+      if (agora - ultimas3d < 500) return;
+      ultimas3d = agora;
+    }
     const L = window.MapaLinha;
     const src = mainMap.getSource(SRC_CARR);
     if (!src || !L || !L.pronta()) return;
@@ -1386,6 +1430,7 @@
     const assinatura = partesAssinatura.join("|");
     if (assinatura === ultimaAssinatura) return; // nada mudou: sem setData
     ultimaAssinatura = assinatura;
+    if (relogio3d) return;
     src.setData({ type: "FeatureCollection", features: feats });
     carrVazio = !feats.length;
   }
@@ -1546,27 +1591,59 @@
 
   // ─── SELECÇÃO ────────────────────────────────────────────────────────
   // Sem anel por cima: o círculo branco de fundo passa à cor da selecção. As
-  // estações favoritas (mapa-favoritos.js) ficam amarelas; seleccionadas,
-  // ficam na cor da selecção na mesma.
+  // estações favoritas (mapa-favoritos.js) têm uma sombra amarela esbatida à
+  // volta do círculo, que fica branco como os outros.
   const FAVORITA = "#FFDD00";
+  const FAV_LAYER = "fertagus-stations-fav";
   function selectionColorExpr(sel) {
     const mine = sel && sel.op === "fertagus" ? sel : null;
     const expr = window.MapaSelecao
       ? window.MapaSelecao.matchExpr(mine, ["name", "id"])
       : false;
     const green = (window.MapaSelecao && window.MapaSelecao.GREEN) || "#22C55E";
+    return ["case", expr, green, "#ffffff"];
+  }
+
+  function filtroFavoritas() {
     const favs =
       window.MapaFavoritos && window.MapaFavoritos.nomesFertagus
         ? window.MapaFavoritos.nomesFertagus()
         : [];
-    return [
-      "case",
-      expr,
-      green,
-      ["in", ["get", "name"], ["literal", favs]],
-      FAVORITA,
-      "#ffffff",
-    ];
+    return ["in", ["get", "name"], ["literal", favs]];
+  }
+
+  // Por baixo do círculo da estação: amarelo cheio até à borda dele e a
+  // desvanecer até ao raio de fora (cerca do dobro do raio do círculo, ver
+  // stationBackgroundLayerDef). Sem contorno: é uma sombra, não um anel.
+  function favoritaLayerDef() {
+    return {
+      id: FAV_LAYER,
+      type: "circle",
+      source: "fertagus-stations",
+      filter: filtroFavoritas(),
+      paint: {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          6,
+          8,
+          ESTACAO_LOGO_ZOOM - 0.3,
+          10,
+          ESTACAO_LOGO_ZOOM,
+          20,
+          12,
+          35,
+          15,
+          47,
+          17,
+          62,
+        ],
+        "circle-color": FAVORITA,
+        "circle-blur": 0.6,
+        "circle-opacity": 0.95,
+      },
+    };
   }
 
   function applyStationSelection(map, sel) {
@@ -1844,14 +1921,16 @@
     // A. Círculo de fundo primeiro. É também o que fica verde na estação
     // seleccionada.
     if (!map.getLayer("fertagus-stations-bg")) {
+      map.addLayer(favoritaLayerDef());
       map.addLayer(stationBackgroundLayerDef());
       if (window.MapaSelecao && !map._ltSelFertagus) {
         map._ltSelFertagus = true;
         window.MapaSelecao.register((sel) => applyStationSelection(map, sel));
-        // Uma estrela a mais ou a menos muda a cor de fundo da estação.
-        window.addEventListener("lt:favoritos", () =>
-          applyStationSelection(map, window.MapaSelecao.current()),
-        );
+        // Uma estrela a mais ou a menos põe ou tira a auréola.
+        window.addEventListener("lt:favoritos", () => {
+          if (map.getLayer(FAV_LAYER))
+            map.setFilter(FAV_LAYER, filtroFavoritas());
+        });
       }
     }
 
@@ -2233,7 +2312,7 @@
     const train = entry.train;
     const carCount = train.carriages || 4;
 
-    const carLengthMeters = 50;
+    const carLengthMeters = CARRUAGEM_M - CARRUAGEM_GAP_M;
     const carWidthMeters = 10;
 
     const coords = entry.marker.getLngLat();
@@ -2245,12 +2324,12 @@
     let carLengthPx = carLengthMeters * pixelsPerMeter;
     let carWidthPx = carWidthMeters * pixelsPerMeter;
 
-    carLengthPx = Math.max(carLengthPx, 8);
+    carLengthPx = Math.max(carLengthPx, 6);
     carWidthPx = Math.max(carWidthPx, 6);
 
     const wrapper = entry.el.querySelector(".train-cars-wrapper");
     if (wrapper) {
-      const gapPx = Math.max(1, 0.8 * pixelsPerMeter);
+      const gapPx = Math.max(1, CARRUAGEM_GAP_M * pixelsPerMeter);
       wrapper.style.gap = `${gapPx}px`;
       wrapper.style.padding = "0";
       wrapper.style.width = `${carWidthPx}px`;
@@ -2665,6 +2744,8 @@
     toggleFollowMode,
     isFollowModeActive,
     retomarSeguir,
+    usarRelogio3d,
+    passo3d,
     // Novo modelo
     startRouteFocus,
     endRouteFocus,

@@ -56,7 +56,7 @@
     }
     return arr;
   }
-  const LIGACOES_JSON = "./data/json/ligacoes_atualizado.json";
+  const LIGACOES_JSON = "/data/json/ligacoes_atualizado.json";
   const ARRIVALS_REFRESH_MS = 30_000;
   const MINI_ARRIVALS = 3; // partidas visíveis no estado minimizado
   // Uma partida conta como passada 30 s depois da hora (prevista ou
@@ -221,6 +221,18 @@
       }
     }
     return { type: "FeatureCollection", features };
+  }
+
+  // Fora do mapa (app, estações, horários): só os dados das paragens, para o
+  // openEstacao() ter o que mostrar. O que é do mapa não aparece.
+  async function prepararSemMapa() {
+    if (map || stopsById.size) return;
+    const dados = await loadLigacoes();
+    if (!Object.keys(dados).length) {
+      ligacoesCache = null; // sem rede: tenta outra vez da próxima
+      throw new Error("ligações indisponíveis");
+    }
+    buildFeatures(dados);
   }
 
   // ─── MAP LAYER ─────────────────────────────────────────────────────────
@@ -554,8 +566,11 @@
     }
     if (raio) modo.raio = raio;
     gravarModo();
-    if (window.sa_event && k)
-      window.sa_event(`mapa_cm_${k}_${modo[k] ? "on" : "off"}`);
+    if (k)
+      window.LTEvento?.("mapa_camada_mudar", {
+        camada: `cm_${k}`,
+        ligada: modo[k],
+      });
     aplicarModo();
   }
 
@@ -619,12 +634,13 @@
       const s = document.createElement("style");
       s.id = "lt-cm-modo-styles";
       s.textContent = `
-        .lt-cm-raios{display:flex;padding:12px 0 2px}
-        .lt-cm-raio{flex:1;min-width:0;min-height:44px;border:1px solid var(--sw-ink);border-radius:0;background:none;
-          font:inherit;font-size:16px;font-weight:600;color:var(--sw-ink);cursor:pointer;transition:background .15s,color .15s}
-        .lt-cm-raio + .lt-cm-raio{margin-left:-1px}
-        .lt-cm-raio:hover{color:var(--sw-accent)}
-        .lt-cm-raio.lt-on{background:var(--sw-ink);color:var(--sw-bg)}`;
+        /* Os botões do painel (Lisboa, Coina, Setúbal). */
+        .lt-cm-raios{display:flex;gap:8px;padding:14px 0 2px}
+        .lt-cm-raio{flex:1;min-width:0;min-height:44px;border:1px solid #333;border-radius:2px;background:none;
+          font:inherit;font-size:13px;font-weight:500;color:var(--lt-ink-2);cursor:pointer;transition:background .15s,color .15s}
+        html.dark .lt-cm-raio{border-color:#ccc}
+        .lt-cm-raio:hover{background:var(--lt-hover)}
+        .lt-cm-raio.lt-on{background:var(--lt-ink);border-color:var(--lt-ink);color:var(--lt-botao)}`;
       document.head.appendChild(s);
     }
     secaoEl = document.createElement("div");
@@ -1026,6 +1042,7 @@
   }
 
   function toggleWrapHtml(expanded) {
+    if (!map) return ""; // sem mapa por trás não há versão reduzida
     return `
       <div class="dp-toggle-wrap shrink-0">
         <button type="button" data-cm-toggle="1"
@@ -1405,7 +1422,7 @@
     }
     // Swipe down → expandido recolhe para mini; mini fecha.
     if (dy > 110 || (velocity > 0.6 && dy > 40)) {
-      if (panel.dataset.state === "expanded") setState("mini");
+      if (panel.dataset.state === "expanded" && map) setState("mini");
       else close();
     }
   }
@@ -1433,6 +1450,12 @@
   }
 
   // ─── AÇÕES PÚBLICAS ──────────────────────────────────────────────────
+  function contarParagem(padrao) {
+    const origem = window.LTEvento && window.LTEvento.origem(padrao);
+    if (origem)
+      window.LTEvento("operador_paragem_abrir", { operador: "cm", origem });
+  }
+
   function open(stop) {
     // Pinta de verde o fundo do logótipo desta paragem. Directo, pela mesma
     // razão que no mapa-station.js.
@@ -1449,7 +1472,7 @@
     ensureElements();
     if (!panel || !backdrop || !stop) return;
 
-    if (window.sa_event) window.sa_event("mapa_paragem_cm_aberta");
+    contarParagem("mapa");
 
     // Fecha outras sheets que partilham o mesmo painel.
     if (window.MapaDetails && window.MapaDetails.isOpen())
@@ -1535,8 +1558,9 @@
     detachDragHandlers();
 
     setTimeout(() => {
+      if (panel.dataset.state !== "closed") return; // já é de outro painel
       backdrop.classList.add("hidden");
-      if (panel.dataset.state === "closed") panel.innerHTML = "";
+      panel.innerHTML = "";
     }, 320);
     currentStop = null;
     activeLine = null;
@@ -1545,6 +1569,10 @@
     verPassadas = false;
     selectedId = null;
     applySelectionPaint();
+
+    const v = volta;
+    volta = null;
+    if (v && v.aoFechar) v.aoFechar();
 
     //if (window.MapaRender) window.MapaRender.showWholeLine();
   }
@@ -1588,6 +1616,22 @@
   const HUB_CACHE_MS = 25_000;
   const cacheChegadas = new Map(); // id da paragem → { t, dados }
   let hub = null;
+  let volta = null; // { voltar, aoFechar }: quem abriu foi um comboio
+
+  function voltarAoComboio() {
+    if (!volta) return close();
+    const fn = volta.voltar;
+    volta = null;
+    close();
+    fn();
+  }
+
+  // Um passo atrás dentro do painel (o Voltar do telemóvel). false = já não há.
+  function recuar() {
+    if (!percurso) return false;
+    fecharPercurso();
+    return true;
+  }
 
   const normNome = (v) =>
     String(v == null ? "" : v)
@@ -1674,6 +1718,7 @@
     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2" width="11" height="8" rx="2"/><path d="M12 10v11"/><path d="M9 21h6"/></svg>';
 
   function paragemBtnHtml(p) {
+    if (!map) return "";
     const ativa = hub && hub.paragemVista === p.id;
     return `<button type="button" data-cm-paragem="${escapeHtml(p.id)}"
       class="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-full border transition-colors ${
@@ -1741,13 +1786,20 @@
         <div class="dp-header relative shrink-0 px-6 pt-3 md:pt-safe-ios md:pt-5 pb-5 border-b border-zinc-100 dark:border-zinc-900" data-drag-area="1">
           <button data-cm-action="close"
             class="absolute right-4 top-3 md:top-5 w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
-            aria-label="Fechar"><i data-lucide="x" class="w-5 h-5"></i></button>
+            aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="w-5 h-5"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
           <div class="cm-op flex items-center gap-2 mb-3">
             <img src="${CM_LOGO_LIGHT}" alt="" class="w-5 h-5 object-contain cm-logo-light"/>
             <img src="${CM_LOGO_DARK}" alt="" class="w-5 h-5 object-contain cm-logo-dark"/>
             <span class="text-[9px] font-bold tracking-[0.3em] uppercase text-yellow-500">Carris Metropolitana</span>
             <span class="h-px flex-1 max-w-16 bg-zinc-200 dark:bg-zinc-800"></span>
           </div>
+          ${
+            volta
+              ? `<button type="button" class="dp-voltar" data-cm-voltar="1">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            Voltar ao comboio</button>`
+              : ""
+          }
           <h2 class="text-2xl font-light tracking-tighter text-zinc-900 dark:text-white leading-[1.1] pr-12">${escapeHtml(hub.nome)}</h2>
           <p class="text-[9px] uppercase tracking-[0.25em] text-zinc-400 font-bold mt-2">${n} ${n === 1 ? "paragem" : "paragens"} da estação</p>
           ${hubFromBarHtml()}
@@ -1885,6 +1937,8 @@
   }
 
   function hubLigarCabecalho() {
+    const vt = panel.querySelector("[data-cm-voltar]");
+    if (vt) vt.addEventListener("click", voltarAoComboio);
     panel
       .querySelectorAll("[data-cm-action='close']")
       .forEach((b) => b.addEventListener("click", () => close()));
@@ -1974,12 +2028,17 @@
     if (!panel || !backdrop) return false;
     const paragens = paragensDaEstacao(nome);
     if (!paragens.length) return false;
+    contarParagem("ligacao");
 
     if (window.MapaDetails && window.MapaDetails.isOpen())
       window.MapaDetails.close();
     if (window.MapaStation && window.MapaStation.isOpen())
       window.MapaStation.close({ silent: true });
 
+    volta =
+      opts && typeof opts.voltar === "function"
+        ? { voltar: opts.voltar, aoFechar: opts.aoFechar }
+        : null;
     const ft = opts && opts.fromTime;
     limparMini();
     verPassadas = false;
@@ -2114,6 +2173,7 @@
 
   // Ligações de uma paragem do percurso: só se for uma paragem de estação.
   function ligacoesDaParagem(stopId, unix) {
+    if (!map) return "";
     const st = stopsById.get(String(stopId));
     const estacao = st && st.station;
     if (!estacao) return "";
@@ -2237,9 +2297,13 @@
           <button type="button" class="cmr-voltar" data-cm-percurso-voltar="1">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
             Partidas</button>
-          <button type="button" class="cmr-voltar" data-cm-percurso-mapa="1" aria-label="Ver o trajeto no mapa">
+          ${
+            map
+              ? `<button type="button" class="cmr-voltar" data-cm-percurso-mapa="1" aria-label="Ver o trajeto no mapa">
             Ver no mapa
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></button>
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></button>`
+              : ""
+          }
         </div>
         <div class="cmr-linha">
           <span class="cmr-pill" style="background:${escapeHtml(d.cor)};color:${corTexto(d.cor, "#fff")}">${escapeHtml(d.line)}</span>
@@ -2554,25 +2618,36 @@
             (x) =>
               normNome(x.name) === alvo || normNome(x.apiName || "") === alvo,
           );
-          if (est && window.MapaStation)
-            window.MapaStation.open(est, { fromTime });
+          if (est && window.MapaStation) {
+            contarLigacao(op);
+            comoLigacao(() => window.MapaStation.open(est, { fromTime }));
+          }
           return;
         }
         const G = window.GtfsHorarios;
         if (!G) return;
         const opts = { fromTime, name: b.dataset.name, recenter: true };
-        if (b.dataset.stopid) G.openStop(op, b.dataset.stopid, opts);
-        else
-          G.open(
-            { name: b.dataset.name },
-            Object.assign({ operator: op }, opts),
-          );
+        contarLigacao(op);
+        comoLigacao(() => {
+          if (b.dataset.stopid) G.openStop(op, b.dataset.stopid, opts);
+          else
+            G.open(
+              { name: b.dataset.name },
+              Object.assign({ operator: op }, opts),
+            );
+        });
       });
     });
   }
 
+  const contarLigacao = (operador) =>
+    window.LTEvento?.("ligacao_abrir", { operador });
+  const comoLigacao = (fn) =>
+    window.LTEvento ? window.LTEvento.de("ligacao", fn) : fn();
+
   function abrirPercurso(el) {
     if (!panel) return;
+    window.LTEvento?.("operador_percurso_abrir", { operador: "cm" });
     const d = {
       pattern: el.dataset.pattern,
       trip: el.dataset.trip,
@@ -2784,8 +2859,10 @@
     if (typeof document !== "undefined" && document.hidden) return;
     const agora = Date.now() / 1000;
     const j = eu.janela;
+    // Sem mapa não se pedem os veículos todos só para uma frase.
     const perto =
-      !!eu.d.trip || (j && agora > j.ini - 900 && agora < j.fim + 900);
+      !!map &&
+      (!!eu.d.trip || (j && agora > j.ini - 900 && agora < j.fim + 900));
     if (perto) {
       const lista = await carregarVeiculos();
       if (percurso !== eu) return;
@@ -3202,6 +3279,8 @@
     isOpen,
     getStops,
     openEstacao,
+    prepararSemMapa,
+    recuar,
     paragensDaEstacao,
     _hub: () => hub,
     _percurso: () => percurso,

@@ -17,6 +17,7 @@
     <link href="/assets/css/output.css" rel="stylesheet" />
     <script src="/assets/js/shared/menu.js" defer></script>
     <script src="/assets/js/shared/tabs.js" defer></script>
+    <script src="/assets/js/pages/privacidade.js" defer></script>
     <link
       rel="preload"
       href="/assets/fonts/inter-normal-variavel-v20-latin.woff2"
@@ -25,6 +26,168 @@
       crossorigin
     />
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+    <style>
+      .ev {
+        --l: #e4e4e7;
+        --m: #52525b;
+        width: min(960px, calc(100vw - 2rem));
+        max-width: none;
+        height: min(860px, calc(100dvh - 4rem));
+        max-height: none;
+        margin: auto;
+        padding: 0;
+        border: 1px solid var(--l);
+        background: #fff;
+        color: #18181b;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      html.dark .ev {
+        --l: #27272a;
+        --m: #a1a1aa;
+        background: #09090b;
+        color: #fafafa;
+      }
+      .ev[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      .ev::backdrop {
+        background: rgba(0, 0, 0, 0.5);
+      }
+      .ev-topo {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem 0.75rem 0.75rem 1.5rem;
+        border-bottom: 1px solid var(--l);
+      }
+      .ev h2 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .ev-x {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        color: var(--m);
+      }
+      .ev-x:hover {
+        color: inherit;
+      }
+      .ev-x svg {
+        width: 20px;
+        height: 20px;
+      }
+      .ev-corpo {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 1.25rem 1.5rem 2rem;
+      }
+      .ev :focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: -2px;
+      }
+      .ev p {
+        max-width: 68ch;
+        margin: 0 0 0.75rem;
+        color: var(--m);
+      }
+      .ev p strong {
+        color: #18181b;
+      }
+      html.dark .ev p strong {
+        color: #fafafa;
+      }
+      .ev h3 {
+        margin: 2rem 0 0.5rem;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .ev table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        text-align: left;
+      }
+      .ev thead th {
+        padding: 0.4rem 1rem 0.4rem 0;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--m);
+      }
+      .ev thead th:first-child {
+        width: 27%;
+      }
+      .ev thead th:last-child {
+        width: 23%;
+        padding-right: 0;
+      }
+      .ev tbody tr {
+        border-top: 1px solid var(--l);
+      }
+      .ev tbody th,
+      .ev tbody td {
+        padding: 0.6rem 1rem 0.6rem 0;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      .ev tbody th {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .ev tbody td:nth-of-type(2),
+      .ev .ev-c {
+        color: var(--m);
+      }
+      .ev .ev-c {
+        padding-right: 0;
+        font-size: 13px;
+      }
+      /* Telemóvel: um evento por bloco, sem scroll para o lado. */
+      @media (max-width: 719.98px) {
+        .ev {
+          width: 100vw;
+          height: 100dvh;
+          border: 0;
+        }
+        .ev thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        .ev-topo {
+          padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+        }
+        .ev table,
+        .ev tbody,
+        .ev tbody tr,
+        .ev tbody th,
+        .ev tbody td {
+          display: block;
+        }
+        .ev tbody tr {
+          padding: 0.75rem 0;
+        }
+        .ev tbody th,
+        .ev tbody td {
+          padding: 0;
+        }
+        .ev .ev-c:not(:empty) {
+          margin-top: 0.25rem;
+        }
+      }
+    </style>
   </head>
 
   <body
@@ -277,7 +440,7 @@
                 >
                   Política de Privacidade
                 </h2>
-                <p class="text-xs mb-4">Última atualização: 16-08-2026</p>
+                <p class="text-xs mb-4">Última atualização: 31-12-2026</p>
                 <p
                   class="text-xs mb-4 border-l-2 border-zinc-300 dark:border-zinc-700 pl-3"
                 >
@@ -331,7 +494,22 @@
                     interações genéricas com a aplicação (ex: cliques em
                     botões), de forma totalmente anónima e agregada.
                   </li>
+                  <li>
+                    Cada interação leva também a página onde aconteceu e se a
+                    aplicação está instalada. Pode desligar as estatísticas nas
+                    Definições.
+                  </li>
                 </ul>
+                <p class="mb-4">
+                  <a
+                    href="#eventos"
+                    data-ev-abrir
+                    aria-haspopup="dialog"
+                    class="underline underline-offset-4 hover:opacity-70 text-zinc-900 dark:text-white font-semibold"
+                  >
+                    Ver a lista de todos os eventos</a
+                  >
+                </p>
 
                 <h4
                   class="text-zinc-800 dark:text-zinc-200 font-semibold text-sm mt-6 mb-2"
@@ -512,6 +690,21 @@
                         <td class="px-4 py-2">
                           As janelas de tempo em que a aplicação deve alternar
                           automaticamente os sentidos.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="px-4 py-2 font-mono">lt_viagem</td>
+                        <td class="px-4 py-2">
+                          O comboio que indicou em "Seguir Viagem" e as estações
+                          onde entra e sai. Não sai do seu dispositivo e
+                          apaga-se quando a viagem termina.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="px-4 py-2 font-mono">lt_viagem_sugestao</td>
+                        <td class="px-4 py-2">
+                          A hora a que fechou a sugestão do Sudoku durante uma
+                          viagem, para não voltar a aparecer durante 7 dias.
                         </td>
                       </tr>
                       <tr>
@@ -760,6 +953,539 @@
         </div>
       </div>
     </main>
+
+    <!-- Lista dos eventos das estatísticas (assets/js/pages/privacidade.js).
+         Tem de bater certo com os LTEvento(…) do código. -->
+    <dialog id="ev-lista" class="ev" aria-labelledby="ev-titulo">
+      <div class="ev-topo">
+        <h2 id="ev-titulo">Eventos das estatísticas</h2>
+        <button type="button" class="ev-x" data-ev-fechar aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="ev-corpo" tabindex="0" role="region" aria-labelledby="ev-titulo">
+        <p>
+          São os 62 eventos que a LiveTagus envia ao Simple Analytics. Todos
+          levam dois campos: a <strong>pagina</strong> onde aconteceram (inicio,
+          app, mapa, estacao, horarios, sudoku, sobre ou outra) e se é a app
+          <strong>instalada</strong> (true ou false).
+        </p>
+        <p>
+          O campo <strong>operador</strong> diz só a empresa: fertagus, cm (Carris
+          Metropolitana), ml (Metro de Lisboa), mts (Metro Sul do Tejo) ou cp.
+        </p>
+        <p>
+          Nenhum evento leva o comboio, a estação ou a paragem escolhida, o texto
+          das pesquisas, as estações e horas do horário inteligente, a
+          localização, nem qualquer código que identifique a pessoa ou o
+          dispositivo. O Simple Analytics junta o endereço da página, como em
+          qualquer visita: na página de uma estação (/estacao/pragal), esse
+          endereço diz qual é.
+        </p>
+        <h3 id="ev-0">Comboios e viagem</h3>
+        <table role="table" aria-labelledby="ev-0">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">comboio_abrir</th>
+              <td role="cell">Abre os detalhes de um comboio</td>
+              <td role="cell">É o painel mais usado da app</td>
+              <td role="cell" class="ev-c">origem: toque, link</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">comboio_ver_mapa</th>
+              <td role="cell">Toca em ver no mapa, num comboio da lista</td>
+              <td role="cell">Mostra se a lista leva pessoas ao mapa</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">comboio_seguir</th>
+              <td role="cell">Começa a seguir um comboio no mapa</td>
+              <td role="cell">Mostra se seguir é usado e se o 3D justifica a bateria</td>
+              <td role="cell" class="ev-c">vista: 2d, 3d</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">viagem_iniciar</th>
+              <td role="cell">Diz que vai naquele comboio</td>
+              <td role="cell">É a adesão ao Seguir viagem</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">viagem_abrir</th>
+              <td role="cell">Toca na barra da viagem</td>
+              <td role="cell">Mostra se a barra serve durante a viagem</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">viagem_sugestao_mostrar</th>
+              <td role="cell">A sugestão aparece, uma vez por viagem</td>
+              <td role="cell">Sem isto, não se sabe se os toques são muitos ou poucos</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">viagem_sugestao_escolher</th>
+              <td role="cell">Toca numa opção ou fecha</td>
+              <td role="cell">Decide se a sugestão fica</td>
+              <td role="cell" class="ev-c">escolha: sudoku, fechar</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">trajeto_pesquisar</th>
+              <td role="cell">Pesquisa um trajeto</td>
+              <td role="cell">É a procura principal da página inicial</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">trajeto_filtrar</th>
+              <td role="cell">Muda o dia ou a hora da lista</td>
+              <td role="cell">Mostra se planeiam ou só veem o próximo comboio</td>
+              <td role="cell" class="ev-c">acao: aplicar, limpar, agora</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">partidas_procura_abrir</th>
+              <td role="cell">Abre a procura por destino nas partidas</td>
+              <td role="cell">Mostra se dão pelo botão</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">partidas_destino_escolher</th>
+              <td role="cell">Escolhe um destino nessa procura</td>
+              <td role="cell">Mostra se a procura serviu</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">offline_horarios_abrir</th>
+              <td role="cell">Escolhe ver os horários sem tempo real</td>
+              <td role="cell">Mostra quanto pesa uma falha dos dados</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">aviso_abrir</th>
+              <td role="cell">Abre um aviso na página inicial</td>
+              <td role="cell">Mostra se os avisos são lidos em dias de perturbação</td>
+              <td role="cell" class="ev-c">tipo: aviso, info</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">horarios_imprimir</th>
+              <td role="cell">Imprime ou guarda os horários em PDF</td>
+              <td role="cell">Mostra se o PDF merece manutenção</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-17">Estações</h3>
+        <table role="table" aria-labelledby="ev-17">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">estacao_abrir</th>
+              <td role="cell">Abre uma estação da Fertagus no mapa</td>
+              <td role="cell">Serve de comparação com os outros operadores</td>
+              <td role="cell" class="ev-c">origem: mapa, pesquisa, perto, favorito, ligacao</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">estacao_separador_abrir</th>
+              <td role="cell">Muda de separador na página da estação</td>
+              <td role="cell">Mostra se as ligações são vistas</td>
+              <td role="cell" class="ev-c">separador: partidas, ligacoes</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">menu_estacoes_abrir</th>
+              <td role="cell">Abre as estações no menu</td>
+              <td role="cell">Mostra se o menu leva às estações</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-23">Horário inteligente</h3>
+        <table role="table" aria-labelledby="ev-23">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">inteligente_configurar</th>
+              <td role="cell">Guarda o horário nas Definições</td>
+              <td role="cell">Separa quem configura pela primeira vez de quem só o altera. Não leva estações nem horas</td>
+              <td role="cell" class="ev-c">primeira: true, false</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">inteligente_mudar</th>
+              <td role="cell">Liga ou desliga sem alterar os dados</td>
+              <td role="cell">Se muitos desligam, não está a ajudar</td>
+              <td role="cell" class="ev-c">ligado: true, false</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">inteligente_usar</th>
+              <td role="cell">A lista abre já escolhida pelo horário, uma vez por visita a /app</td>
+              <td role="cell">Mostra o uso no dia a dia, e não só a configuração</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-29">Mapa</h3>
+        <table role="table" aria-labelledby="ev-29">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">perto_abrir</th>
+              <td role="cell">Abre o Perto de mim</td>
+              <td role="cell">Mostra se o Perto de mim é usado</td>
+              <td role="cell" class="ev-c">origem: botao, arranque</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">perto_estacao_abrir</th>
+              <td role="cell">O mapa abre a estação onde a pessoa está</td>
+              <td role="cell">Mostra se a abertura automática acontece</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">perto_resultado_abrir</th>
+              <td role="cell">Toca num resultado da lista</td>
+              <td role="cell">Mostra se a lista serviu e para que operador</td>
+              <td role="cell" class="ev-c">operador</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">mapa_pesquisa_abrir</th>
+              <td role="cell">Abre a pesquisa</td>
+              <td role="cell">Mostra se dão pela pesquisa</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">mapa_pesquisa_escolher</th>
+              <td role="cell">Escolhe um resultado</td>
+              <td role="cell">Mostra se encontraram o que queriam</td>
+              <td role="cell" class="ev-c">operador</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">mapa_camada_mudar</th>
+              <td role="cell">Liga ou desliga algo em Mostrar no mapa</td>
+              <td role="cell">Mostra que operadores as pessoas escondem</td>
+              <td role="cell" class="ev-c">camada: ml, mts, cp, cm_estacoes, cm_perto, cm_todas; ligada: true, false</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">favorito_guardar</th>
+              <td role="cell">Guarda um favorito</td>
+              <td role="cell">Mostra que operadores fazem parte da rotina</td>
+              <td role="cell" class="ev-c">operador; origem: painel, pesquisa</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">favorito_remover</th>
+              <td role="cell">Tira um favorito</td>
+              <td role="cell">Mostra se os favoritos ficam</td>
+              <td role="cell" class="ev-c">operador; origem: painel, pesquisa</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">favorito_abrir</th>
+              <td role="cell">Abre um favorito guardado</td>
+              <td role="cell">Guardar sem abrir quer dizer que não servem</td>
+              <td role="cell" class="ev-c">operador</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-41">Outros operadores</h3>
+        <table role="table" aria-labelledby="ev-41">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">operador_paragem_abrir</th>
+              <td role="cell">Abre uma paragem ou estação que não é da Fertagus</td>
+              <td role="cell">Mostra se os outros operadores são usados e por onde se chega a eles</td>
+              <td role="cell" class="ev-c">operador: cm, ml, mts, cp; origem: mapa, pesquisa, perto, favorito, ligacao</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">operador_percurso_abrir</th>
+              <td role="cell">Abre o percurso de um autocarro</td>
+              <td role="cell">Mostra se vão além das próximas partidas</td>
+              <td role="cell" class="ev-c">operador: cm</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">ligacao_abrir</th>
+              <td role="cell">Abre uma ligação a partir de um comboio ou estação</td>
+              <td role="cell">Mostra os operadores usados com a Fertagus, que é para isso que lá estão</td>
+              <td role="cell" class="ev-c">operador</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-47">Sudoku</h3>
+        <table role="table" aria-labelledby="ev-47">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_abrir</th>
+              <td role="cell">Toca no botão do Sudoku em /app</td>
+              <td role="cell">Mostra se o botão merece o espaço</td>
+              <td role="cell" class="ev-c">origem: lista</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_jogar</th>
+              <td role="cell">Escreve o primeiro número de um jogo</td>
+              <td role="cell">Separa quem joga de quem só abre a página</td>
+              <td role="cell" class="ev-c">modo: livre, diario, desafio</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_concluir</th>
+              <td role="cell">Acaba um jogo</td>
+              <td role="cell">Mostra se os jogos chegam ao fim</td>
+              <td role="cell" class="ev-c">modo: livre, diario, desafio</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_diario_abrir</th>
+              <td role="cell">Abre o calendário dos desafios</td>
+              <td role="cell">Mostra o interesse no desafio diário</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_desafio_abrir</th>
+              <td role="cell">Entra por um link de desafio</td>
+              <td role="cell">Mostra se as partilhas trazem pessoas</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_desafio_aceitar</th>
+              <td role="cell">Aceita o desafio</td>
+              <td role="cell">Mostra se o convite resulta</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_diario_partilhar</th>
+              <td role="cell">Partilha o resultado</td>
+              <td role="cell">Mostra se o Sudoku divulga a app</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sudoku_comboio_escolher</th>
+              <td role="cell">Escolhe um comboio para ver durante o jogo</td>
+              <td role="cell">Mostra se jogam enquanto esperam</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-58">Instalação e partilha</h3>
+        <table role="table" aria-labelledby="ev-58">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">app_instalar_tocar</th>
+              <td role="cell">Toca em instalar</td>
+              <td role="cell">É o início da instalação</td>
+              <td role="cell" class="ev-c">sistema: ios, outro</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">app_instalar_aceitar</th>
+              <td role="cell">Aceita o pedido do browser</td>
+              <td role="cell">Mostra onde desistem. Não existe no iOS</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">app_instalar_concluir</th>
+              <td role="cell">O browser confirma a instalação</td>
+              <td role="cell">É o resultado que interessa. Não existe no iOS</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">app_browser_continuar</th>
+              <td role="cell">Escolhe continuar no browser</td>
+              <td role="cell">Mostra quem prefere não instalar</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">pagina_partilhar</th>
+              <td role="cell">Toca em partilhar</td>
+              <td role="cell">Mostra de onde a app se espalha</td>
+              <td role="cell" class="ev-c">origem: menu, rodape, mapa</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-66">Definições e sobre</h3>
+        <table role="table" aria-labelledby="ev-66">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">definicoes_abrir</th>
+              <td role="cell">Abre as Definições</td>
+              <td role="cell">Serve de base para os outros desta área</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">definicoes_app_atualizar</th>
+              <td role="cell">Atualiza a app à mão</td>
+              <td role="cell">Se for muito usado, a atualização automática falha</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">definicoes_repor</th>
+              <td role="cell">Repõe as definições</td>
+              <td role="cell">É sinal de que algo ficou confuso</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">definicoes_dados_apagar</th>
+              <td role="cell">Apaga tudo do telemóvel</td>
+              <td role="cell">É sinal de problema ou de preocupação com a privacidade</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">definicoes_tour_abrir</th>
+              <td role="cell">Pede para rever o tour</td>
+              <td role="cell">Mostra se precisam de ajuda mais tarde</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">estatisticas_abrir</th>
+              <td role="cell">Abre as estatísticas públicas</td>
+              <td role="cell">Mostra se a transparência interessa</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">estatisticas_desligar</th>
+              <td role="cell">Desliga as estatísticas</td>
+              <td role="cell">Diz quantos dados vão faltar</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">sobre_v2_abrir</th>
+              <td role="cell">Abre a página da v2</td>
+              <td role="cell">Mostra o interesse nas novidades</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-77">Tour do mapa</h3>
+        <table role="table" aria-labelledby="ev-77">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">tour_convidar</th>
+              <td role="cell">O convite aparece</td>
+              <td role="cell">Serve de base para a adesão</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">tour_recusar</th>
+              <td role="cell">Recusa o convite</td>
+              <td role="cell">Mostra se o convite incomoda</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">tour_iniciar</th>
+              <td role="cell">Começa o tour</td>
+              <td role="cell">Mostra a adesão</td>
+              <td role="cell" class="ev-c">revisao: true, false</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">tour_passo_ver</th>
+              <td role="cell">Chega a um passo</td>
+              <td role="cell">Mostra em que passo desistem</td>
+              <td role="cell" class="ev-c">passo: o nome do passo</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">tour_escolha_responder</th>
+              <td role="cell">Responde a uma escolha</td>
+              <td role="cell">Mostra que opções interessam</td>
+              <td role="cell" class="ev-c">passo; resposta: guardar, ignorar</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">tour_concluir</th>
+              <td role="cell">Chega ao fim</td>
+              <td role="cell">Mostra se o tamanho está certo</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">tour_saltar</th>
+              <td role="cell">Sai a meio</td>
+              <td role="cell">Lê-se junto com o passo</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">dica_ver</th>
+              <td role="cell">Aparece uma dica</td>
+              <td role="cell">Mostra que dicas chegam às pessoas</td>
+              <td role="cell" class="ev-c">dica: o nome da dica</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="ev-88">Erros</h3>
+        <table role="table" aria-labelledby="ev-88">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Evento</th>
+              <th role="columnheader" scope="col">Quando</th>
+              <th role="columnheader" scope="col">Porquê</th>
+              <th role="columnheader" scope="col">Campos</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">erro_mapa_base</th>
+              <td role="cell">O mapa principal falha e entra o alternativo</td>
+              <td role="cell">Avisa que o fornecedor do mapa está com problemas</td>
+              <td role="cell" class="ev-c"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </dialog>
 
     <div id="global-footer"></div>
   </body>
